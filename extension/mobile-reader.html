@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src https://raw.githubusercontent.com; frame-src 'self'; form-action 'none'; base-uri 'none'"><title>Fudoki · 文章库</title>
+<style>
+:root{color-scheme:light dark;font:16px/1.6 system-ui;color:#191922;background:#f7f8fa}body{margin:0}main{max-width:48rem;margin:auto;padding:clamp(16px,5vw,36px)}header{margin-bottom:1.5rem}h1,h2,p{margin:.25em 0 .65em}h1{font-size:clamp(1.8rem,5vw,2.5rem)}form,.entry{border:1px solid #8885;border-radius:12px;padding:1rem;background:#fff}input,button{box-sizing:border-box;font:inherit;padding:.5rem .7rem;border:1px solid #8888;border-radius:8px}input{width:100%;margin:.45rem 0 .7rem}button{cursor:pointer}button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid #6474ec;outline-offset:2px}.bar{display:flex;gap:.5rem;flex-wrap:wrap}body.open main{max-width:none;padding:8px}body.open header{display:none}#reader iframe{width:100%;height:calc(100dvh - 96px);border:0;border-radius:8px;margin-top:8px}.entry{margin:.65rem 0;overflow-wrap:anywhere}summary{cursor:pointer;font-weight:600}.body{white-space:pre-wrap;font-size:1.12rem;margin-top:.85rem}a{color:#404dbb}[hidden]{display:none!important}@media(prefers-color-scheme:dark){:root{color:#eee;background:#101116}form,.entry{background:#191a22}a{color:#aeb8ff}}
+</style></head><body><main><header><p>Fudoki</p><h1>我的日语文章库</h1><p>在电脑浏览器里保存，在手机上继续读。</p></header>
+<form id="unlock"><label for="pass">同步口令</label><input id="pass" type="password" required autocomplete="off"><button type="submit">解锁文章库</button><p>无需 GitHub 登录。文章只在这个浏览器里解密。</p></form><p id="status" role="status" aria-live="polite"></p>
+<section id="library" hidden><div class="bar"><button id="refresh">刷新文章</button><button id="lock">锁定</button></div><div id="reader"></div></section></main>
+<script type="module">
+/* SYNC_CORE */
+const $ = (id) => document.getElementById(id);
+const feed = `https://raw.githubusercontent.com/${defaultRepo}/master/${syncFile}`;
+let password = '', snapshot, generation = 0, loading;
+window.fudokiReaderSnapshot = () => snapshot && structuredClone(snapshot);
+function mountReader(){
+  const frame = document.createElement('iframe');
+  frame.title = 'Fudoki 阅读与分词';
+  frame.src = 'reader/?v=build';
+  $('reader').replaceChildren(frame);
+}
+async function load(secret){
+  loading?.abort(); loading=new AbortController();
+  const current=++generation;
+  $('status').textContent='正在读取密文…';
+  try {
+    const response=await fetch(feed,{cache:'no-store',signal:loading.signal});
+    if(response.status===404) throw new Error('还没有同步记录。请先在电脑扩展中开启自动上传。');
+    if(!response.ok) throw new Error(`读取失败（${response.status}），请稍后重试。`);
+    const state=await unseal(await response.text(),secret);
+    if(current!==generation)return;
+    password=secret;
+    state.docs.sort((a,b) => (b.updatedAt ?? b.createdAt ?? 0)-(a.updatedAt ?? a.createdAt ?? 0));
+    snapshot=state;
+    document.body.classList.add('open');
+    $('unlock').hidden=true; $('library').hidden=false; mountReader();
+    $('status').textContent=`已解锁 · ${state.docs.length} 篇文章`;
+  }catch(error){if(current===generation)$('status').textContent=error.message || '无法读取文章库。';}
+}
+function lock(){
+  generation++; loading?.abort(); password=''; snapshot=undefined;
+  $('reader').querySelector('iframe')?.contentWindow?.speechSynthesis?.cancel();
+  $('reader').replaceChildren(); $('pass').value=''; $('status').textContent='';
+  $('library').hidden=true; $('unlock').hidden=false; document.body.classList.remove('open');
+}
+window.fudokiReaderLock = lock;
+$('unlock').addEventListener('submit',event=>{event.preventDefault();const secret=$('pass').value;$('pass').value='';load(secret);});
+$('refresh').addEventListener('click',()=>{if(password)load(password);});
+$('lock').addEventListener('click',lock);
+window.addEventListener('pagehide',lock);
+</script></body></html>

@@ -1,0 +1,81 @@
+name: Build and release browser extensions
+
+on:
+  push:
+    branches: ['**']
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: '24'
+      - name: Run extension tests
+        run: node --test tools/test-extension-backup.mjs tools/test-extension-sync.mjs tools/test-auto-sync.mjs
+      - name: Build ZIPs and verify package contents
+        shell: bash
+        run: |
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            [[ "$GITHUB_REF_NAME" == v* ]] || exit 1
+            export EXTENSION_VERSION="${GITHUB_REF_NAME#v}"
+          fi
+          npm run package:extension
+          version=$(jq -er .version dist/extension-chrome/manifest.json)
+          mkdir release
+          for browser in chrome edge firefox; do
+            zip="dist/extension-$browser.zip"
+            unzip -tq "$zip"
+            unzip -p "$zip" manifest.json | jq -e --arg version "$version" '.manifest_version == 3 and .version == $version'
+            unzip -Z1 "$zip" > "dist/extension-$browser.files"
+            for file in index.html extension/background.js extension/library-bridge.js extension/selection-card.js static/libs/dict/base.dat.gz; do
+              grep -Fxq "$file" "dist/extension-$browser.files"
+            done
+            mv "$zip" "release/fudoki-$browser-$version.zip"
+          done
+          (cd release && sha256sum ./*.zip > SHA256SUMS.txt)
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: fudoki-browser-extensions
+          path: release/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
+
+  release:
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    concurrency:
+      group: extension-release-${{ github.ref }}
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: fudoki-browser-extensions
+          path: release
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          (cd release && sha256sum --check SHA256SUMS.txt)
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" release/*.zip release/SHA256SUMS.txt --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" release/*.zip release/SHA256SUMS.txt \
+              --verify-tag --title "Fudoki $GITHUB_REF_NAME" --generate-notes
+          fi

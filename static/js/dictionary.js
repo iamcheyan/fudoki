@@ -473,7 +473,7 @@
     return details.join('');
   }
 
-  window.FudokiDict = window.FudokiDict || {
+  globalThis.FudokiDict = globalThis.FudokiDict || {
     getTechOverride,
     parsePartOfSpeech,
     formatDetailInfo

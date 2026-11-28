@@ -6,7 +6,9 @@
   "scripts": {
     "start": "python3 -m http.server 8000",
     "dev": "python3 -m http.server 8000",
-    "serve": "python3 -m http.server 8000"
+    "serve": "python3 -m http.server 8000",
+    "build:extension": "node tools/build-extension.mjs",
+    "package:extension": "node tools/build-extension.mjs --zip"
   },
   "dependencies": {
     "jmdict-simplified-node": "^1.1.2",

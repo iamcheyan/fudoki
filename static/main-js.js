@@ -1,4 +1,23 @@
-(() => {
+(async () => {
+  const extensionLibrary = window.FudokiExtensionLibrary;
+  if (document.querySelector('meta[name="fudoki-synced-reader"]') && !extensionLibrary) {
+    document.body.textContent = '阅读器未能载入，请返回文章库并刷新。';
+    return;
+  }
+  if (extensionLibrary) {
+    try { await extensionLibrary.ready; }
+    catch (error) { console.error(error); document.body.textContent = '无法读取扩展文章库。请重新打开后再试。'; return; }
+  }
+  const readOnlyLibrary = extensionLibrary?.readOnly;
+  const localStorage = readOnlyLibrary ? (() => {
+    const data = new Map(Object.entries(extensionLibrary.settings || {}));
+    return { getItem: (key) => data.get(key) ?? null, setItem: (key, value) => data.set(key, String(value)), removeItem: (key) => data.delete(key) };
+  })() : window.localStorage;
+  if (readOnlyLibrary) {
+    document.body.classList.add('synced-reader');
+    for (const id of ['newDocBtn','dockNewBtn','editorStarToggle','editorDeleteBtn']) document.getElementById(id)?.remove();
+    document.getElementById('textInput').readOnly = true;
+  }
   // 元素选择器 — Linear 式壳层（左侧文档栏 + 编辑⇄分析双模式主区）
   const $ = (id) => document.getElementById(id);
   const textInput = $('textInput');
@@ -247,6 +266,12 @@
     const settings = data.data.settings && typeof data.data.settings === 'object' ? data.data.settings : {};
 
 
+    if (extensionLibrary) {
+      if (!Array.isArray(data.data.documents) || docs.some((doc) => !doc || typeof doc.id !== 'string' || typeof doc.content !== 'string')) throw new Error('invalid documents');
+      const previous = extensionLibrary.get();
+      const existing = new Set(previous.map((doc) => doc.id));
+      return extensionLibrary.save([...previous, ...docs.filter((doc) => { if (existing.has(doc.id)) return false; existing.add(doc.id); return true; })]);
+    }
     localStorage.setItem(LS.texts, JSON.stringify(docs));
     localStorage.setItem(LS.activeId, activeId);
     Object.keys(settings).forEach((k) => {
@@ -270,7 +295,7 @@
   // 初始化 EasyMDE Markdown 编辑器
   let easymde = null;
   
-  if (textInput && typeof EasyMDE !== 'undefined') {
+  if (textInput && !readOnlyLibrary && typeof EasyMDE !== 'undefined') {
     easymde = new EasyMDE({
       element: textInput,
       placeholder: textInput.placeholder || '在此输入日语文本进行分析...',
@@ -1556,7 +1581,7 @@
                                   /^\d+\.\s/m.test(inputText) ||
                                   /^>\s/m.test(inputText);
               
-              if (hasMarkdown && typeof marked !== 'undefined') {
+              if (!readOnlyLibrary && hasMarkdown && typeof marked !== 'undefined') {
                 // 使用 marked 渲染 Markdown
                 try {
                   const renderedHtml = marked.parse(inputText);
@@ -1569,7 +1594,7 @@
               } else {
                 // 纯文本，保留换行
                 const formattedText = inputText.split('\n').map(line => 
-                  `<p>${line || '<br>'}</p>`
+                  `<p>${escapeHtml(line) || '<br>'}</p>`
                 ).join('');
                 contentWrap.innerHTML = formattedText;
               }
@@ -2367,7 +2392,11 @@ Try Fudoki and enjoy Japanese language analysis!`;
     }
 
     init() {
-      this.seedDefaultDocument();
+      if (extensionLibrary) {
+        const deepLink = new URLSearchParams(location.search).get('doc');
+        const docs = this.getAllDocuments();
+        this.activeId = docs.some((doc) => doc.id === deepLink) ? deepLink : docs[0]?.id || '';
+      } else this.seedDefaultDocument();
       this.bindEvents();
       this.render();
       this.updateSortToggleLabel();
@@ -2381,6 +2410,7 @@ Try Fudoki and enjoy Japanese language analysis!`;
 
     // 获取所有文档
     getAllDocuments() {
+      if (extensionLibrary) return extensionLibrary.get();
       try {
         return JSON.parse(localStorage.getItem(this.storageKey) || '[]');
       } catch {
@@ -2390,18 +2420,27 @@ Try Fudoki and enjoy Japanese language analysis!`;
 
     // 保存所有文档
     saveAllDocuments(docs) {
+      if (extensionLibrary) {
+        extensionLibrary.save(docs || []).catch((error) => { console.error(error); showErrorToast('文章未能保存，请检查扩展存储空间。'); });
+        return;
+      }
       localStorage.setItem(this.storageKey, JSON.stringify(docs || []));
     }
 
     // 获取活动文档ID
     getActiveId() {
-      return localStorage.getItem(this.activeIdKey) || '';
+      return extensionLibrary ? (this.activeId || '') : (localStorage.getItem(this.activeIdKey) || '');
     }
 
     // 设置活动文档ID
     setActiveId(id) {
-      localStorage.setItem(this.activeIdKey, id || '');
+      if (extensionLibrary) this.activeId = id || '';
+      else localStorage.setItem(this.activeIdKey, id || '');
       this.updateDeleteButtonState();
+    }
+
+    getArticleTitle(doc) {
+      return (extensionLibrary && typeof doc.title === 'string' && doc.title) || this.getDocumentTitle(doc.content);
     }
 
     // 获取文档标题
@@ -2608,7 +2647,7 @@ Try Fudoki and enjoy Japanese language analysis!`;
       if (!doc) return false;
 
       // 保存当前文档内容
-      this.saveCurrentDocument();
+      if (!readOnlyLibrary) this.saveCurrentDocument();
       
       // 如果目标文档有内容，批量删除所有空文档（不立即渲染）
       const contentText = Array.isArray(doc.content) ? doc.content.join('\n') : String(doc.content || '');
@@ -2633,6 +2672,7 @@ Try Fudoki and enjoy Japanese language analysis!`;
 
     // 保存当前文档（正常保存，不处理空文档删除）
     saveCurrentDocument() {
+      if (readOnlyLibrary) return;
       const activeId = this.getActiveId();
       if (!activeId) return; // 没有活动文档则不保存
 
@@ -2853,7 +2893,7 @@ Try Fudoki and enjoy Japanese language analysis!`;
         if (activeFolder === 'samples' && doc.folder !== 'samples') return false;
         if (queryLower) {
           const text = Array.isArray(doc.content) ? doc.content.join('\n') : String(doc.content || '');
-          const title = this.getDocumentTitle(doc.content);
+          const title = this.getArticleTitle(doc);
           const combined = (title + '\n' + text).toLowerCase();
           if (!combined.includes(queryLower)) return false;
         }
@@ -2868,7 +2908,7 @@ Try Fudoki and enjoy Japanese language analysis!`;
       });
 
       filtered.forEach(doc => {
-        const title = this.getDocumentTitle(doc.content);
+        const title = this.getArticleTitle(doc);
         const contentText = Array.isArray(doc.content) ? doc.content.join('\n') : String(doc.content || '');
         const charCount = contentText.replace(/\s/g, '').length;
         const isFav = !!doc.favorite;
@@ -3152,6 +3192,7 @@ Try Fudoki and enjoy Japanese language analysis!`;
 
   // 文档管理器实例（全局唯一；供移动端手势与备份等使用）
   const documentManager = new DocumentManager();
+  if (extensionLibrary) extensionLibrary.onChange(() => documentManager.render());
   window.documentManager = documentManager;
 
 
@@ -3311,7 +3352,7 @@ Try Fudoki and enjoy Japanese language analysis!`;
     }
     
     const segment = segments[index];
-    console.log(`播放第${index + 1}段:`, segment.text);
+    if (!readOnlyLibrary) console.log(`播放第${index + 1}段:`, segment.text);
     // 保存当前段落状态用于实时续播
     currentSegments = segments;
     currentSegmentIndex = index;
@@ -3601,7 +3642,7 @@ Try Fudoki and enjoy Japanese language analysis!`;
       return (hasKanji || hasEnglish) ? match : '';
     });
     
-    console.log(`原文本: "${text}"\n过滤后: "${finalResult}"`);
+    if (!readOnlyLibrary) console.log(`原文本: "${text}"\n过滤后: "${finalResult}"`);
     return finalResult;
   }
 
@@ -3659,9 +3700,10 @@ Try Fudoki and enjoy Japanese language analysis!`;
     content.innerHTML = `
       <div class="state-block is-error">
         <p>${escapeHtml(t('errorPrefix') + String(message || ''))}</p>
-        <button class="btn btn-secondary" onclick="analyzeText()">${escapeHtml(t('analyzeBtn'))}</button>
+        <button class="btn btn-secondary" data-retry-analysis>${escapeHtml(t('analyzeBtn'))}</button>
       </div>
     `;
+    content.querySelector('[data-retry-analysis]')?.addEventListener('click', analyzeText);
     syncReadingLineAttributes(isReadingMode);
   }
 
@@ -3672,87 +3714,6 @@ Try Fudoki and enjoy Japanese language analysis!`;
     }
 
     clearReadingLineHighlight();
-
-    // 展示层词块合并规则：
-    // 1) 数字 + 年/月/日 合并为一个词，并应用专用读法
-    // 2) 动/形 + て/で（助词），动/形 + た（助动）
-    const mergeTokensForDisplay = (tokens) => {
-      const out = [];
-      const isDigits = (s) => /^[0-9０-９]+$/.test(s || '');
-      const toAsciiDigits = (s) => String(s || '').replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0));
-      const monthMap = {
-        1: 'いち', 2: 'に', 3: 'さん', 4: 'し', 5: 'ご', 6: 'ろく', 7: 'しち', 8: 'はち', 9: 'く', 10: 'じゅう', 11: 'じゅういち', 12: 'じゅうに'
-      };
-      const dayMap = {
-        1: 'ついたち', 2: 'ふつか', 3: 'みっか', 4: 'よっか', 5: 'いつか', 6: 'むいか', 7: 'なのか', 8: 'ようか', 9: 'ここのか', 10: 'とおか',
-        14: 'じゅうよっか', 20: 'はつか', 24: 'にじゅうよっか'
-      };
-      for (let i = 0; i < tokens.length; i++) {
-        const cur = tokens[i];
-        const next = tokens[i + 1];
-        const getMainPos = (tok) => {
-          if (!tok) return '';
-          const p = Array.isArray(tok.pos) ? tok.pos : [tok.pos || ''];
-          return p[0] || '';
-        };
-        // 优先处理：数字 + 年/月/日 的合并与读音
-        if (next) {
-          const curSurface = cur.surface || '';
-          const nextSurface = next.surface || '';
-          if (isDigits(curSurface) && (nextSurface === '年' || nextSurface === '月' || nextSurface === '日')) {
-            const n = parseInt(toAsciiDigits(curSurface), 10);
-            let reading = '';
-            if (nextSurface === '年') {
-              // 若分词阶段已给出年份读法，则直接加「ねん」；否则使用数字读法 + ねん
-              const base = cur.reading || curSurface;
-              reading = base + 'ねん';
-            } else if (nextSurface === '月') {
-              const base = (cur.reading && cur.reading !== curSurface) ? cur.reading : (monthMap[n] || (cur.reading || curSurface));
-              reading = base + 'がつ';
-            } else if (nextSurface === '日') {
-              if (dayMap[n]) reading = dayMap[n];
-              else {
-                const base = cur.reading || curSurface;
-                reading = base + 'にち';
-              }
-            }
-            const merged = {
-              surface: curSurface + nextSurface,
-              reading,
-              lemma: cur.lemma || curSurface + nextSurface,
-              pos: Array.isArray(next.pos) ? next.pos.slice() : [next.pos || '名']
-            };
-            out.push(merged);
-            i++;
-            continue;
-          }
-        }
-        if (next) {
-          const curMain = getMainPos(cur);
-          const nextMain = getMainPos(next);
-          const nextSurface = next.surface || '';
-          const isVerbOrAdj = (curMain === '動詞' || curMain === '形容詞');
-          const ruleTeDe = isVerbOrAdj && nextMain === '助詞' && (nextSurface === 'て' || nextSurface === 'で');
-          const ruleTa = isVerbOrAdj && nextMain === '助動詞' && (nextSurface === 'た');
-          if (ruleTeDe || ruleTa) {
-            const surface = (cur.surface || '') + nextSurface;
-            const reading = (cur.reading || '') + (next.reading || nextSurface);
-            const lemma = cur.lemma || cur.surface || surface;
-            const merged = {
-              surface,
-              reading,
-              lemma,
-              pos: Array.isArray(cur.pos) ? cur.pos.slice() : [cur.pos || '動詞']
-            };
-            out.push(merged);
-            i++;
-            continue;
-          }
-        }
-        out.push(cur);
-      }
-      return out;
-    };
 
     // 按行显示分词结果，先过滤掉空行和只有标点符号的行
     const nonEmptyLines = result.lines.filter(line => {
@@ -3795,92 +3756,9 @@ Try Fudoki and enjoy Japanese language analysis!`;
     }
     const linesWithoutLeadingPunct = reflowLeadingPunctuation(nonEmptyLines);
     
-    // 片假名复合词拆分（如「スマート フォン アプリ」）
-    const isKatakana = (s) => /^[\u30A0-\u30FFー・]+$/.test(String(s || ''));
-    function splitKatakanaCompounds(tokens) {
-      const suffixes = ['アプリ', 'サイト', 'サービス', 'システム', 'インターフェース'];
-      // 常见内部拆分映射：键为需要进一步拆分的前缀整体
-      const innerSplits = {
-        'スマートフォン': ['スマート', 'フォン']
-      };
-      const out = [];
-      for (const tok of tokens) {
-        const surface = tok && tok.surface ? tok.surface : '';
-        const posArr = Array.isArray(tok && tok.pos) ? tok.pos : [tok && tok.pos || ''];
-        const mainPos = posArr[0] || '';
-        if (mainPos === '名詞' && isKatakana(surface)) {
-          const readingFull = tok.reading || surface;
-
-          // 情况A：整词命中内部拆分
-          const directInner = innerSplits[surface];
-          if (directInner) {
-            const left = directInner[0];
-            const right = directInner[1];
-            const leftReading = readingFull.slice(0, left.length);
-            const rightReading = readingFull.slice(left.length);
-            out.push({ surface: left, lemma: tok.lemma || left, reading: leftReading, pos: tok.pos });
-            out.push({ surface: right, lemma: right, reading: rightReading, pos: tok.pos });
-            continue;
-          }
-
-          // 情况B：命中后缀，先拆分前缀+后缀；前缀再做内部拆分
-          const suf = suffixes.find(sf => surface.endsWith(sf) && surface.length > sf.length);
-          if (suf) {
-            const prefix = surface.slice(0, surface.length - suf.length);
-            const prefixReading = readingFull.slice(0, prefix.length);
-            const suffixReading = readingFull.slice(prefix.length);
-
-            const inner = innerSplits[prefix];
-            if (inner) {
-              const left = inner[0];
-              const right = inner[1];
-              const leftReading = prefixReading.slice(0, left.length);
-              const rightReading = prefixReading.slice(left.length);
-              out.push({ surface: left, lemma: tok.lemma || left, reading: leftReading, pos: tok.pos });
-              out.push({ surface: right, lemma: right, reading: rightReading, pos: tok.pos });
-            } else {
-              out.push({ surface: prefix, lemma: tok.lemma || prefix, reading: prefixReading, pos: tok.pos });
-            }
-            out.push({ surface: suf, lemma: suf, reading: suffixReading || suf, pos: tok.pos });
-            continue;
-          }
-        }
-        out.push(tok);
-      }
-      return out;
-    }
-
-    // 将误判为单一助词的「を通じて／を通して」等拆成「を」+「通じて/通して」
-    function splitLeadingParticleVerbTeDe(tokens) {
-      const out = [];
-      for (const tok of tokens) {
-        const surface = tok && tok.surface ? tok.surface : '';
-        const posArr = Array.isArray(tok && tok.pos) ? tok.pos : [tok && tok.pos || ''];
-        const mainPos = posArr[0] || '';
-        if (mainPos === '助詞' && /^を.+[てで]$/.test(surface) && surface.length > 2) {
-          const readingFull = tok.reading || surface;
-          const headSurface = 'を';
-          const tailSurface = surface.slice(1);
-          const headReading = readingFull.slice(0, 1);
-          const tailReading = readingFull.slice(1);
-          // 「を」保留助词，后部按动词处理（用于着色/朗读逻辑）
-          out.push({ surface: headSurface, lemma: headSurface, reading: headReading, pos: ['助詞'] });
-          out.push({ surface: tailSurface, lemma: tok.lemma || tailSurface, reading: tailReading, pos: ['動詞'] });
-          continue;
-        }
-        out.push(tok);
-      }
-      return out;
-    }
-
     const html = linesWithoutLeadingPunct.map((line, lineIndex) => {
-      // 先把可能被合成成单一助词的结构拆开，再应用展示层合并与片假名拆分
-      const preSplit = splitLeadingParticleVerbTeDe(line);
-      const mergedTokens = mergeTokensForDisplay(preSplit);
-      const tokensForDisplay = splitKatakanaCompounds(mergedTokens);
-      const lineHtml = tokensForDisplay.map((token, tokenIndex) => {
-        const override = (window.FudokiDict && window.FudokiDict.getTechOverride) ? window.FudokiDict.getTechOverride(token) : null;
-        const tokenForUi = (override && override.reading) ? { ...token, reading: override.reading } : token;
+      const tokensForDisplay = window.FudokiReadingTokens(line);
+      const lineHtml = tokensForDisplay.map((tokenForUi, tokenIndex) => {
         const surface = tokenForUi.surface || '';
         const reading = tokenForUi.reading || '';
         const lemma = tokenForUi.lemma || surface;
@@ -3945,7 +3823,6 @@ Try Fudoki and enjoy Japanese language analysis!`;
         if (surface === 'は' && pos[0] === '助詞' && isHaParticleReadingEnabled()) {
           playText = 'わ';
         }
-        const sanitizedPlayText = String(playText || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/\r?\n/g, '\\n');
 
         // 词性 → 色点/下划线语义类（UI 用色点，不用 emoji）
         const POS_CLASS = {
@@ -3955,7 +3832,7 @@ Try Fudoki and enjoy Japanese language analysis!`;
         const posCls = POS_CLASS[pos[0]] || 'other';
 
         return `
-          <span class="token-pill pos-${posCls}" onclick="toggleTokenDetails(this)" data-token='${escapeHtml(JSON.stringify(tokenForUi))}' data-pos="${escapeHtml(posDisplay)}">
+          <span class="token-pill pos-${posCls}" data-token='${escapeHtml(JSON.stringify(tokenForUi))}' data-pos="${escapeHtml(posDisplay)}">
             <div class="token-content">
               <div class="token-kana display-kana">${escapeHtml(readingText)}</div>
               ${romaji ? `<div class="token-romaji display-romaji">${escapeHtml(romaji)}</div>` : ''}
@@ -3964,7 +3841,7 @@ Try Fudoki and enjoy Japanese language analysis!`;
             </div>
             <div class="token-details" style="display: none;">
               ${detailInfo}
-              <button class="play-token-btn" onclick="playToken('${sanitizedPlayText}', event)" title="${t('play')}">
+              <button class="play-token-btn" data-play-text="${escapeHtml(playText)}" title="${t('play')}">
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor">
                   <path d="M8 5v14l11-7z"/>
                 </svg>
@@ -3982,7 +3859,7 @@ Try Fudoki and enjoy Japanese language analysis!`;
       return `
         <div class="line-container" data-line-index="${lineIndex}" tabindex="-1">
           ${lineHtml}
-          <button class="play-line-btn" onclick="playLine(${lineIndex})" title="${t('playThisLine')}">
+          <button class="play-line-btn" title="${t('playThisLine')}">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
               <path d="M8 5v14l11-7z"/>
             </svg>
@@ -3992,6 +3869,9 @@ Try Fudoki and enjoy Japanese language analysis!`;
     }).filter(html => html).join('');
 
     content.innerHTML = html;
+    for (const pill of content.querySelectorAll('.token-pill')) pill.addEventListener('click', () => window.toggleTokenDetails(pill));
+    for (const button of content.querySelectorAll('.play-token-btn')) button.addEventListener('click', (event) => window.playToken(button.dataset.playText, event));
+    for (const button of content.querySelectorAll('.play-line-btn')) button.addEventListener('click', () => window.playLine(Number(button.closest('[data-line-index]').dataset.lineIndex)));
     syncReadingLineAttributes(isReadingMode);
   }
 
@@ -4338,7 +4218,7 @@ Try Fudoki and enjoy Japanese language analysis!`;
       <div class="translation-modal-content">
         <div class="translation-modal-header">
           <h3>${escapeHtml(detailedInfo.word)} ${t('dlg_detail_translation') || '的详细翻译'}</h3>
-          <button class="close-modal-btn" onclick="this.parentElement.parentElement.parentElement.remove()">×</button>
+          <button class="close-modal-btn">×</button>
         </div>
         <div class="translation-modal-body">
           ${detailedInfo.senses.map((sense, index) => `
@@ -4838,7 +4718,21 @@ Try Fudoki and enjoy Japanese language analysis!`;
         editorStarToggle.setAttribute('aria-pressed', String(isFav));
       }
       if (topbarDocTitle) {
-        topbarDocTitle.textContent = doc ? documentManager.truncateTitle(documentManager.getDocumentTitle(doc.content), 32) : '';
+        topbarDocTitle.textContent = doc ? documentManager.truncateTitle(documentManager.getArticleTitle(doc), 32) : '';
+        if (extensionLibrary) {
+          let source = $('extensionArticleSource');
+          if (!source) {
+            source = document.createElement('a');
+            source.id = 'extensionArticleSource'; source.target = '_blank'; source.rel = 'noopener noreferrer';
+            source.textContent = '原文'; topbarDocTitle.after(source);
+          }
+          source.hidden = true;
+          source.removeAttribute('href');
+          try {
+            const url = new URL(doc?.sourceUrl);
+            if (/^https?:$/.test(url.protocol) && !url.username && !url.password) { source.href = url.href; source.hidden = false; }
+          } catch (_) {}
+        }
       }
     } catch (_) {}
   }
@@ -4955,7 +4849,7 @@ Try Fudoki and enjoy Japanese language analysis!`;
         <div class="settings-actions">
           <button type="button" class="btn" id="pwaInstallBtn" data-i18n="pwaTitle"></button>
           <button type="button" class="btn" id="exportJsonBtn" data-i18n="exportBtn"></button>
-          <button type="button" class="btn" id="importJsonBtn" data-i18n="importBtn"></button>
+          ${readOnlyLibrary ? '' : '<button type="button" class="btn" id="importJsonBtn" data-i18n="importBtn"></button>'}
         </div>
       </div>
     `;
@@ -5073,11 +4967,11 @@ Try Fudoki and enjoy Japanese language analysis!`;
       importFile.addEventListener('change', () => {
         const file = importFile.files && importFile.files[0];
         if (!file) return;
-        showDeleteConfirm(t('importConfirmOverwrite'), () => {
+        showDeleteConfirm(extensionLibrary ? '导入文章？已有同 ID 的文章不会覆盖。' : t('importConfirmOverwrite'), () => {
           const reader = new FileReader();
-          reader.onload = () => {
+          reader.onload = async () => {
             try {
-              applyBackup(JSON.parse(String(reader.result || '')));
+              await applyBackup(JSON.parse(String(reader.result || '')));
               showSuccessToast(t('importSuccess'));
             } catch (e) {
               console.error('Invalid backup file:', e);
@@ -5170,7 +5064,7 @@ Try Fudoki and enjoy Japanese language analysis!`;
 
   // 壳层交互：抽屉 / 搜索 / 模式 / 底部坞
   function initShell() {
-    setAppMode(localStorage.getItem(LS.mode) === 'analyze' ? 'analyze' : 'edit', { persist: false });
+    setAppMode(readOnlyLibrary || localStorage.getItem(LS.mode) === 'analyze' ? 'analyze' : 'edit', { persist: false });
 
     if (modeEditBtn) modeEditBtn.addEventListener('click', () => setAppMode('edit'));
     if (modeAnalyzeBtn) modeAnalyzeBtn.addEventListener('click', () => setAppMode('analyze'));
@@ -5220,14 +5114,15 @@ Try Fudoki and enjoy Japanese language analysis!`;
     initSettingsModal();         // 打开/关闭
     initReadingModeToggle();
     initReadingModeInteractions();
-    setupPwaInstaller();
+    if (!extensionLibrary) setupPwaInstaller();
+    else $('pwaInstallBtn')?.remove();
     initShell();
     try { initEditorToolbar(); } catch (_) {}
     try { applyI18n(); } catch (_) {}
 
     // 注入示例文章（异步），完成后刷新列表与筛选 chips
     try {
-      documentManager.seedSampleDocumentsIfNeeded().then(() => {
+      if (!extensionLibrary) documentManager.seedSampleDocumentsIfNeeded().then(() => {
         documentManager.render();
         renderFolderFilters();
       }).catch(() => {});

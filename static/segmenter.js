@@ -4,10 +4,10 @@
  */
 
 class JapaneseSegmenter {
-  constructor() {
-    this.kuromoji = null;
+  constructor(tokenizer = null) {
+    this.kuromoji = tokenizer;
     this.kuroshiro = null;
-    this.initialized = false;
+    this.initialized = Boolean(tokenizer);
   }
 
   async init() {
@@ -260,7 +260,7 @@ class JapaneseSegmenter {
   /**
    * 分词处理 - 对应原Python的/api/segment接口
    */
-  async segment(text, mode = 'B') {
+  async segment(text, mode = 'B', { keepParentheses = false } = {}) {
     if (!this.initialized) {
       await this.init();
     }
@@ -284,7 +284,7 @@ class JapaneseSegmenter {
       }
 
       // 移除括号内容，对应原Python的逻辑
-      const t_for_tok = t.replace(/（.*?）|\(.*?\)/g, '');
+      const t_for_tok = keepParentheses ? t : t.replace(/（.*?）|\(.*?\)/g, '');
       
       try {
         let tokens = [];
@@ -398,4 +398,4 @@ class JapaneseSegmenter {
 }
 
 // 创建全局实例
-window.JapaneseSegmenter = JapaneseSegmenter;
+globalThis.JapaneseSegmenter = JapaneseSegmenter;

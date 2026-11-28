@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Fudoki · GitHub 同步</title><link rel="stylesheet" href="backup.css"></head>
+<body><main>
+  <a href="../index.html">返回文章库</a><h1>GitHub 双向同步</h1>
+  <p>文章、来源网址和阅读偏好在浏览器里加密后才上传。公开仓库仍会显示密文、文件大小和提交记录。同步由你手动触发。</p>
+  <form id="form" autocomplete="off">
+    <label>仓库（所有者/名称）<input id="repo" spellcheck="false" required></label>
+    <label>GitHub fine-grained token<input id="token" type="password" required></label>
+    <label>同步口令<input id="password" type="password" required minlength="16"></label>
+    <p>令牌只授权该仓库的 Contents 读写。请用密码管理器生成长随机同步口令；所有设备用同一口令，遗失无法恢复。Fudoki 不保存令牌或口令。</p>
+    <button id="prepare">预览同步</button>
+    <button id="auto" type="submit">开启自动上传</button>
+  </form>
+  <p id="status" role="status" aria-live="polite"></p>
+  <section id="preview" hidden><p id="details"></p><div class="actions"><button id="confirm" type="button">确认同步</button><button id="cancel" type="button">取消</button></div></section>
+  <p>自动上传仅在当前浏览器会话开启，退出浏览器后需要重新开启。只自动同步文章，阅读偏好仍可手动同步。</p>
+  <p id="auto-status" role="status"></p><button id="stop-auto" type="button">关闭自动上传</button>
+  <p><a href="https://iamcheyan.com/fudoki-data/" target="_blank" rel="noopener">打开手机阅读页</a> · <a href="backup.html">旧版私有仓库备份</a></p>
+</main><script type="module" src="sync-page.mjs"></script></body></html>
