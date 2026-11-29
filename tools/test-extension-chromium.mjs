@@ -9,15 +9,23 @@ const { chromium } = await import(process.env.PLAYWRIGHT_CORE || 'playwright-cor
 
 const [executablePath = '/usr/bin/google-chrome', flavor = 'chrome'] = process.argv.slice(2);
 assert.ok(['chrome', 'edge'].includes(flavor));
-const root = fileURLToPath(new URL(`../dist/extension-${flavor}/`, import.meta.url));
-const fixture = '日本語を勉強します。4月20日（東京）へ行った。';
+const root = process.env.FUDOKI_EXTENSION_DIR || fileURLToPath(new URL(`../dist/extension-${flavor}/`, import.meta.url));
+const fixture = '日本語を勉強します。4月20日（東京）へ行った。　\t  製品情報\n\n販売サイト一覧';
 const fixtureServer = createServer((req, res) => {
   res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-  res.end(`<title>Fudoki テスト</title><p id="jp">${fixture}</p><input id="private" value="秘密の文章です">`);
+  res.end(`<title>Fudoki テスト</title><p id="jp" style="white-space:pre-wrap;letter-spacing:4px;word-spacing:6px;text-align:justify;font-size:32px">${fixture}</p><input id="private" value="秘密の文章です">`);
 });
 const testDir = await mkdtemp(join(tmpdir(), 'fudoki-e2e-'));
 let context;
 try {
+  await run();
+} finally {
+  await context?.close();
+  fixtureServer.close();
+  await rm(testDir, { recursive: true, force: true });
+}
+
+async function run() {
   await new Promise((resolve) => fixtureServer.listen(0, '127.0.0.1', resolve));
   const url = `http://127.0.0.1:${fixtureServer.address().port}/`;
   // No permission dialogs in headless automation: use an ephemeral copy with
@@ -27,7 +35,8 @@ try {
   for (const path of ['worker.js', 'index.html', 'static', 'extension']) await cp(join(root, path), join(testDir, path), { recursive: true });
   await writeFile(join(testDir, 'manifest.json'), JSON.stringify({ ...manifest, host_permissions: ['http://127.0.0.1/*'] }));
   context = await chromium.launchPersistentContext('', {
-    executablePath, args: ['--enable-unsafe-extension-debugging', '--disable-dev-shm-usage'], ignoreDefaultArgs: ['--disable-extensions']
+    executablePath, args: ['--enable-unsafe-extension-debugging', '--disable-dev-shm-usage'], ignoreDefaultArgs: ['--disable-extensions'],
+    ...(process.env.FUDOKI_NARROW ? { viewport: { width: 390, height: 844 }, colorScheme: 'dark' } : {})
   });
   const session = await context.browser().newBrowserCDPSession();
   const { id } = await session.send('Extensions.loadUnpacked', { path: testDir });
@@ -37,6 +46,17 @@ try {
   await page.goto(url);
   const popup = await context.newPage();
   await popup.goto(`chrome-extension://${id}/extension/popup.html`);
+  assert.equal(await popup.locator('html').getAttribute('lang'), 'ja');
+  const manifestReadback = await popup.evaluate(() => chrome.runtime.getManifest());
+  assert.match(manifestReadback.name, /日本語のテキスト解析/);
+  assert.equal(manifestReadback.options_ui.page, 'extension/options.html');
+  const secondary = await context.newPage();
+  for (const [path, heading] of [['sync.html', 'GitHub 双方向同期'], ['backup.html', 'GitHub バックアップと復元']]) {
+    await secondary.goto(new URL(path, popup.url()).href);
+    assert.equal(await secondary.locator('html').getAttribute('lang'), 'ja');
+    await secondary.getByRole('heading', { name: heading, exact: true }).waitFor();
+  }
+  await secondary.close();
   const pattern = 'http://127.0.0.1/*';
   // A toolbar popup gets the active tab; a normal extension tab does not. Use
   // the same background message explicitly, with the real fixture tab ID.
@@ -58,15 +78,28 @@ try {
     });
     await page.keyboard.press('Shift');
   }
+  let worker;
+  if (!process.env.FUDOKI_BENCHMARK) {
+    worker = context.serviceWorkers().find((item) => item.url() === `chrome-extension://${id}/worker.js`);
+    assert.ok(worker, 'test extension background worker');
+    await worker.evaluate(() => {
+      globalThis.fudokiTestReadingRequests = 0;
+      chrome.runtime.onMessage.addListener((message) => {
+        if (message?.type === 'fudoki:reading') globalThis.fudokiTestReadingRequests++;
+      });
+    });
+  }
+  const selectionStarted = performance.now();
   await select();
   await card.waitFor({ state: 'visible' });
+  const cardShown = performance.now();
   const savedTitle = 'Fudoki テスト';
   const doc = await popup.evaluate(async () => (await chrome.storage.local.get('fudoki:texts'))['fudoki:texts']?.[0]);
   assert.equal(doc, undefined, 'must not save before user action');
   // Closed Shadow DOM: use Chrome DevTools to inspect accessibility-neutral DOM
   // and physical clicks for the actual (trusted-event-only) save interaction.
   const cdp = await context.newCDPSession(page);
-  await cdp.send('DOM.enable');
+  await cdp.send('DOM.enable', { includeWhitespace: 'all' });
   const findNode = (node, predicate) => predicate(node) ? node : [...(node.children ?? []), ...(node.shadowRoots ?? [])]
     .map((child) => findNode(child, predicate)).find(Boolean);
   async function snapshot() {
@@ -75,16 +108,65 @@ try {
     return host?.shadowRoots?.[0];
   }
   const toText = (node) => node ? (node.nodeType === 3 ? node.nodeValue : (node.children ?? []).map(toText).join('')) : '';
-  let shadow;
-  for (let i = 0; i < 100; i++) {
-    shadow = await snapshot();
-    if (toText(shadow).includes('にほんご')) break;
-    await new Promise((resolve) => setTimeout(resolve, 100));
+  let shadow = await snapshot();
+  const initialText = toText(shadow);
+  async function waitForKana() {
+    for (let i = 0; i < 300; i++) {
+      const current = await snapshot();
+      if (toText(current).includes('にほんご')) return current;
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+    assert.fail('the card did not show its Japanese reading');
   }
-  assert.match(toText(shadow), /にほんご/);
+  shadow = await waitForKana();
+  const cold = Math.round(performance.now() - selectionStarted);
+  if (process.env.FUDOKI_BENCHMARK) {
+    const warm = [];
+    for (let i = 0; i < 5; i++) {
+      await page.keyboard.press('Escape');
+      await card.waitFor({ state: 'detached' });
+      const started = performance.now();
+      await select();
+      await waitForKana();
+      warm.push(Math.round(performance.now() - started));
+    }
+    console.log(JSON.stringify({ cardMs: Math.round(cardShown - selectionStarted), firstKanaMs: cold, repeatKanaMs: warm }));
+    return;
+  }
+  console.log(`${flavor}: first annotated selection in ${cold} ms`);
+  assert.match(initialText, /日本語/, 'show the selection itself, never a dictionary-loading placeholder');
+  await page.keyboard.press('Escape');
+  await card.waitFor({ state: 'detached' });
+  await select();
+  shadow = await waitForKana();
+  assert.equal(await worker.evaluate(() => globalThis.fudokiTestReadingRequests), 1,
+    'reopening the same selection should not ask the background to tokenize it twice');
+  const hasClass = (node, value) => node.attributes?.some((attr, i) => attr === 'class' && node.attributes[i + 1]?.split(' ').includes(value));
   for (const [surface, reading] of [['4月', 'しがつ'], ['20日', 'はつか'], ['東京', 'とうきょう'], ['行った', 'いった']]) {
-    assert.ok(findNode(shadow, (node) => node.nodeName === 'RUBY' && toText(node) === surface + reading), `${surface} must be a single word with reading ${reading}`);
+    assert.ok(findNode(shadow, (node) => hasClass(node, 'word') && toText(node) === `${surface}（${reading}）`), `${surface} must be a single word with reading ${reading}`);
   }
+  const readOutput = () => page.evaluate(() => {
+    // Shadow remains closed to regular pages; CDP supplies the internals separately.
+    const panel = document.querySelector('#fudoki-selection-card');
+    return { exposed: panel.shadowRoot !== null, width: panel.getBoundingClientRect().width };
+  });
+  assert.equal((await readOutput()).exposed, false);
+  const readingArea = findNode(shadow, (node) => hasClass(node, 'reading'));
+  assert.match(toText(readingArea), /^日本語（にほんご） を /);
+  assert.doesNotMatch(toText(readingArea), / {2,}|[\u3000\t\n]/);
+  const styleOf = async (node) => {
+    const { object } = await cdp.send('DOM.resolveNode', { nodeId: node.nodeId });
+    const { result } = await cdp.send('Runtime.callFunctionOn', { objectId: object.objectId,
+      functionDeclaration: `function () { const s = getComputedStyle(this); return { font: s.fontSize, letter: s.letterSpacing, word: s.wordSpacing, scroll: this.scrollWidth, width: this.clientWidth }; }`, returnByValue: true });
+    return result.value;
+  };
+  const defaultStyle = await styleOf(readingArea);
+  const details = findNode(shadow, (node) => hasClass(node, 'annotation'));
+  assert.equal((await styleOf(details)).font, defaultStyle.font);
+  assert.equal(defaultStyle.font, '16px'); // 12pt
+  assert.equal(defaultStyle.letter, 'normal');
+  assert.ok(['normal', '0px'].includes(defaultStyle.word));
+  assert.equal(defaultStyle.scroll, defaultStyle.width);
   const geometry = await page.evaluate(() => {
     const selection = getSelection();
     const range = selection.getRangeAt(0).getBoundingClientRect();
@@ -92,19 +174,129 @@ try {
     return { selection: selection.toString(), unchanged: document.querySelector('#jp').textContent, below: panel.top >= range.bottom, fits: panel.bottom <= innerHeight };
   });
   assert.deepEqual(geometry, { selection: fixture, unchanged: fixture, below: true, fits: true });
-  const save = findNode(shadow, (n) => n.nodeName === 'BUTTON' && /保存|文章库/.test(toText(n)));
-  assert.ok(save, 'card save button');
-  const { model: { border } } = await cdp.send('DOM.getBoxModel', { nodeId: save.nodeId });
-  await page.mouse.click((border[0] + border[4]) / 2, (border[1] + border[5]) / 2);
+  const options = await context.newPage();
+  const settingsUrl = await popup.getByRole('link', { name: '表示設定' }).getAttribute('href');
+  await options.goto(new URL(settingsUrl, popup.url()).href);
+  assert.equal(await options.locator('html').getAttribute('lang'), 'ja');
+  const inlineKana = options.getByRole('button', { name: 'かっこ内' });
+  const aboveKana = options.getByRole('button', { name: '単語の上' });
+  await options.getByRole('button', { name: 'かっこ内', pressed: true }).waitFor({ timeout: 3000 });
+  await options.getByRole('switch', { name: '品詞' }).click();
+  await options.getByRole('switch', { name: 'ローマ字' }).click();
+  await aboveKana.click();
+  await options.getByRole('button', { name: '単語の上', pressed: true }).waitFor();
+  async function waitForReading(predicate) {
+    for (let i = 0; i < 60; i++) {
+      const current = await snapshot();
+      if (current && predicate(current)) return current;
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+    assert.fail('card did not update after the display setting changed');
+  }
+  const rtNode = (node) => findNode(node, (n) => n.nodeName === 'RT' && toText(n) === 'にほんご');
+  const rubyCard = await waitForReading((node) => rtNode(node) && toText(node).includes('（名詞 nihongo）'));
+  const { object } = await cdp.send('DOM.resolveNode', { nodeId: rtNode(rubyCard).nodeId });
+  const { result: { value: { above, base } } } = await cdp.send('Runtime.callFunctionOn', {
+    objectId: object.objectId,
+    functionDeclaration: `function () {
+      const range = document.createRange();
+      range.selectNode(this.parentNode.firstChild);
+      return { above: this.getBoundingClientRect().bottom <= range.getBoundingClientRect().top + 2,
+        base: this.parentNode.firstChild.textContent };
+    }`,
+    returnByValue: true
+  });
+  assert.ok(above, 'furigana renders above the base text');
+  assert.equal(base, '日本語');
+  const rubyStyle = await styleOf(findNode(rubyCard, (n) => hasClass(n, 'reading')));
+  assert.equal(rubyStyle.scroll, rubyStyle.width);
+  if (process.env.FUDOKI_RUBY_SCREENSHOT) await page.screenshot({ path: process.env.FUDOKI_RUBY_SCREENSHOT });
+  await options.reload();
+  await options.getByRole('button', { name: '単語の上', pressed: true }).waitFor();
+  await options.getByRole('switch', { name: 'ふりがな' }).click();
+  await waitForReading((node) => !rtNode(node) && toText(node).includes('日本語（名詞 nihongo）'));
+  await options.getByRole('switch', { name: 'ふりがな' }).click();
+  await waitForReading(rtNode);
+  await inlineKana.click();
+  await waitForReading((node) => toText(node).includes('日本語（にほんご 名詞 nihongo）'));
+  await options.getByRole('switch', { name: 'ふりがな' }).click();
+  await options.getByRole('button', { name: '文字を大きくする' }).click();
+  await options.getByText('13 pt', { exact: true }).waitFor();
+  await options.reload();
+  await options.getByRole('switch', { name: 'ローマ字', checked: true }).waitFor();
+  await options.getByText('13 pt', { exact: true }).waitFor();
+  for (let i = 0; i < 60; i++) {
+    shadow = await snapshot();
+    if (toText(shadow).includes('nihongo') && !toText(shadow).includes('にほんご')) break;
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  assert.match(toText(shadow), /日本語（名詞 nihongo）/);
+  assert.doesNotMatch(toText(shadow), /にほんご/);
+  const resized = await styleOf(findNode(shadow, (node) => hasClass(node, 'reading')));
+  assert.ok(Math.abs(parseFloat(resized.font) - 13 * 4 / 3) < .02);
+  assert.equal(resized.scroll, resized.width);
+  if (process.env.FUDOKI_SCREENSHOT) {
+    await page.bringToFront();
+    await page.screenshot({ path: process.env.FUDOKI_SCREENSHOT });
+  }
+  const value = (node, name) => {
+    const attrs = node.attributes ?? [];
+    const index = attrs.findIndex((item, i) => i % 2 === 0 && item === name);
+    return index === -1 ? undefined : attrs[index + 1];
+  };
+  const allButtons = (node) => node ? [
+    ...(node.nodeName === 'BUTTON' ? [node] : []), ...(node.children ?? []).flatMap(allButtons)
+  ] : [];
+  const labels = ['記事一覧を開く', 'お気に入りに保存して開く', '閉じる'];
+  const buttons = allButtons(shadow);
+  assert.deepEqual(buttons.map((button) => value(button, 'aria-label')), labels);
+  assert.ok(buttons.every((button) => toText(button) === '' && findNode(button, (node) => node.localName === 'svg')));
+  assert.equal(toText(findNode(shadow, (node) => node.nodeName === 'HEADER')), '');
+  assert.equal(findNode(shadow, (node) => node.nodeName === 'FOOTER'), undefined);
+  async function clickCard(label) {
+    const button = allButtons(await snapshot()).find((node) => value(node, 'aria-label') === label);
+    assert.ok(button, label);
+    const { model: { border } } = await cdp.send('DOM.getBoxModel', { nodeId: button.nodeId });
+    await page.mouse.click((border[0] + border[4]) / 2, (border[1] + border[5]) / 2);
+  }
+  await page.bringToFront();
+  await clickCard(labels[2]);
+  await card.waitFor({ state: 'detached' });
+  await select();
+  await card.waitFor();
+  const listOpened = context.waitForEvent('page');
+  await clickCard(labels[0]);
+  const list = await listOpened;
+  await list.waitForURL(`chrome-extension://${id}/index.html?view=list`);
+  await list.locator('#documentList').waitFor();
+  assert.equal(await list.evaluate(() => localStorage.getItem('fudoki:activeFolder') || 'all'), 'all');
+  if (process.env.FUDOKI_NARROW) await list.locator('body.docbar-open').waitFor();
+  assert.equal(await popup.evaluate(async () => (await chrome.storage.local.get('fudoki:texts'))['fudoki:texts']?.length || 0), 0);
+  await list.close();
+  await page.bringToFront();
+  await select();
+  await card.waitFor();
+  const articleOpened = context.waitForEvent('page');
+  await clickCard(labels[1]);
+  const library = await articleOpened;
   const recent = popup.getByRole('link', { name: savedTitle });
   await recent.waitFor();
   const data = await popup.evaluate(async () => (await chrome.storage.local.get('fudoki:texts'))['fudoki:texts']);
   assert.equal(data.length, 1);
   assert.equal(data[0].sourceUrl, url);
   assert.equal(data[0].content, fixture);
-  const library = await context.newPage();
-  await library.goto(await recent.getAttribute('href'));
+  assert.equal(data[0].favorite, true);
+  await library.waitForURL(await recent.getAttribute('href'));
+  assert.equal(new URL(library.url()).searchParams.get('doc'), data[0].id);
   await library.getByText(savedTitle, { exact: true }).first().waitFor();
+  await library.evaluate(() => localStorage.setItem('fudoki:lang', 'zh'));
+  await library.reload();
+  await library.getByText(savedTitle, { exact: true }).first().waitFor();
+  assert.equal(await library.locator('html').getAttribute('lang'), 'ja');
+  assert.equal(await library.locator('#langSelectMount').count(), 0);
+  assert.equal(await library.locator('.editor-toolbar .bold').getAttribute('aria-label'), '太字');
+  const ids = await library.locator('[id]').evaluateAll((nodes) => nodes.map((node) => node.id));
+  assert.equal(ids.length, new Set(ids).size, 'library has no duplicate IDs');
   await library.locator('a').filter({ hasText: /原文|Source|出典/ }).first().waitFor({ timeout: 8000 });
   await library.reload();
   await library.getByText(savedTitle, { exact: true }).first().waitFor();
@@ -115,9 +307,5 @@ try {
   await select();
   assert.equal(await card.count(), 0, 'must not auto-open after disabling site');
   assert.deepEqual(errors, []);
-  console.log(`${flavor} PASS: registered site → offline kana → explicit save → recent list → reopened source/article → disabled site`);
-} finally {
-  await context?.close();
-  fixtureServer.close();
-  await rm(testDir, { recursive: true, force: true });
+  console.log(`${flavor} PASS: offline kana and settings → close → open list → favorite and open article → disabled site`);
 }

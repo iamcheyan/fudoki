@@ -11,10 +11,10 @@ test('authenticated encryption hides Japanese content, preferences and source UR
   assert.doesNotMatch(encrypted,/日本語|example\.test|dark/);
   assert.notEqual(await seal(original,password),encrypted);
   assert.deepEqual(await unseal(encrypted,password),original);
-  await assert.rejects(unseal(encrypted,'incorrect-test-passphrase'),/无法解密/);
+  await assert.rejects(unseal(encrypted,'incorrect-test-passphrase'),/復号できませんでした/);
   const envelope = JSON.parse(encrypted);
   envelope.ciphertext = (envelope.ciphertext[0] === 'A' ? 'B' : 'A') + envelope.ciphertext.slice(1);
-  await assert.rejects(unseal(JSON.stringify(envelope),password),/无法解密/);
+  await assert.rejects(unseal(JSON.stringify(envelope),password),/復号できませんでした/);
 });
 
 test('two devices preserve independent edits and conflict copies, propagate deletions', async () => {
@@ -46,5 +46,5 @@ test('GitHub API round trip and stale SHA rejection', async () => {
   const remoteState = state([article('1','東京')]);
   await client.write(await seal(remoteState,password));
   assert.deepEqual(await unseal((await client.read()).text,password),remoteState);
-  await assert.rejects(client.write(encodeText('obsolete'),'b'.repeat(40)),/远端已变化/);
+  await assert.rejects(client.write(encodeText('obsolete'),'b'.repeat(40)),/リポジトリの内容が変更された/);
 });

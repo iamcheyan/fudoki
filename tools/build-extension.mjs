@@ -2,38 +2,51 @@ import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
+import { gunzipSync, gzipSync } from 'node:zlib';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const dist = join(root, 'dist');
 const zip = process.argv.includes('--zip');
-const version = process.env.EXTENSION_VERSION ?? '0.1.0';
+const version = process.env.EXTENSION_VERSION ?? '0.1.1';
 if (!/^(?:0|[1-9]\d*)(?:\.(?:0|[1-9]\d*)){2}$/.test(version) ||
     version.split('.').some((part) => Number(part) > 65535) || version === '0.0.0') {
   throw new Error(`Invalid extension version: ${version}`);
 }
 const source = await readFile(join(root, 'index.html'), 'utf8');
 const index = source
+  .replace(/<html lang="[^"]+">/, '<html lang="ja">')
   .replace(/\s*<!-- PWA Manifest -->\s*<link rel="manifest" href="manifest.json">/, '')
   .replace(/<script>\s*\(function\(\) \{[\s\S]*?<\/script>/, '<script src="extension/library-bridge.js"></script>');
 if (index.includes('<script>') || !index.includes('extension/library-bridge.js')) throw new Error('Unexpected index.html layout');
 
-// Kuromoji's browser bundle uses XHR, which is unavailable in Chromium's MV3
-// service worker. Keep its original loader in the library; patch only the worker copy.
+// Use fetch and the browser's native gzip decoder in the extension background.
+// Keep the original loader for the library/standalone website.
 const tokenizer = await readFile(join(root, 'static/libs/kuromoji.js'), 'utf8');
 const workerTokenizer = tokenizer.replace(/(BrowserDictionaryLoader\.prototype\.loadArrayBuffer = function \(url, callback\) \{)[\s\S]*?\n\};/, `$1
     fetch(url).then(function (response) {
         if (!response.ok) throw new Error('Dictionary load failed: ' + response.status);
-        return response.arrayBuffer();
-    }).then(function (buffer) {
-        var gz = new zlib.Zlib.Gunzip(new Uint8Array(buffer));
-        return gz.decompress().buffer;
+        return new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
     }).then(function (buffer) { callback(null, buffer); }, function (error) { callback(error, null); });
 };`);
 if (workerTokenizer === tokenizer) throw new Error('Kuromoji loader not found');
 
+// Kuromoji's record and UTF-8 feature buffers are padded to their allocation
+// size in the source dictionary. Only strip zero tails in these four buffers;
+// keep space for the last record/terminator and leave indexed tables untouched.
+const compactDictionary = new Map();
+for (const name of ['tid', 'tid_pos', 'unk', 'unk_pos']) {
+  const path = `static/libs/dict/${name}.dat.gz`;
+  const original = gunzipSync(await readFile(join(root, path)));
+  let end = original.length;
+  while (end > 0 && original[end - 1] === 0) end--;
+  const length = Math.min(original.length, end + 16);
+  if (length < original.length) compactDictionary.set(path, gzipSync(original.subarray(0, length)));
+}
+
 const syncCore = (await readFile(join(root, 'extension/sync-core.mjs'), 'utf8')).replace(/^export /gm, '');
 await mkdir(dist, { recursive: true });
-for (const browser of ['chrome', 'edge', 'firefox']) {
+for (const browser of ['chrome', 'edge', 'firefox', 'safari']) {
+  const usesBackgroundScripts = browser === 'firefox' || browser === 'safari';
   const target = join(dist, `extension-${browser}`);
   await rm(target, { recursive: true, force: true });
   await mkdir(target);
@@ -41,31 +54,33 @@ for (const browser of ['chrome', 'edge', 'firefox']) {
     recursive: true,
     filter: (path) => !/\/(?:dict\/chunks|dict\/jmdict-[^/]+\.(?:zip|json)|logo|pwa-assets\.json)$/.test(path)
   });
+  for (const [path, bytes] of compactDictionary) await writeFile(join(target, path), bytes);
   await cp(join(root, 'extension'), join(target, 'extension'), { recursive: true });
   await cp(join(root, 'LICENSE'), join(target, 'LICENSE'));
   await writeFile(join(target, 'index.html'), index);
   await writeFile(join(target, 'extension/kuromoji-worker.js'), workerTokenizer);
   await writeFile(join(target, 'extension/sync-background.js'), `(() => {\n${syncCore}\n globalThis.FudokiSync = { connectSync, defaultRepo, cleanState, seal, unseal, mergeStates };\n})();\n`);
-  const background = ['extension/kuromoji-worker.js', 'static/segmenter.js', 'static/js/dictionary.js', 'static/js/reading-tokens.js', 'extension/sync-background.js', 'extension/auto-sync.js', 'extension/background.js'];
+  const background = ['extension/kuromoji-worker.js', 'static/segmenter.js', 'static/js/dictionary.js', 'static/js/reading-tokens.js', 'static/js/romaji.js', 'extension/sync-background.js', 'extension/auto-sync.js', 'extension/background.js'];
   const manifest = {
     manifest_version: 3,
-    name: 'Fudoki · 日语划词与文章库',
-    description: '在网页上查看日语假名，保存片段到本地文章库。',
+    name: 'Fudoki · 日本語のテキスト解析',
+    description: 'ウェブページで選択した日本語の読みや品詞を表示し、記事を保存できます。',
     version,
     icons: { 128: 'static/icons/icon-192x192.png' },
     action: { default_title: 'Fudoki', default_popup: 'extension/popup.html' },
+    options_ui: { page: 'extension/options.html', open_in_tab: true },
     permissions: ['activeTab', 'alarms', 'contextMenus', 'scripting', 'storage'],
     content_security_policy: {
       extension_pages: "script-src 'self'; object-src 'none'; img-src 'self' data: blob:; connect-src 'self' https://api.github.com; form-action 'none'; base-uri 'none'"
     },
     optional_host_permissions: ['http://*/*', 'https://*/*'],
-    background: browser === 'firefox' ? { scripts: background } : { service_worker: 'worker.js' },
+    background: usesBackgroundScripts ? { scripts: background } : { service_worker: 'worker.js' },
     ...(browser === 'firefox' ? { browser_specific_settings: { gecko: {
       id: 'fudoki@iamcheyan.com', strict_min_version: '140.0',
       data_collection_permissions: { required: ['none'], optional: ['websiteContent'] }
-    } } } : { minimum_chrome_version: '120' })
+    } } } : !usesBackgroundScripts ? { minimum_chrome_version: '120' } : {})
   };
-  if (browser !== 'firefox') await writeFile(join(target, 'worker.js'), `importScripts(${background.map((path) => JSON.stringify(path)).join(', ')});\n`);
+  if (!usesBackgroundScripts) await writeFile(join(target, 'worker.js'), `importScripts(${background.map((path) => JSON.stringify(path)).join(', ')});\n`);
   await writeFile(join(target, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n');
   if (zip) {
     const archive = `${target}.zip`;

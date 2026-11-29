@@ -31,22 +31,16 @@ jobs:
             export EXTENSION_VERSION="${GITHUB_REF_NAME#v}"
           fi
           npm run package:extension
+          node --test tools/test-extension-packages.mjs tools/test-extension-dictionary.mjs
           version=$(jq -er .version dist/extension-chrome/manifest.json)
           mkdir release
-          for browser in chrome edge firefox; do
-            zip="dist/extension-$browser.zip"
-            unzip -tq "$zip"
-            unzip -p "$zip" manifest.json | jq -e --arg version "$version" '.manifest_version == 3 and .version == $version'
-            unzip -Z1 "$zip" > "dist/extension-$browser.files"
-            for file in index.html extension/background.js extension/library-bridge.js extension/selection-card.js static/libs/dict/base.dat.gz; do
-              grep -Fxq "$file" "dist/extension-$browser.files"
-            done
-            mv "$zip" "release/fudoki-$browser-$version.zip"
+          for browser in chrome edge firefox safari; do
+            cp "dist/extension-$browser.zip" "release/fudoki-$browser-$version.zip"
           done
           (cd release && sha256sum ./*.zip > SHA256SUMS.txt)
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
-          name: fudoki-browser-extensions
+          name: fudoki-browser-extensions-${{ github.sha }}
           path: release/
           if-no-files-found: error
           compression-level: 0
@@ -64,7 +58,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
-          name: fudoki-browser-extensions
+          name: fudoki-browser-extensions-${{ github.sha }}
           path: release
       - name: Publish GitHub release
         env:

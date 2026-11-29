@@ -1,19 +1,19 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="ja">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Fudoki</title><link rel="stylesheet" href="popup.css"></head>
 <body>
-  <header><img src="../static/icons/icon-192x192.png" alt=""><div><h1>Fudoki</h1><p>网页日语阅读助手</p></div></header>
+  <header><img src="../static/icons/icon-192x192.png" alt=""><div><h1>Fudoki</h1><p>ウェブで日本語を読むためのツール</p></div></header>
   <section aria-labelledby="site-heading">
-    <h2 id="site-heading">划词假名</h2>
-    <p>选中日文后，右键选择「Fudoki：显示日语假名」。也可开启当前网站的自动弹卡。</p>
-    <button id="site" type="button" disabled>检查当前网站…</button>
+    <h2 id="site-heading">選択テキストの解析</h2>
+    <p>日本語を選択して、右クリックメニューの「Fudoki：選択した日本語を解析」を選びます。</p>
+    <button id="site" type="button" disabled>サイトを確認中…</button>
     <p id="status" role="status"></p>
   </section>
   <section aria-labelledby="library-heading">
-    <div class="bar"><h2 id="library-heading">最近保存</h2><a class="primary" href="../index.html" target="_blank" rel="noopener">打开文章库</a></div>
-    <ul id="recent"></ul><p id="empty" hidden>还没有文章。选中网页上的日文，试着保存一段。</p>
+    <div class="bar"><h2 id="library-heading">最近保存した記事</h2><a href="../index.html" target="_blank" rel="noopener">記事一覧を開く</a></div>
+    <ul id="recent"></ul><p id="empty" hidden>保存した記事はありません。ウェブページで日本語を選択して保存できます。</p>
   </section>
-  <footer><a href="sync.html" target="_blank" rel="noopener">GitHub 双向同步</a></footer>
+  <footer class="bar"><a href="options.html" target="_blank" rel="noopener">表示設定</a><a href="sync.html" target="_blank" rel="noopener">GitHub 双方向同期</a></footer>
   <script src="popup.js"></script>
 </body>
 </html>

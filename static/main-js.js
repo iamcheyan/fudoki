@@ -1,14 +1,15 @@
 (async () => {
   const extensionLibrary = window.FudokiExtensionLibrary;
   if (document.querySelector('meta[name="fudoki-synced-reader"]') && !extensionLibrary) {
-    document.body.textContent = '阅读器未能载入，请返回文章库并刷新。';
+    document.body.textContent = 'リーダーを読み込めませんでした。記事一覧に戻って再読み込みしてください。';
     return;
   }
   if (extensionLibrary) {
     try { await extensionLibrary.ready; }
-    catch (error) { console.error(error); document.body.textContent = '无法读取扩展文章库。请重新打开后再试。'; return; }
+    catch (error) { console.error(error); document.body.textContent = '拡張機能の記事を読み込めませんでした。開き直してお試しください。'; return; }
   }
   const readOnlyLibrary = extensionLibrary?.readOnly;
+  const openArticleList = extensionLibrary && new URLSearchParams(location.search).get('view') === 'list';
   const localStorage = readOnlyLibrary ? (() => {
     const data = new Map(Object.entries(extensionLibrary.settings || {}));
     return { getItem: (key) => data.get(key) ?? null, setItem: (key, value) => data.set(key, String(value)), removeItem: (key) => data.delete(key) };
@@ -298,7 +299,7 @@
   if (textInput && !readOnlyLibrary && typeof EasyMDE !== 'undefined') {
     easymde = new EasyMDE({
       element: textInput,
-      placeholder: textInput.placeholder || '在此输入日语文本进行分析...',
+      placeholder: textInput.placeholder || '日本語テキストを入力…',
       spellChecker: false,
       status: false,
       toolbar: [
@@ -313,7 +314,7 @@
           ? {
               name: 'side-by-side-mobile',
               className: 'fa fa-columns',
-              title: 'Side by Side',
+              title: extensionLibrary ? '並べてプレビュー' : 'Side by Side',
               noDisable: true,
               action: (editor) => { try { editor.toggleSideBySide(); } catch (_) {} }
             }
@@ -327,6 +328,19 @@
         codeSyntaxHighlighting: false
       }
     });
+
+    if (extensionLibrary) {
+      const labels = { bold: '太字', italic: '斜体', heading: '見出し', quote: '引用',
+        'unordered-list': '箇条書き', 'ordered-list': '番号付きリスト', link: 'リンクを挿入',
+        preview: 'プレビュー', fullscreen: '全画面表示', 'side-by-side-mobile': '並べてプレビュー' };
+      for (const [name, label] of Object.entries(labels)) {
+        const button = document.querySelector(`.editor-toolbar .${name}`);
+        if (!button) continue;
+        const shortcut = button.title.match(/ \([^()]+\)$/)?.[0] || '';
+        button.title = label + shortcut;
+        button.setAttribute('aria-label', label);
+      }
+    }
 
     // 布局稳定后重新量一次：首帧若在未完成的宽度下测量（移动端初始布局是两栏
     // 各占一半），CodeMirror 会把内容高度存成约 2 倍并一直沿用，编辑卡片下方
@@ -911,7 +925,7 @@
     return 'zh'; // 默认使用中文
   }
   
-  let currentLang = (storedLang === 'ja' || storedLang === 'en' || storedLang === 'zh' || storedLang === 'es') ? storedLang : detectBrowserLanguage();
+  let currentLang = extensionLibrary ? 'ja' : (storedLang === 'ja' || storedLang === 'en' || storedLang === 'zh' || storedLang === 'es') ? storedLang : detectBrowserLanguage();
   if (storedLang !== currentLang) {
     try { localStorage.setItem(LS.lang, currentLang); } catch (e) {}
   }
@@ -1783,6 +1797,7 @@
 
   // 导航国旗点击切换语言
   function setLanguage(lang) {
+    if (extensionLibrary) return;
     if (!lang || (lang !== 'ja' && lang !== 'en' && lang !== 'zh' && lang !== 'es')) return;
     currentLang = lang;
     try { localStorage.setItem(LS.lang, currentLang); } catch (e) {}
@@ -1797,6 +1812,7 @@
   window.applyI18n = applyI18n;
   window.getCurrentLang = () => currentLang;
   window.setCurrentLang = (lang) => {
+    if (extensionLibrary) return;
     if (lang === 'ja' || lang === 'en' || lang === 'zh') {
       currentLang = lang;
     }
@@ -2109,128 +2125,7 @@ Try Fudoki and enjoy Japanese language analysis!`;
     }
   }
 
-  // 罗马字转换（Hepburn）：支持拗音、促音、长音、ん的同化
-  function getRomaji(kana) {
-    if (!kana) return '';
-
-    // 将片假名统一转为平假名，便于规则运算
-    const toHiraganaLocal = (text) => {
-      let out = '';
-      for (let i = 0; i < text.length; i++) {
-        const code = text.charCodeAt(i);
-        if (code >= 0x30A1 && code <= 0x30FA) { // Katakana
-          out += String.fromCharCode(code - 0x60);
-        } else {
-          out += text[i];
-        }
-      }
-      return out;
-    };
-
-    const macron = (v) => ({ a: 'ā', i: 'ī', u: 'ū', e: 'ē', o: 'ō' }[v] || v);
-
-    // 基础映射（平假名）
-    const base = {
-      'あ':'a','い':'i','う':'u','え':'e','お':'o',
-      'か':'ka','き':'ki','く':'ku','け':'ke','こ':'ko',
-      'が':'ga','ぎ':'gi','ぐ':'gu','げ':'ge','ご':'go',
-      'さ':'sa','し':'shi','す':'su','せ':'se','そ':'so',
-      'ざ':'za','じ':'ji','ず':'zu','ぜ':'ze','ぞ':'zo',
-      'た':'ta','ち':'chi','つ':'tsu','て':'te','と':'to',
-      'だ':'da','ぢ':'ji','づ':'zu','で':'de','ど':'do',
-      'な':'na','に':'ni','ぬ':'nu','ね':'ne','の':'no',
-      'は':'ha','ひ':'hi','ふ':'fu','へ':'he','ほ':'ho',
-      'ば':'ba','び':'bi','ぶ':'bu','べ':'be','ぼ':'bo',
-      'ぱ':'pa','ぴ':'pi','ぷ':'pu','ぺ':'pe','ぽ':'po',
-      'ま':'ma','み':'mi','む':'mu','め':'me','も':'mo',
-      'や':'ya','ゆ':'yu','よ':'yo',
-      'ら':'ra','り':'ri','る':'ru','れ':'re','ろ':'ro',
-      'わ':'wa','ゐ':'wi','ゑ':'we','を':'wo','ん':'n',
-      'ゔ':'vu',
-      // 小元音（常用于外来语拓展）：按基础元音处理
-      'ぁ':'a','ぃ':'i','ぅ':'u','ぇ':'e','ぉ':'o'
-    };
-
-    // 拗音可组合的辅音簇
-    const yoonCluster = {
-      'き':'ky','ぎ':'gy','し':'sh','じ':'j','ち':'ch','ぢ':'j',
-      'に':'ny','ひ':'hy','び':'by','ぴ':'py','み':'my','り':'ry','ゔ':'vy'
-    };
-
-    const text = toHiraganaLocal(kana);
-    let romaji = '';
-    let pendingSokuon = false; // 促音标记
-
-    // 预取下一个音节的罗马字，用于处理「ん」同化
-    const peekChunk = (s, idx) => {
-      const ch = s[idx];
-      if (!ch) return '';
-      if (ch === 'っ') return ''; // 下一个若为促音，再往后看
-      const next = s[idx + 1];
-      if ((next === 'ゃ' || next === 'ゅ' || next === 'ょ') && yoonCluster[ch]) {
-        const v = next === 'ゃ' ? 'a' : (next === 'ゅ' ? 'u' : 'o');
-        return yoonCluster[ch] + v;
-      }
-      return base[ch] || '';
-    };
-
-    for (let i = 0; i < text.length; i++) {
-      const ch = text[i];
-
-      // 促音：标记加倍下一音节首辅音
-      if (ch === 'っ') { pendingSokuon = true; continue; }
-
-      // 长音符号（通常来自片假名）：将前一元音加上长音符（macron）
-      if (ch === 'ー') {
-        const m = romaji.match(/[aeiou]$/i);
-        if (m) romaji = romaji.slice(0, -1) + macron(m[0].toLowerCase());
-        continue;
-      }
-
-      // ん 的同化规则
-      if (ch === 'ん') {
-        // 跳过连续促音，获取下一音节的起始字母
-        let j = i + 1;
-        while (text[j] === 'っ') j++;
-        const nextChunk = peekChunk(text, j);
-        const init = (nextChunk[0] || '').toLowerCase();
-        if (/^[bmp]$/.test(init)) {
-          romaji += 'm';
-        } else if (/^[aeiouy]$/.test(init)) {
-          romaji += "n'";
-        } else {
-          romaji += 'n';
-        }
-        continue;
-      }
-
-      // 拗音组合：X + (ゃ/ゅ/ょ)
-      const next = text[i + 1];
-      if ((next === 'ゃ' || next === 'ゅ' || next === 'ょ') && yoonCluster[ch]) {
-        const v = next === 'ゃ' ? 'a' : (next === 'ゅ' ? 'u' : 'o');
-        let chunk = yoonCluster[ch] + v; // 如 ky + a → kya, sh + u → shu
-        if (pendingSokuon) {
-          pendingSokuon = false;
-          const fc = chunk[0];
-          if (/^[bcdfghjklmnpqrstvwxyz]$/i.test(fc)) romaji += fc.toLowerCase();
-        }
-        romaji += chunk;
-        i++; // 消耗拗音的第二字符
-        continue;
-      }
-
-      // 常规音节
-      let chunk = base[ch] || ch;
-      if (pendingSokuon) {
-        pendingSokuon = false;
-        const fc = chunk[0] || '';
-        if (/^[bcdfghjklmnpqrstvwxyz]$/i.test(fc)) romaji += fc.toLowerCase();
-      }
-      romaji += chunk;
-    }
-
-    return romaji;
-  }
+  const getRomaji = window.FudokiRomaji;
 
   // 读取当前读音脚本（默认片假名）
   function getReadingScript() {
@@ -2394,6 +2289,7 @@ Try Fudoki and enjoy Japanese language analysis!`;
     init() {
       if (extensionLibrary) {
         const deepLink = new URLSearchParams(location.search).get('doc');
+        if (openArticleList) setActiveFolderId('all');
         const docs = this.getAllDocuments();
         this.activeId = docs.some((doc) => doc.id === deepLink) ? deepLink : docs[0]?.id || '';
       } else this.seedDefaultDocument();
@@ -2421,7 +2317,7 @@ Try Fudoki and enjoy Japanese language analysis!`;
     // 保存所有文档
     saveAllDocuments(docs) {
       if (extensionLibrary) {
-        extensionLibrary.save(docs || []).catch((error) => { console.error(error); showErrorToast('文章未能保存，请检查扩展存储空间。'); });
+        extensionLibrary.save(docs || []).catch((error) => { console.error(error); showErrorToast('記事を保存できませんでした。拡張機能の空き容量を確認してください。'); });
         return;
       }
       localStorage.setItem(this.storageKey, JSON.stringify(docs || []));
@@ -4842,12 +4738,12 @@ Try Fudoki and enjoy Japanese language analysis!`;
           <span class="settings-row-label" data-i18n="themeLabel"></span>
           <span class="settings-row-control"><div class="fd-select" id="themeSelectMount"></div></span>
         </div>
-        <div class="settings-row">
+        ${extensionLibrary ? '' : `<div class="settings-row">
           <span class="settings-row-label" data-i18n="langLabel"></span>
           <span class="settings-row-control"><div class="fd-select" id="langSelectMount"></div></span>
-        </div>
+        </div>`}
         <div class="settings-actions">
-          <button type="button" class="btn" id="pwaInstallBtn" data-i18n="pwaTitle"></button>
+          ${extensionLibrary ? '' : '<button type="button" class="btn" id="pwaInstallBtn" data-i18n="pwaTitle"></button>'}
           <button type="button" class="btn" id="exportJsonBtn" data-i18n="exportBtn"></button>
           ${readOnlyLibrary ? '' : '<button type="button" class="btn" id="importJsonBtn" data-i18n="importBtn"></button>'}
         </div>
@@ -4967,7 +4863,7 @@ Try Fudoki and enjoy Japanese language analysis!`;
       importFile.addEventListener('change', () => {
         const file = importFile.files && importFile.files[0];
         if (!file) return;
-        showDeleteConfirm(extensionLibrary ? '导入文章？已有同 ID 的文章不会覆盖。' : t('importConfirmOverwrite'), () => {
+        showDeleteConfirm(extensionLibrary ? '記事を取り込みますか？同じ ID の記事は上書きされません。' : t('importConfirmOverwrite'), () => {
           const reader = new FileReader();
           reader.onload = async () => {
             try {
@@ -5075,6 +4971,7 @@ Try Fudoki and enjoy Japanese language analysis!`;
       document.body.classList.toggle('docbar-open', open);
       if (backdrop) backdrop.hidden = !open;
     };
+    if (openArticleList && matchMedia('(max-width: 768px)').matches) openDrawer(true);
     if (docbarToggle) docbarToggle.addEventListener('click', () => openDrawer(!document.body.classList.contains('docbar-open')));
     if (backdrop) backdrop.addEventListener('click', () => openDrawer(false));
     document.addEventListener('keydown', (e) => {

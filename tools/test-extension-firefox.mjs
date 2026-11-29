@@ -73,25 +73,30 @@ try {
   }
   let kana;
   for (let i = 0; i < 60 && !kana; i++) {
-    try { kana = await wd(`/shadow/${shadowId}/element`, { using:'css selector', value:'rt' }); }
+    try { kana = await wd(`/shadow/${shadowId}/element`, { using:'css selector', value:'.annotation' }); }
     catch (error) { if (i === 59) throw error; await sleep(150); }
   }
-  // Gecko's rendered-text endpoint omits ruby annotations; check the actual <rt>.
-  assert.match(await wd(`/element/${Object.values(kana)[0]}/property/textContent`), /にほんご/);
+  assert.equal(await wd(`/element/${Object.values(kana)[0]}/property/textContent`), '（にほんご）');
   assert.equal(await script('return getSelection().toString();'), '日本語を勉強します。');
-  const save = await wd(`/shadow/${shadowId}/element`, { using:'css selector', value:'footer button' });
+  const save = await wd(`/shadow/${shadowId}/element`, { using:'css selector', value:'header button[aria-label="お気に入りに保存して開く"]' });
+  const previousWindows = await wd('/window/handles');
   await wd(`/element/${Object.values(save)[0]}/click`, {});
+  let article;
+  for (let i = 0; i < 60 && !article; i++) {
+    article = (await wd('/window/handles')).find((item) => !previousWindows.includes(item));
+    if (!article) await sleep(100);
+  }
+  assert.ok(article, 'the star opens a new article tab');
   await wd('/window', { handle: popup });
   let href;
   for (let i = 0; i < 40 && !href; i++) { href = await script(`return document.querySelector('#recent a')?.href;`); if (!href) await sleep(100); }
   assert.ok(href);
-  await wd('/moz/context', { context: 'chrome' });
-  await script(`gBrowser.selectedBrowser.loadURI(Services.io.newURI(arguments[0]), { triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal() });`, [href]);
-  await wd('/moz/context', { context: 'content' });
+  await wd('/window', { handle: article });
+  assert.equal(await wd('/url'), href);
   let source;
   for (let i = 0; i < 60 && !source; i++) { source = await script(`return document.querySelector('#extensionArticleSource')?.href;`); if (!source) await sleep(100); }
   assert.equal(source, fixtureUrl);
-  console.log('Firefox PASS: temporary add-on → site enable → offline kana → save → recent list → source/article');
+  console.log('Firefox PASS: temporary add-on → site enable → offline kana → favorite → automatic article tab → source');
 } finally {
   if (session) await call(`/session/${session}`, undefined, 'DELETE').catch(console.error);
   fixture.close(); child.kill();

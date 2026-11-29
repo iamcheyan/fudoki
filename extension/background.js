@@ -6,6 +6,8 @@
   const TEXTS = 'fudoki:texts';
   const SITES = 'fudoki:sites';
   const MAX_LENGTH = 12000;
+  const LENGTH_ERROR = '日本語のテキストを12,000文字以内で選択してください。';
+  const CARD_SCRIPTS = ['extension/card-preferences.js', 'extension/selection-card.js'];
   const allowedText = (text) => typeof text === 'string' && text.length <= MAX_LENGTH && /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(text);
   const httpUrl = (value) => {
     try {
@@ -25,14 +27,15 @@
 
   function openLibrary(id) {
     const url = new URL(api.runtime.getURL('index.html'));
-    if (typeof id === 'string') url.searchParams.set('doc', id);
+    if (typeof id === 'string' && id) url.searchParams.set('doc', id);
+    else url.searchParams.set('view', 'list');
     return api.tabs.create({ url: url.href });
   }
 
-  async function save(text, sender) {
+  async function save(text, sender, favorite) {
     const url = httpUrl(sender.url);
     // Context-menu data in embedded pages is intentionally not captured in v0.1.
-    if (!url || sender.frameId !== 0 || !sender.tab) throw new Error('只能保存普通网页主页面中的选中文字。');
+    if (!url || sender.frameId !== 0 || !sender.tab) return { ok: false, error: '通常のウェブページで選択したテキストのみ保存できます。' };
     url.hash = ''; // Avoid retaining text fragments and other in-page state.
     const now = Date.now();
     const id = crypto.randomUUID();
@@ -41,7 +44,7 @@
       const docs = Array.isArray(stored) ? stored : [];
       await api.storage.local.set({ [TEXTS]: [...docs, {
         id, content: text.trim(), title: (sender.tab.title || url.hostname).trim().slice(0, 180) || url.hostname,
-        sourceUrl: url.href, createdAt: now, updatedAt: now, locked: false, favorite: false
+        sourceUrl: url.href, createdAt: now, updatedAt: now, locked: false, favorite
       }] });
     });
     return { ok: true, id };
@@ -60,9 +63,9 @@
     if (!matches.length) {
       if (existing) await api.scripting.unregisterContentScripts({ ids: ['fudoki-auto'] });
     } else if (existing) {
-      await api.scripting.updateContentScripts([{ id: 'fudoki-auto', matches }]);
+      await api.scripting.updateContentScripts([{ id: 'fudoki-auto', matches, js: CARD_SCRIPTS }]);
     } else {
-      await api.scripting.registerContentScripts([{ id: 'fudoki-auto', matches, js: ['extension/selection-card.js'] }]);
+      await api.scripting.registerContentScripts([{ id: 'fudoki-auto', matches, js: CARD_SCRIPTS }]);
     }
   }
   let siteQueue = Promise.resolve();
@@ -73,7 +76,7 @@
   }
   function installMenu() {
     api.contextMenus.removeAll().then(() => api.contextMenus.create({
-      id: MENU, title: 'Fudoki：显示日语假名', contexts: ['selection'],
+      id: MENU, title: 'Fudoki：選択した日本語を解析', contexts: ['selection'],
       documentUrlPatterns: ['http://*/*', 'https://*/*']
     })).catch(console.warn);
   }
@@ -83,9 +86,9 @@
   api.contextMenus.onClicked.addListener(async (info, tab) => {
     if (info.menuItemId !== MENU || info.frameId || !tab?.id) return;
     try {
-      await api.scripting.executeScript({ target: { tabId: tab.id }, files: ['extension/selection-card.js'] });
+      await api.scripting.executeScript({ target: { tabId: tab.id }, files: CARD_SCRIPTS });
       await api.tabs.sendMessage(tab.id, { type: 'fudoki:show-selection' }, { frameId: 0 });
-    } catch (error) { console.warn('Could not open selection card', error); }
+    } catch (error) { console.warn('解析カードを開けませんでした。', error); }
   });
 
   const fromPopup = (sender) => sender.url === api.runtime.getURL('extension/popup.html');
@@ -97,7 +100,7 @@
         return { ok: true };
       case 'fudoki:reading': {
         if (!httpUrl(sender.url) || sender.frameId !== 0) break;
-        if (!allowedText(message.text)) return { ok: false, error: '请选择不超过 12,000 字的日文。' };
+        if (!allowedText(message.text)) return { ok: false, error: LENGTH_ERROR };
         const instance = await getTokenizer();
         const segmenter = new globalThis.JapaneseSegmenter(instance);
         // Analyze each line separately, preserving the selected text's line boundaries.
@@ -111,7 +114,10 @@
             if (!surface) continue;
             const start = sourceLine.indexOf(surface, cursor);
             if (start < 0) continue;
-            tokens.push({ surface, start: lineOffset + start, reading: hiragana(token.reading || ''), pos: token.pos[0] });
+            const reading = hiragana(token.reading || '').trim();
+            tokens.push({ surface, start: lineOffset + start, reading,
+              pos: token.pos[0] === '*' ? '' : token.pos[0],
+              romaji: /[\p{Script=Hiragana}\p{Script=Katakana}]/u.test(reading) ? globalThis.FudokiRomaji(reading) : '' });
             cursor = start + surface.length;
           }
           lineOffset += sourceLine.length + 1;
@@ -119,20 +125,20 @@
         return { ok: true, tokens };
       }
       case 'fudoki:save':
-        if (!allowedText(message.text)) return { ok: false, error: '请选择不超过 12,000 字的日文。' };
-        return await save(message.text, sender);
+        if (!allowedText(message.text)) return { ok: false, error: LENGTH_ERROR };
+        return await save(message.text, sender, message.favorite === true);
       case 'fudoki:set-site':
         if (!fromPopup(sender)) break;
         return await queueSites(async () => {
           const tab = await api.tabs.get(message.tabId);
           const pattern = patternFor(httpUrl(tab.url));
-          if (!validPattern(pattern) || pattern !== message.pattern) throw new Error('页面已切换，请重新打开 Fudoki。');
+          if (!validPattern(pattern) || pattern !== message.pattern) return { ok: false, error: 'ページが切り替わりました。Fudoki を開き直してください。' };
           const sites = (await api.storage.local.get(SITES))[SITES] ?? [];
-          if (message.enabled && !await api.permissions.contains({ origins: [pattern] })) throw new Error('没有获得网站权限。');
+          if (message.enabled && !await api.permissions.contains({ origins: [pattern] })) return { ok: false, error: 'サイトへのアクセスが許可されていません。' };
           await api.storage.local.set({ [SITES]: message.enabled ? [...new Set([...sites, pattern])] : sites.filter((site) => site !== pattern) });
           await syncSites();
           if (message.enabled) {
-            try { await api.scripting.executeScript({ target: { tabId: tab.id }, files: ['extension/selection-card.js'] }); }
+            try { await api.scripting.executeScript({ target: { tabId: tab.id }, files: CARD_SCRIPTS }); }
             catch { return { ok: true, reload: true }; }
           } else {
             // Keep the API grant separate if it also serves the optional GitHub backup.
@@ -141,13 +147,13 @@
           return { ok: true };
         });
     }
-    return { ok: false, error: '请求不可用。' };
+    return { ok: false, error: 'この操作は利用できません。' };
   }
   api.runtime.onMessage.addListener((message, sender, respond) => {
     if (typeof message?.type !== 'string' || !message.type.startsWith('fudoki:')) return false;
     dispatch(message, sender).then(respond, (error) => {
       console.warn('Fudoki extension action failed:', error);
-      respond({ ok: false, error: message.type === 'fudoki:reading' ? '无法加载本地假名字典，请重试。' : error?.message || '操作失败，请重试。' });
+      respond({ ok: false, error: message.type === 'fudoki:reading' ? '辞書を読み込めませんでした。もう一度お試しください。' : '操作を完了できませんでした。もう一度お試しください。' });
     });
     return true;
   });

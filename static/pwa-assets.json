@@ -1,5 +1,5 @@
 {
-  "version": "v8",
+  "version": "v9",
   "assets": [
     "index.html",
     "manifest.json",
@@ -8,6 +8,7 @@
     "static/main-js.js",
     "static/segmenter.js",
     "static/js/reading-tokens.js",
+    "static/js/romaji.js",
     "static/samples.json",
     "static/js/tts.js",
     "static/js/i18n.js",

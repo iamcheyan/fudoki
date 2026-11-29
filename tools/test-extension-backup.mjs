@@ -30,12 +30,12 @@ test('private repository: UTF-8 backup, restore and stale SHA', async () => {
   await client.write(payloadFor(local), sha);
   assert.deepEqual(await client.read(), { sha, docs: local });
   changed = true;
-  await assert.rejects(client.write(payloadFor(local), sha), /重新预览/);
+  await assert.rejects(client.write(payloadFor(local), sha), /内容をもう一度確認/);
 });
 
 test('public targets are rejected; invalid and duplicate docs cannot replace local items', async () => {
-  await assert.rejects(connect('owner/repo', 'test-credential', async () => json({ ...repo, private: false })), /私有仓库/);
-  assert.throws(() => documents(payloadFor([...local, ...local])), /重复/);
-  assert.throws(() => documents(payloadFor([{ id:'foo' }])), /有效/);
+  await assert.rejects(connect('owner/repo', 'test-credential', async () => json({ ...repo, private: false })), /非公開リポジトリ/);
+  assert.throws(() => documents(payloadFor([...local, ...local])), /同じ ID/);
+  assert.throws(() => documents(payloadFor([{ id:'foo' }])), /バックアップ形式ではありません/);
   assert.deepEqual(merge(local, [{ id:'one', content:'remote' }, { id:'two', content:'日本' }]), [...local, { id:'two', content:'日本' }]);
 });

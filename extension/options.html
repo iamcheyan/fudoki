@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="ja">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Fudoki — 表示設定</title><link rel="stylesheet" href="popup.css"><link rel="stylesheet" href="options.css"></head>
+<body class="options">
+  <header><img src="../static/icons/icon-192x192.png" alt=""><div><h1>表示設定</h1><p>Fudoki の選択テキストカード</p></div></header>
+  <section aria-labelledby="font-heading">
+    <div class="bar"><h2 id="font-heading">文字サイズ</h2><div class="stepper" role="group" aria-labelledby="font-heading">
+      <button type="button" id="smaller" aria-label="文字を小さくする" disabled>−</button><output id="size">12 pt</output><button type="button" id="larger" aria-label="文字を大きくする" disabled>＋</button>
+    </div></div>
+  </section>
+  <section aria-labelledby="annotation-heading">
+    <h2 id="annotation-heading">単語と一緒に表示する情報</h2>
+    <p>単語は半角スペースで区切ります。</p>
+    <div class="option-row"><button type="button" role="switch" aria-checked="true" data-option="kana" disabled>ふりがな</button></div>
+    <div class="kana-position">
+      <span id="kana-position-label">ふりがなの位置</span>
+      <div class="kana-choices" role="group" aria-labelledby="kana-position-label">
+        <button type="button" data-kana-position="inline" aria-pressed="true" disabled>かっこ内</button>
+        <button type="button" data-kana-position="above" aria-pressed="false" disabled>単語の上</button>
+      </div>
+    </div>
+    <div class="option-row"><button type="button" role="switch" aria-checked="false" data-option="pos" disabled>品詞</button></div>
+    <div class="option-row"><button type="button" role="switch" aria-checked="false" data-option="romaji" disabled>ローマ字</button></div>
+  </section>
+  <p id="status" role="status"></p>
+  <script src="card-preferences.js"></script><script src="options.js"></script>
+</body>
+</html>
