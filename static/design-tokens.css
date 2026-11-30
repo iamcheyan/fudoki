@@ -1,0 +1,82 @@
+/* Shared visual language for the article workspace and dictionary surfaces. */
+:root {
+  color-scheme: light;
+  --fd-page: #f4f2e8;
+  --fd-panel: #fffefa;
+  --fd-float: #ffffff;
+  --fd-hover: rgba(34, 54, 43, .045);
+  --fd-active: rgba(47, 155, 121, .10);
+  --fd-button: rgba(34, 54, 43, .035);
+  --fd-button-hover: rgba(34, 54, 43, .07);
+  --fd-input: #fffefa;
+  --fd-border: rgba(42, 54, 46, .12);
+  --fd-border-strong: rgba(42, 54, 46, .2);
+  --fd-text-1: #252a25;
+  --fd-text-2: #414940;
+  --fd-text-3: #69736b;
+  --fd-text-4: #8b938a;
+  --fd-brand-bar: #26795e;
+  --fd-accent: #2e9b79;
+  --fd-accent-hover: #278565;
+  --fd-accent-press: #216f55;
+  --fd-accent-soft: rgba(46, 155, 121, .13);
+  --fd-accent-on: #ffffff;
+  --fd-shadow: 0 8px 28px rgba(35, 48, 39, .12), 0 1px 4px rgba(35, 48, 39, .08);
+  --fd-scrim: rgba(22, 29, 24, .36);
+  --fd-radius-control: 8px;
+  --fd-radius-surface: 12px;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --fd-page: #151a17;
+  --fd-panel: #1c231e;
+  --fd-float: #252e28;
+  --fd-hover: rgba(255, 255, 255, .045);
+  --fd-active: rgba(91, 199, 160, .12);
+  --fd-button: rgba(255, 255, 255, .04);
+  --fd-button-hover: rgba(255, 255, 255, .075);
+  --fd-input: #181f1a;
+  --fd-border: rgba(223, 237, 226, .09);
+  --fd-border-strong: rgba(223, 237, 226, .16);
+  --fd-text-1: #f2f5f0;
+  --fd-text-2: #d3dbd3;
+  --fd-text-3: #9ca99f;
+  --fd-text-4: #748177;
+  --fd-brand-bar: #285e4b;
+  --fd-accent: #61c49e;
+  --fd-accent-hover: #72d0ac;
+  --fd-accent-press: #4eaf89;
+  --fd-accent-soft: rgba(97, 196, 158, .14);
+  --fd-accent-on: #10251c;
+  --fd-shadow: 0 8px 32px rgba(0, 0, 0, .44), 0 1px 4px rgba(0, 0, 0, .34);
+  --fd-scrim: rgba(0, 0, 0, .58);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    color-scheme: dark;
+    --fd-page: #151a17;
+    --fd-panel: #1c231e;
+    --fd-float: #252e28;
+    --fd-hover: rgba(255, 255, 255, .045);
+    --fd-active: rgba(91, 199, 160, .12);
+    --fd-button: rgba(255, 255, 255, .04);
+    --fd-button-hover: rgba(255, 255, 255, .075);
+    --fd-input: #181f1a;
+    --fd-border: rgba(223, 237, 226, .09);
+    --fd-border-strong: rgba(223, 237, 226, .16);
+    --fd-text-1: #f2f5f0;
+    --fd-text-2: #d3dbd3;
+    --fd-text-3: #9ca99f;
+    --fd-text-4: #748177;
+    --fd-brand-bar: #285e4b;
+    --fd-accent: #61c49e;
+    --fd-accent-hover: #72d0ac;
+    --fd-accent-press: #4eaf89;
+    --fd-accent-soft: rgba(97, 196, 158, .14);
+    --fd-accent-on: #10251c;
+    --fd-shadow: 0 8px 32px rgba(0, 0, 0, .44), 0 1px 4px rgba(0, 0, 0, .34);
+    --fd-scrim: rgba(0, 0, 0, .58);
+  }
+}

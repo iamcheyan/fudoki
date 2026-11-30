@@ -16,10 +16,12 @@
   <link rel="apple-touch-icon" href="static/logo.png">
 
   <!-- 主题颜色（深浅双主题，与设计系统一致） -->
-  <meta name="theme-color" content="#08090a" media="(prefers-color-scheme: dark)">
-  <meta name="theme-color" content="#f7f8f8" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#285e4b" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#26795e" media="(prefers-color-scheme: light)">
   <meta name="msapplication-TileColor" content="#08090a">
 
+  <script src="static/theme-bootstrap.js"></script>
+  <link rel="stylesheet" href="static/design-tokens.css">
   <link rel="stylesheet" href="static/styles.css">
   <!-- 移动端样式：仅在移动设备加载，优先级高于主样式 -->
   <link rel="stylesheet" href="static/mobile.css" media="(max-width: 768px)">
@@ -93,7 +95,7 @@
     <!-- 文档栏（桌面常驻；移动端为抽屉） -->
     <aside class="docbar" id="docbar" aria-label="ドキュメント一覧">
       <div class="docbar-head">
-        <a class="docbar-brand" href="#" aria-label="Fudoki">
+        <a class="docbar-brand" href="index.html?view=list" aria-label="Fudoki">
           <svg class="docbar-brand-mark" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
             <rect x="3" y="3" width="8" height="8" rx="2" fill="currentColor" opacity=".9"/>
             <rect x="13" y="3" width="8" height="5" rx="2" fill="currentColor" opacity=".55"/>
@@ -103,10 +105,17 @@
           <span class="docbar-brand-name">Fudoki</span>
         </a>
         <p class="workspace-label" id="workspaceStorageLabel" data-i18n="workspaceBrowser">ブラウザーに保存</p>
+      </div>
+      <div class="docbar-tools">
         <div class="docbar-search">
           <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z" fill="currentColor"/></svg>
           <input type="search" id="docSearchInput" placeholder="ドキュメントを検索…" autocomplete="off" aria-label="ドキュメントを検索">
         </div>
+        <nav class="workspace-nav" aria-label="主要機能">
+          <a class="workspace-nav-link active" href="index.html?view=list" aria-current="page" data-i18n="navArticles">記事</a>
+          <a class="workspace-nav-link" href="extension/dictionary.html" target="_blank" rel="noopener" data-i18n="navDictionary">辞書</a>
+          <a class="workspace-nav-link" href="extension/dictionary.html#wordbook" target="_blank" rel="noopener" data-i18n="navWordbook">単語帳</a>
+        </nav>
       </div>
 
       <div class="docbar-list-wrap">
@@ -126,7 +135,6 @@
       </div>
 
       <div class="docbar-foot">
-        <a class="btn btn-block wordbook-link" href="extension/dictionary.html#wordbook" target="_blank" rel="noopener">単語帳を開く</a>
         <button type="button" class="btn btn-primary btn-block" id="newDocBtn">
           <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z" fill="currentColor"/></svg>
           <span data-i18n="newDoc">新規ドキュメント</span>

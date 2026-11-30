@@ -29,6 +29,14 @@ try {
   ]);
   await page.waitForURL(`chrome-extension://${id}/extension/dictionary.html`);
   await page.getByText(/219,212 語収録/).waitFor();
+  await page.getByRole('link', { name:'記事', exact:true }).waitFor();
+  await page.getByRole('button', { name:'辞書', exact:true }).waitFor();
+  await page.getByRole('button', { name:/単語帳/ }).waitFor();
+  const initialTheme = await page.locator('html').getAttribute('data-theme');
+  await page.locator('#dictionary-theme-toggle').click();
+  const syncedTheme = await page.locator('html').getAttribute('data-theme');
+  assert.notEqual(syncedTheme, initialTheme, 'the dictionary theme control switches the shared app theme');
+  assert.equal(await page.evaluate(() => localStorage.getItem('fudoki:theme')), syncedTheme);
   const query = page.getByRole('searchbox');
   const result = page.locator('#results > li');
   async function lookup(value, lang, headword) {

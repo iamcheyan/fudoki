@@ -5246,6 +5246,10 @@ Try Fudoki and enjoy Japanese language analysis!`;
   // Keep every open font-size control in sync with the saved preference.
   window.addEventListener('storage', (event) => {
     if (event.key === LS.fontScale) try { initFontSizeControls(); } catch (_) {}
+    if (event.key === LS.theme) {
+      savedThemePreference = normalizeThemeValue(event.newValue);
+      applyTheme(savedThemePreference);
+    }
   });
 
   function applyFontScaleFromStorage() {

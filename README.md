@@ -28,7 +28,7 @@ Fudoki is a browser-based, fully local tool that segments Japanese text, shows p
 - Dictionary: JMdict integration; click a word card to view translations, readings and Tanaka Corpus example sentences (offline slices, lazy-loaded).
 - **Reading mode**: distraction-free overlay that follows the spoken line, with a close button and a toggle that stays reachable while active.
 - **Markdown editor**: EasyMDE with a minimal toolbar (bold, italic, heading, quote, lists, link, preview, full-screen side-by-side preview; desktop and mobile entry points).
-- UI: dark/light themes, Linear-style design, custom dropdowns and dialogs (no native controls), multilingual interface (ja/en/zh/es).
+- UI: coordinated article, dictionary and wordbook surfaces with a warm-paper palette, a green brand bar, shared controls and dark/light themes; custom dropdowns and dialogs (no native controls), multilingual interface (ja/en/zh/es).
 - Data: JSON export/import backup; PWA offline pack for full offline use.
 - Mobile-first: doc drawer, bottom dock, safe-area aware at 390×844.
 
@@ -100,7 +100,7 @@ Fudoki はブラウザで動作する、完全ローカルの日本語テキス�
 - 辞書：JMdict と連携。単語カードで訳語・読み・Tanaka Corpus の例文（オフライン分片・遅延読み込み）を表示。
 - **リーディングモード**：朗読に追従する集中表示のオーバーレイ。閉じるボタンと、表示中も押せる切替ボタンを備えます。
 - **Markdown エディタ**：EasyMDE（最小構成ツールバー：太字・斜体・見出し・引用・リスト・リンク・プレビュー、全画面2カラムプレビュー。PC／モバイル両方に入口）。
-- UI：ダーク／ライトテーマ、Linear 風デザイン、自描画ドロップダウンとダイアログ（ネイティブ部品不使用）、多言語 UI（日／英／中／西）。
+- UI：記事・辞書・単語帳で統一した暖色の紙面、グリーンのブランドバー、共通コントロールとダーク／ライトテーマ。ドロップダウンとダイアログは自描画（ネイティブ部品不使用）、多言語 UI（日／英／中／西）。
 - データ：JSON エクスポート／インポート。PWA オフラインパックで完全オフライン動作。
 - モバイル：ドキュメントドロワー、ボトムドック、safe-area 対応（390×844 第一級）。
 
@@ -157,7 +157,7 @@ Fudoki 是一款纯本地、基于浏览器的日语文本分析与语音朗读�
 - 词典：整合 JMdict；点击词卡查看释义、读音与 Tanaka Corpus 例句（离线分片、按需加载）。
 - **阅读模式**：跟随朗读进度的沉浸式浮层，带关闭按钮，激活期间开关仍然可点。
 - **Markdown 编辑器**：EasyMDE 精简工具栏（粗体、斜体、标题、引用、列表、链接、预览、全屏双栏预览；桌面与移动端都有入口）。
-- 界面：深/浅双主题、Linear 式设计、全自绘下拉与对话框（无原生控件）、多语言 UI（日/英/中/西）。
+- 界面：文章、词典与单词本采用统一的暖纸色面、绿色品牌栏、共用控件和深浅主题；下拉菜单与对话框均自绘（无原生控件），支持日/英/中/西语界面。
 - 数据：JSON 导出/导入备份；PWA 离线资源包支持完全离线。
 - 移动优先：文档抽屉、底部操作坞、safe-area 适配（390×844 第一公民）。
 

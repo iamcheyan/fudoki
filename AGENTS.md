@@ -12,23 +12,21 @@
 dethan3 的项目）。
 
 - **纯静态站**（无构建，`python3 -m http.server 8000`）：
-  - `index.html`（~286 行，Linear 式壳层：左文档栏 + 编辑⇄分析分段主区 + 移动底部坞）
+  - `index.html`（主壳层：绿色品牌栏、文章/词典/单词本入口、左文档栏 + 编辑⇄分析主区、移动端抽屉/底部坞）
   - `static/main-js.js`（~5300 行单 IIFE，应用主体）、`static/segmenter.js`
     （Kuromoji 分词）、`static/js/dictionary.js`（JMdict 词典）、`static/styles.css`
-    （设计令牌 + 组件）、`static/mobile.css`（<768px）、`static/js/ui-utils.js`
+    （组件）、`static/design-tokens.css`（文章与词典共用设计令牌）、`static/mobile.css`（<768px）、`static/js/ui-utils.js`
     （FDSelect 自绘下拉 / showDeleteConfirm / showNotification / debounce）
   - `static/js/`：i18n.js（ja/en/zh 词典）、tts.js（语音列表过滤）、mobile-ux.js
     （软键盘视口/下拉刷新/滑动切文档/安装 FAB）
   - `static/libs/`：kuromoji.js、easymde（**已打补丁：Font Awesome 走本地
     `static/libs/font-awesome/`，不再请求 maxcdn**）、dict/（词典分片，大 zip 已出库）
-  - `service-worker.js`（**CACHE_VERSION v6**；注册是按需的——设置弹窗"离线下载"触发）
-    + `static/pwa-assets.json`（离线包清单 v6，无 login.html）+ `manifest.json`
+  - `service-worker.js`（**CACHE_VERSION v14**；注册是按需的——设置弹窗"离线下载"触发）
+    + `static/pwa-assets.json`（离线包清单 v14，包含共享设计令牌）+ `manifest.json`
 - 词性 UI 约定：**色点 + 38% 透明度同色下划线**（`<span class="pos-dot pos-noun">`，
   pill 加 `pos-*` class）。emoji（🟢🔵🟠🟣🔴🟡）**只允许出现在注释/文档语义说明里，
   一律不进 UI**。
-- 设计令牌：深色优先（#08090a/#0f1011/#191a1b）+ 浅色（data-theme 切换，仅
-  dark/light 两档）；强调靛紫 #5e6ad2 只用于 CTA/激活态；圆角 2/4/6/8/12px；
-  Inter + JetBrains Mono（系统字体栈，**不引外网字体**）。
+- 设计令牌：`static/design-tokens.css` 为文章工作区和扩展词典提供一致的暖纸色/青绿色品牌方案与深色配色；主应用从 `static/styles.css` 映射主题，词典页从 `extension/dictionary.css` 映射同一令牌。圆角 2/4/6/8/12px；Inter + JetBrains Mono（系统字体栈，**不引外网字体**）。
 - **禁用一切原生控件**：alert/confirm/prompt/原生 select/dialog 全部自绘
   （FDSelect / showDeleteConfirm / settings-modal），深浅双主题都要适配。
 

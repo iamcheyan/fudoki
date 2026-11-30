@@ -1,8 +1,7 @@
 /* ============================================================
-   Fudoki — Linear 式设计系统
-   深色优先；浅色为辅。安静、精确、工具感。
-   词性语义色（约定仅用于注释，UI 渲染一律使用色点 + 低饱和下划线）：
-   名詞=green 動詞=blue 形容詞=amber 副詞=purple 助詞=red 感動詞=yellow
+   Fudoki — Shared Readlang-inspired design system
+   Warm paper surfaces, a restrained green brand bar, and coordinated dark mode.
+   POS semantics: noun=green verb=blue adjective=amber adverb=purple particle=red interjection=yellow.
    ============================================================ */
 
 /* ---------- 设计令牌 ---------- */
@@ -22,12 +21,12 @@
   --r-lg: 8px;
   --r-xl: 12px;
 
-  /* 强调色（靛紫系，仅 CTA / 激活态） */
-  --accent: #5e6ad2;
-  --accent-hover: #6b76dc;
-  --accent-press: #5159b8;
-  --accent-soft: rgba(94, 106, 210, 0.14);
-  --accent-text-on: #ffffff;
+  /* Shared green accent; color values come from static/design-tokens.css. */
+  --accent: var(--fd-accent);
+  --accent-hover: var(--fd-accent-hover);
+  --accent-press: var(--fd-accent-press);
+  --accent-soft: var(--fd-accent-soft);
+  --accent-text-on: var(--fd-accent-on);
 
   /* 尺寸 */
   --docbar-w: 268px;
@@ -43,22 +42,22 @@
 /* 深色（默认） */
 :root, [data-theme="dark"] {
   color-scheme: dark;
-  --bg: #08090a;
-  --bg-panel: #0f1011;
-  --bg-float: #191a1b;
-  --bg-hover: rgba(255, 255, 255, 0.035);
-  --bg-active: rgba(255, 255, 255, 0.06);
-  --bg-btn: rgba(255, 255, 255, 0.03);
-  --bg-btn-hover: rgba(255, 255, 255, 0.06);
-  --bg-input: rgba(255, 255, 255, 0.03);
-  --border: rgba(255, 255, 255, 0.06);
-  --border-strong: rgba(255, 255, 255, 0.09);
-  --text-1: #f7f8f8;
-  --text-2: #d0d6e0;
-  --text-3: #8a8f98;
-  --text-4: #62666d;
-  --shadow-float: 0 8px 32px rgba(0, 0, 0, 0.48), 0 1px 4px rgba(0, 0, 0, 0.4);
-  --scrim: rgba(0, 0, 0, 0.56);
+  --bg: var(--fd-page);
+  --bg-panel: var(--fd-panel);
+  --bg-float: var(--fd-float);
+  --bg-hover: var(--fd-hover);
+  --bg-active: var(--fd-active);
+  --bg-btn: var(--fd-button);
+  --bg-btn-hover: var(--fd-button-hover);
+  --bg-input: var(--fd-input);
+  --border: var(--fd-border);
+  --border-strong: var(--fd-border-strong);
+  --text-1: var(--fd-text-1);
+  --text-2: var(--fd-text-2);
+  --text-3: var(--fd-text-3);
+  --text-4: var(--fd-text-4);
+  --shadow-float: var(--fd-shadow);
+  --scrim: var(--fd-scrim);
 
   /* 词性功能色（低饱和、深浅双主题可读） */
   --pos-noun: hsl(140 30% 62%);
@@ -73,22 +72,22 @@
 /* 浅色 */
 [data-theme="light"] {
   color-scheme: light;
-  --bg: #f7f8f8;
-  --bg-panel: #ffffff;
-  --bg-float: #ffffff;
-  --bg-hover: rgba(20, 22, 26, 0.04);
-  --bg-active: rgba(20, 22, 26, 0.07);
-  --bg-btn: rgba(20, 22, 26, 0.03);
-  --bg-btn-hover: rgba(20, 22, 26, 0.06);
-  --bg-input: #ffffff;
-  --border: #e6e6e6;
-  --border-strong: #d8d9dc;
-  --text-1: #16181d;
-  --text-2: #3f434c;
-  --text-3: #6b707a;
-  --text-4: #989da6;
-  --shadow-float: 0 8px 28px rgba(20, 22, 26, 0.12), 0 1px 4px rgba(20, 22, 26, 0.08);
-  --scrim: rgba(20, 22, 26, 0.36);
+  --bg: var(--fd-page);
+  --bg-panel: var(--fd-panel);
+  --bg-float: var(--fd-float);
+  --bg-hover: var(--fd-hover);
+  --bg-active: var(--fd-active);
+  --bg-btn: var(--fd-button);
+  --bg-btn-hover: var(--fd-button-hover);
+  --bg-input: var(--fd-input);
+  --border: var(--fd-border);
+  --border-strong: var(--fd-border-strong);
+  --text-1: var(--fd-text-1);
+  --text-2: var(--fd-text-2);
+  --text-3: var(--fd-text-3);
+  --text-4: var(--fd-text-4);
+  --shadow-float: var(--fd-shadow);
+  --scrim: var(--fd-scrim);
 
   --pos-noun: hsl(146 42% 32%);
   --pos-verb: hsl(217 48% 42%);
@@ -232,25 +231,42 @@ input, textarea, select {
 }
 
 .docbar-head {
-  padding: 12px 12px 8px;
+  height: var(--topbar-h);
+  flex: 0 0 var(--topbar-h);
+  padding: 0 12px;
+  background: var(--fd-brand-bar);
+  color: #fff;
   display: flex;
-  flex-direction: column;
-  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background: var(--fd-brand-bar);
+  color: #fff;
 }
+.docbar-head .workspace-label { color: rgba(255,255,255,.78); font-size: 10px; white-space: nowrap; }
+.docbar-tools { padding: 0 10px 6px; background: var(--fd-brand-bar); }
+.docbar-tools .docbar-search { border-color: rgba(255,255,255,.3); background: rgba(255,255,255,.12); color: rgba(255,255,255,.8); }
+.docbar-tools .docbar-search:focus-within { border-color: rgba(255,255,255,.85); }
+.docbar-tools .docbar-search input { color: #fff; }
+.docbar-tools .docbar-search input::placeholder { color: rgba(255,255,255,.72); }
+.workspace-nav { display: flex; gap: 4px; margin-top: 4px; }
+.workspace-nav-link { display: inline-flex; align-items: center; justify-content: center; flex: 1; min-width: 0; min-height: 32px; padding: 4px 6px; border-radius: var(--r-md); color: rgba(255,255,255,.82); text-decoration: none; font-size: 11.5px; font-weight: 550; white-space: nowrap; }
+.workspace-nav-link:hover { background: rgba(255,255,255,.14); color: #fff; }
+.workspace-nav-link.active { background: #fff; color: var(--fd-brand-bar); font-weight: 700; }
 
 .docbar-brand {
   display: flex;
   align-items: center;
   gap: 8px;
-  color: var(--text-1);
+  color: #fff;
   text-decoration: none;
   font-weight: 600;
   font-size: 13px;
   letter-spacing: 0.02em;
   padding: 2px 4px;
 }
-.docbar-brand-mark { color: var(--accent); }
-.docbar-brand:hover { color: var(--text-1); }
+.docbar-brand-mark { color: #fff; }
+.docbar-brand:hover { color: #fff; opacity: .9; }
 
 .docbar-search {
   display: flex;
@@ -446,7 +462,9 @@ input, textarea, select {
   gap: 12px;
   height: var(--topbar-h);
   padding: 0 12px;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid color-mix(in srgb, white 18%, var(--fd-brand-bar));
+  background: var(--fd-brand-bar);
+  color: #fff;
   flex-shrink: 0;
 }
 
@@ -458,11 +476,15 @@ input, textarea, select {
 }
 
 #docbarToggle { display: none; } /* 仅移动端显示（mobile.css） */
+.topbar .icon-btn { color: rgba(255,255,255,.86); }
+.topbar .icon-btn:hover { color: #fff; background: rgba(255,255,255,.15); }
+.topbar .icon-btn:disabled:hover { color: rgba(255,255,255,.5); background: none; }
+.topbar #editorStarToggle[aria-pressed="true"] { color: #fff2b0; }
 
 .topbar-doc-title {
   font-size: 13px;
-  font-weight: 500;
-  color: var(--text-3);
+  font-weight: 600;
+  color: rgba(255,255,255,.92);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -474,9 +496,9 @@ input, textarea, select {
   align-items: center;
   padding: 2px;
   gap: 2px;
-  border: 1px solid var(--border);
+  border: 1px solid rgba(255,255,255,.24);
   border-radius: var(--r-lg);
-  background: var(--bg-btn);
+  background: rgba(255,255,255,.1);
   flex-shrink: 0;
 }
 .mode-seg-btn {
@@ -488,17 +510,16 @@ input, textarea, select {
   border-radius: var(--r-md);
   font-size: 12.5px;
   font-weight: 500;
-  color: var(--text-3);
+  color: rgba(255,255,255,.82);
   transition: background 120ms ease, color 120ms ease;
 }
-.mode-seg-btn:hover { color: var(--text-1); }
+.mode-seg-btn:hover { color: #fff; background: rgba(255,255,255,.1); }
 .mode-seg-btn.active {
-  background: var(--bg-float);
-  color: var(--text-1);
-  box-shadow: 0 0 0 1px var(--border), 0 1px 2px rgba(0, 0, 0, 0.14);
+  background: #fff;
+  color: var(--fd-brand-bar);
+  box-shadow: 0 1px 3px rgba(0,0,0,.14);
 }
-[data-theme="light"] .mode-seg-btn.active { background: #ffffff; }
-.mode-seg-btn.active svg { color: var(--accent); }
+.mode-seg-btn.active svg { color: var(--fd-brand-bar); }
 
 .topbar-right {
   display: flex;
@@ -511,7 +532,7 @@ input, textarea, select {
 
 .topbar-meta-item {
   font-size: 11.5px;
-  color: var(--text-4);
+  color: rgba(255,255,255,.78);
   font-variant-numeric: tabular-nums;
   white-space: nowrap; /* 元信息永不换行：窄窗口下换行会把右块撑到 35.6/53.4px 高（顶栏只有 52px） */
 }

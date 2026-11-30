@@ -12,6 +12,9 @@ const I18N = {
     noContent: '内容がありません',
     // ドキュメント栏・壳层
     docListTitle: '記事',
+    navArticles: '記事',
+    navDictionary: '辞書',
+    navWordbook: '単語帳',
     newDoc: '新しい記事',
     deleteDoc: 'ドキュメント削除',
     modeEdit: '編集',
@@ -131,6 +134,9 @@ const I18N = {
     noContent: 'No content',
     // Doc bar & shell
     docListTitle: 'Articles',
+    navArticles: 'Articles',
+    navDictionary: 'Dictionary',
+    navWordbook: 'Wordbook',
     newDoc: 'New article',
     deleteDoc: 'Delete Document',
     modeEdit: 'Edit',
@@ -250,6 +256,9 @@ const I18N = {
     noContent: '暂无内容',
     // 文档栏与壳层
     docListTitle: '文章',
+    navArticles: '文章',
+    navDictionary: '词典',
+    navWordbook: '单词本',
     newDoc: '新建文档',
     deleteDoc: '删除文档',
     modeEdit: '编辑',
@@ -369,6 +378,9 @@ const I18N = {
     noContent: 'Sin contenido',
     // Barra de documentos y shell
     docListTitle: 'Artículos',
+    navArticles: 'Artículos',
+    navDictionary: 'Diccionario',
+    navWordbook: 'Vocabulario',
     newDoc: 'Nuevo documento',
     deleteDoc: 'Eliminar documento',
     modeEdit: 'Editar',

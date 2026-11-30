@@ -10,7 +10,7 @@
 const CACHE_PREFIX = 'fudoki-cache';
 // 发版必改：每次发布静态资源变更时递增版本号（v1 → v2 → …），
 // activate 阶段会自动清理所有旧版本缓存。
-const CACHE_VERSION = 'v13';
+const CACHE_VERSION = 'v14';
 const CACHE_NAME = `${CACHE_PREFIX}-${CACHE_VERSION}`;
 
 // Resolve fallback HTML relative to SW scope
@@ -123,12 +123,12 @@ async function networkFirst(request, fallbackUrl) {
     }
     return response;
   } catch (error) {
-    // Fallback to cached HTML or the request itself
+    // A cached dictionary/wordbook must not be replaced by the article shell.
+    const cached = await cache.match(request, { ignoreSearch: true });
+    if (cached) return cached;
     const htmlReq = new Request(fallbackUrl, { credentials: 'same-origin' });
     const cachedHtml = await cache.match(htmlReq, { ignoreSearch: true });
     if (cachedHtml) return cachedHtml;
-    const cached = await cache.match(request, { ignoreSearch: true });
-    if (cached) return cached;
     return new Response('Offline', { status: 503, headers: { 'Content-Type': 'text/plain' } });
   }
 }
