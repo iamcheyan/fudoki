@@ -1,9 +1,13 @@
+import { normalizeBook, reviewWord, validateImport } from '../static/js/wordbook-core.mjs';
+
 const $ = id => document.getElementById(id);
 const form = $('lookup'), input = $('query'), status = $('status'), list = $('results'), more = $('more');
 const modes = [...form.querySelectorAll('[data-mode]')];
 const params = new URLSearchParams(location.search);
 let mode = modes.some(b => b.dataset.mode === params.get('lang')) ? params.get('lang') : 'auto';
 let generation = 0, offset = 0, timer, requestId = 0, worker, failed, labels = {};
+const BOOK_KEY = 'fudoki:wordbook';
+let book = { schema: 1, words: [] }, bookFilter = 'all', reviewQueue = [], reviewIndex = 0;
 const jobs = new Map();
 const posNames = {
   n: '名詞', 'n-adv': '副詞的名詞', 'n-t': '時を表す名詞', 'n-pr': '固有名詞', 'n-pref': '接頭語的名詞', 'n-suf': '接尾語的名詞',
@@ -85,11 +89,22 @@ function senses(title, lang, items, chinese = false) {
   block.append(rows);
   return block;
 }
-function result([id, spellings, readings, english, chinese, common]) {
+function result(entry) {
+  const [id, spellings, readings, english, chinese, common] = entry;
   const li = element('li', '', 'result'); li.dataset.entry = id;
   const header = element('header');
   const title = element('h2', spellings[0] || readings[0]);
   header.append(title);
+  const speak = element('button', '発音', 'speak-word'); speak.type = 'button'; speak.setAttribute('aria-label', `${spellings[0] || readings[0]}の発音`);
+  const speech = window.speechSynthesis;
+  const localVoice = speech?.getVoices().find(voice => voice.localService && /^ja(?:[-_]|$)/i.test(voice.lang));
+  speak.disabled = !localVoice || typeof SpeechSynthesisUtterance !== 'function';
+  speak.addEventListener('click', event => {
+    if (!event.isTrusted || !localVoice) return;
+    const utterance = new SpeechSynthesisUtterance(readings[0] || spellings[0]);
+    utterance.voice = localVoice; utterance.lang = localVoice.lang; speech.speak(utterance);
+  });
+  header.append(speak);
   if (common) header.append(element('span', 'よく使う語', 'common'));
   if (spellings.length) header.append(element('p', readings.join(' ・ '), 'reading'));
   if (spellings.length > 1) header.append(element('p', `別表記：${spellings.slice(1).join('、')}`, 'muted variants'));
@@ -98,6 +113,7 @@ function result([id, spellings, readings, english, chinese, common]) {
   if (chinese.length) body.append(senses('中文释义 · Jitendex 中文版', 'zh-Hans', chinese, true));
   if (english.length) body.append(senses('English definitions · JMdict', 'en', english));
   li.append(body);
+  li._entry = entry;
   return li;
 }
 
@@ -117,7 +133,8 @@ async function lookup(append = false) {
   try {
     const { entries, total } = await call('search', { query, mode, offset });
     if (current !== generation) return;
-    list.append(...entries.map(result));
+    list.append(...entries.map(entry => { const row = result(entry); addSaveButton(row); return row; }));
+    refreshSavedButtons();
     offset += entries.length;
     status.textContent = total ? `${total.toLocaleString('ja-JP')} 件 · ${offset.toLocaleString('ja-JP')} 件を表示` : '見つかりませんでした。短い語や別の言語でお試しください。';
     more.hidden = offset >= total;
@@ -125,6 +142,175 @@ async function lookup(append = false) {
     if (current === generation) status.textContent = '辞書データを読み込めませんでした。拡張機能を再読み込みしてください。';
   } finally { if (current === generation) list.removeAttribute('aria-busy'); }
 }
+const dictionaryNav = [...document.querySelectorAll('[data-view]')];
+const searchView = $('search-view'), wordbookView = $('wordbook-view'), bookList = $('wordbook');
+const bookStatus = $('book-status');
+async function readBook() {
+  try { return normalizeBook(JSON.parse(localStorage.getItem(BOOK_KEY) || 'null')); } catch { return { schema: 1, words: [] }; }
+}
+async function writeBook() {
+  localStorage.setItem(BOOK_KEY, JSON.stringify(book));
+  updateBookSummary();
+}
+function hasWord(id) { return book.words.some(word => word.id === String(id)); }
+function addSaveButton(row) {
+  const button = element('button', '', 'word-action save-word');
+  button.type = 'button'; button.dataset.action = 'save'; button.setAttribute('aria-label', '単語帳に追加');
+  button.textContent = '単語帳に追加';
+  row.querySelector('header').append(button);
+}
+function refreshSavedButtons() {
+  list.querySelectorAll('[data-action="save"]').forEach(button => {
+    const row = button.closest('[data-entry]'), saved = row && hasWord(row.dataset.entry);
+    button.disabled = Boolean(saved); button.textContent = saved ? '登録済み' : '単語帳に追加';
+    button.setAttribute('aria-label', saved ? '単語帳に登録済み' : '単語帳に追加');
+  });
+}
+function updateBookSummary() {
+  const now = Date.now(), words = book.words;
+  $('book-count').textContent = String(words.length);
+  $('total-words').textContent = String(words.length);
+  $('due-words').textContent = String(words.filter(word => word.dueAt <= now).length);
+  $('learned-words').textContent = String(words.filter(word => word.reviews >= 3).length);
+}
+function wordMatches(word, query) {
+  if (!query) return true;
+  const entryText = JSON.stringify(word.entry);
+  return `${entryText} ${word.note} ${word.tags.join(' ')}`.toLocaleLowerCase().includes(query.toLocaleLowerCase());
+}
+function renderBook() {
+  updateBookSummary();
+  const query = $('book-filter').value.trim();
+  const now = Date.now();
+  const words = book.words.filter(word => (bookFilter !== 'due' || word.dueAt <= now) && wordMatches(word, query))
+    .sort((a, b) => a.dueAt - b.dueAt || b.addedAt - a.addedAt);
+  bookList.replaceChildren();
+  for (const word of words) {
+    const row = result(word.entry); row.dataset.savedId = word.id;
+    const action = element('div', '', 'word-actions');
+    const remove = element('button', '削除', 'word-action'); remove.type = 'button'; remove.dataset.action = 'remove';
+    remove.setAttribute('aria-label', `${word.entry[1][0] || word.entry[2][0]}を単語帳から削除`);
+    const note = element('textarea'); note.maxLength = 1000; note.rows = 2; note.value = word.note;
+    note.placeholder = '覚え方や使い分けをメモ'; note.setAttribute('aria-label', '単語のメモ');
+    const tags = element('input'); tags.type = 'text'; tags.maxLength = 384; tags.value = word.tags.join(', ');
+    tags.placeholder = 'タグ（カンマ区切り）'; tags.setAttribute('aria-label', '単語のタグ');
+    const saveMeta = element('button', 'メモ・タグを保存'); saveMeta.type = 'button'; saveMeta.dataset.action = 'metadata';
+    const controls = element('div', '', 'wordbook-meta'); controls.append(note, tags, saveMeta, remove);
+    action.append(controls);
+    const info = element('p', `追加 ${new Date(word.addedAt).toLocaleDateString()} · 復習 ${word.reviews}回 · 次回 ${word.dueAt <= now ? '今日' : new Date(word.dueAt).toLocaleDateString()}`, 'muted word-meta');
+    row.append(info, action); bookList.append(row);
+  }
+  $('wordbook-view').classList.toggle('is-empty', words.length === 0);
+  if (!book.words.length) bookStatus.textContent = 'まだ単語がありません。辞書で気になる単語を単語帳に追加してください。';
+  else if (!words.length) bookStatus.textContent = '条件に合う単語はありません。';
+  else bookStatus.textContent = `${words.length} 語を表示中`;
+  refreshSavedButtons();
+}
+function showView(name) {
+  const wordbook = name === 'wordbook';
+  searchView.hidden = wordbook; wordbookView.hidden = !wordbook;
+  dictionaryNav.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.view === name)));
+  if (wordbook) renderBook();
+  const footer = document.querySelector('footer');
+  if (footer) footer.hidden = wordbook;
+}
+dictionaryNav.forEach(button => button.addEventListener('click', () => showView(button.dataset.view)));
+list.addEventListener('click', async event => {
+  const button = event.target.closest('[data-action="save"]');
+  if (!button || button.disabled) return;
+  const row = button.closest('[data-entry]'), entry = row?._entry;
+  if (!entry) return;
+  const word = { id: String(entry[0]), entry, note: '', tags: [], addedAt: Date.now(), dueAt: Date.now(), intervalDays: 0, ease: 2.5, reviews: 0, lapses: 0, lastReviewedAt: 0 };
+  book = await readBook();
+  if (!hasWord(word.id)) book.words.push(word);
+  try { await writeBook(); button.disabled = true; button.textContent = '登録済み'; button.setAttribute('aria-label', '単語帳に登録済み'); bookStatus.textContent = `${entry[1][0] || entry[2][0]}を単語帳に追加しました。`; }
+  catch { status.textContent = '単語帳に保存できませんでした。空き容量を確認してください。'; }
+});
+bookList.addEventListener('click', async event => {
+  const button = event.target.closest('[data-action]');
+  if (!button) return;
+  const row = button.closest('[data-saved-id]'), id = row?.dataset.savedId;
+  if (!id) return;
+  book = await readBook();
+  const index = book.words.findIndex(word => word.id === id);
+  if (index < 0) return renderBook();
+  if (button.dataset.action === 'remove') {
+    book.words.splice(index, 1); await writeBook(); renderBook(); bookStatus.textContent = '単語を単語帳から削除しました。';
+  } else if (button.dataset.action === 'metadata') {
+    book.words[index].note = row.querySelector('textarea').value.slice(0, 1000);
+    book.words[index].tags = [...new Set(row.querySelector('input').value.split(',').map(tag => tag.trim()).filter(Boolean))].slice(0, 12);
+    await writeBook(); renderBook(); bookStatus.textContent = 'メモとタグを保存しました。';
+  }
+});
+$('book-filter').addEventListener('input', renderBook);
+document.querySelectorAll('[data-book-filter]').forEach(button => button.addEventListener('click', () => {
+  bookFilter = button.dataset.bookFilter;
+  document.querySelectorAll('[data-book-filter]').forEach(item => item.setAttribute('aria-pressed', String(item === button)));
+  renderBook();
+}));
+$('export-book').addEventListener('click', () => {
+  const data = JSON.stringify({ app: 'Fudoki', wordbookVersion: 1, exportedAt: new Date().toISOString(), words: book.words }, null, 2);
+  const url = URL.createObjectURL(new Blob([data], { type: 'application/json;charset=utf-8' }));
+  const anchor = element('a'); anchor.href = url; anchor.download = `fudoki-wordbook-${new Date().toISOString().slice(0, 10)}.json`; anchor.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  bookStatus.textContent = '単語帳を書き出しました。';
+});
+$('import-book-button').addEventListener('click', () => $('import-book').click());
+$('import-book').addEventListener('change', async event => {
+  const file = event.target.files?.[0]; if (!file) return;
+  try {
+    if (file.size > 10_000_000) throw new Error('ファイルが大きすぎます。');
+    const incoming = validateImport(JSON.parse(await file.text()));
+    book = await readBook();
+    const known = new Set(book.words.map(word => word.id));
+    const added = incoming.words.filter(word => !known.has(word.id));
+    book.words.push(...added); await writeBook(); renderBook();
+    bookStatus.textContent = `${added.length} 語を単語帳に追加しました。同じ単語のメモと復習記録は保持しました。`;
+  } catch (error) { bookStatus.textContent = error.message || '単語帳を読み込めませんでした。'; }
+  finally { event.target.value = ''; }
+});
+let activeReview;
+function renderReview() {
+  const section = $('review'), word = reviewQueue[reviewIndex];
+  if (!word) {
+    section.hidden = true; reviewQueue = []; activeReview = null;
+    bookStatus.textContent = '今日の復習が終わりました。'; renderBook(); return;
+  }
+  activeReview = word;
+  $('review-progress').textContent = `${reviewIndex + 1} / ${reviewQueue.length}`;
+  $('review-title').textContent = word.entry[1][0] || word.entry[2][0];
+  $('review-reading').textContent = word.entry[2].join(' ・ ');
+  $('review-answer').replaceChildren(); $('review-answer').hidden = true;
+  $('review-ratings').hidden = true; $('show-answer').hidden = false;
+  section.hidden = false; section.scrollIntoView({ block: 'start', behavior: 'smooth' });
+}
+$('start-review').addEventListener('click', () => {
+  reviewQueue = book.words.filter(word => word.dueAt <= Date.now()).sort((a, b) => a.dueAt - b.dueAt);
+  reviewIndex = 0;
+  if (!reviewQueue.length) { bookStatus.textContent = '今日の復習はありません。'; return; }
+  renderReview();
+});
+$('end-review').addEventListener('click', () => { reviewQueue = []; $('review').hidden = true; });
+$('show-answer').addEventListener('click', () => {
+  const word = activeReview; if (!word) return;
+  const answer = $('review-answer'); answer.replaceChildren();
+  if (word.entry[4].length) answer.append(senses('中文释义', 'zh-Hans', word.entry[4], true));
+  if (word.entry[3].length) answer.append(senses('English definitions', 'en', word.entry[3]));
+  $('show-answer').hidden = true; answer.hidden = false; $('review-ratings').hidden = false;
+});
+$('review-ratings').addEventListener('click', async event => {
+  const button = event.target.closest('[data-rating]'); if (!button || !activeReview) return;
+  book = await readBook();
+  const index = book.words.findIndex(word => word.id === activeReview.id);
+  if (index >= 0) book.words[index] = reviewWord(book.words[index], button.dataset.rating);
+  await writeBook(); reviewIndex++; renderReview();
+});
+window.addEventListener('storage', event => {
+  if (event.key === BOOK_KEY) readBook().then(value => { book = value; updateBookSummary(); if (!wordbookView.hidden) renderBook(); });
+});
+$('start-review').disabled = false;
+readBook().then(value => { book = value; updateBookSummary(); if (!wordbookView.hidden) renderBook(); }).catch(() => { bookStatus.textContent = '単語帳を読み込めませんでした。'; });
+
 function updateMode() {
   modes.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.mode === mode)));
 }
@@ -139,10 +325,11 @@ input.addEventListener('input', event => {
 input.addEventListener('compositionend', () => { clearTimeout(timer); timer = setTimeout(() => lookup(), 160); });
 modes.forEach(button => button.addEventListener('click', () => { mode = button.dataset.mode; updateMode(); lookup(); }));
 more.addEventListener('click', () => lookup(true));
-call('meta').then(meta => {
+if (location.hash !== '#wordbook') call('meta').then(meta => {
   labels = meta.tags;
   const fmt = n => n.toLocaleString('ja-JP');
   $('coverage').textContent = `${fmt(meta.entries)} 語収録 · 中文 ${fmt(meta.zh)} 語 · English ${fmt(meta.en)} 語`;
 }).catch(() => {});
 input.value = (params.get('q') || '').slice(0, 80);
-lookup();
+if (location.hash === '#wordbook') showView('wordbook');
+else lookup();

@@ -37,6 +37,7 @@ https://fudoki.iamcheyan.com/?clear=1
 ### 🔒 不会被清除
 - **文档数据** (`fudoki:texts`)
 - **活动文档ID** (`fudoki:activeId`)
+- **单词本** (`fudoki:wordbook`)
 
 ## 执行流程
 
@@ -84,7 +85,7 @@ https://fudoki.iamcheyan.com/?clear=1
 
 ### 保留的数据键
 ```javascript
-const keysToPreserve = ['texts', 'activeId', 'fudoki:texts', 'fudoki:activeId'];
+const keysToPreserve = ['texts', 'activeId', 'fudoki:texts', 'fudoki:activeId', 'fudoki:wordbook'];
 ```
 
 ### 清除优先级

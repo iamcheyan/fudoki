@@ -107,6 +107,7 @@
     'rate': 'fudoki:rate',
     'volume': 'fudoki:volume',
     'texts': 'fudoki:texts',
+    'wordbook': 'fudoki:wordbook',
     'activeId': 'fudoki:activeId',
     'activeFolder': 'fudoki:activeFolder',
     'sortAsc': 'fudoki:sortAsc',
@@ -155,6 +156,7 @@
     rate: 'fudoki:rate',
     volume: 'fudoki:volume',
     texts: 'fudoki:texts',
+    wordbook: 'fudoki:wordbook',
     activeId: 'fudoki:activeId',
     activeFolder: 'fudoki:activeFolder',
     sortAsc: 'fudoki:sortAsc',
@@ -3984,6 +3986,44 @@ Try Fudoki and enjoy Japanese language analysis!`;
       if (resolveTokenDetails(element) !== details) return; // 弹层已重建/归属他词
       write();
     };
+    const isLatin = (s) => /^[A-Za-z0-9 .,:;!?\-_/+()\[\]{}'"%&@#*]+$/.test(String(s || ''));
+    const lemma = tokenData.lemma, surface = tokenData.surface, reading = tokenData.reading;
+    const aliases = { 'アプリ': 'アプリケーション', web: 'ウェブ', Web: 'ウェブ', WEB: 'ウェブ' };
+    let query = (lemma && lemma !== '*') ? lemma : (reading || surface);
+    if (isLatin(query) && reading) query = reading;
+    query = aliases[query] || query;
+    let detailedInfo = null, examplesCache = [];
+    const attachWordbookSaveButton = () => writeIfCurrent(() => {
+      details.querySelector('.wordbook-save')?.remove();
+      const saveButton = document.createElement('button');
+      saveButton.type = 'button'; saveButton.className = 'wordbook-save';
+      saveButton.addEventListener('click', async (event) => {
+        event.preventDefault(); event.stopPropagation();
+        try {
+          const { normalizeBook } = await import('./js/wordbook-core.mjs');
+          const key = 'fudoki:wordbook';
+          const current = normalizeBook(JSON.parse(localStorage.getItem(key) || 'null'));
+          const wordId = `local:${String(query).normalize('NFKC').toLowerCase()}`;
+          if (!current.words.some(word => word.id === wordId)) {
+            const english = (detailedInfo?.senses || []).filter(sense => sense.gloss).map(sense => [sense.partOfSpeech || [], [sense.gloss], [...(sense.field || []), ...(sense.misc || [])], sense.info || [], [], []]);
+            const chinese = (detailedInfo?.senses || []).filter(sense => sense.chineseSource).map(sense => [sense.partOfSpeech || [], [sense.chineseSource], []]);
+            if (chinese.length && examplesCache.length) chinese[0][2] = examplesCache.slice(0, 5).map(pair => [pair[0], pair[1], '']);
+            const spellings = [...new Set([lemma, surface].filter(value => value && value !== '*'))];
+            const readings = [...new Set([reading, ...(detailedInfo?.kana || []).map(item => item.text)].filter(Boolean))];
+            const entry = [wordId, spellings.length ? spellings : [query], readings, english, chinese, true];
+            const now = Date.now();
+            current.words.push({ id: wordId, entry, note: '', tags: [], addedAt: now, dueAt: now, intervalDays: 0, ease: 2.5, reviews: 0, lapses: 0, lastReviewedAt: 0 });
+            localStorage.setItem(key, JSON.stringify(current));
+          }
+          saveButton.textContent = '単語帳に登録済み'; saveButton.disabled = true;
+        } catch (_) { saveButton.textContent = '単語帳に保存できませんでした'; }
+      });
+      const savedId = `local:${String(query).normalize('NFKC').toLowerCase()}`;
+      let alreadySaved = false;
+      try { alreadySaved = (JSON.parse(localStorage.getItem('fudoki:wordbook') || 'null')?.words || []).some(word => word.id === savedId); } catch (_) {}
+      saveButton.textContent = alreadySaved ? '単語帳に登録済み' : '単語帳に追加'; saveButton.disabled = alreadySaved;
+      details.appendChild(saveButton);
+    });
 
     try {
       // 先应用术语翻译覆盖（多语言）
@@ -3993,6 +4033,7 @@ Try Fudoki and enjoy Japanese language analysis!`;
         const text = override.translations[lang] || override.translations.ja || '';
         if (text) {
           writeIfCurrent(() => { translationContent.textContent = text; });
+          attachWordbookSaveButton();
           return; // 已覆盖翻译，无需查询词典
         }
       }
@@ -4016,26 +4057,7 @@ Try Fudoki and enjoy Japanese language analysis!`;
       // 查询翻译：优先使用可查询的日文形式
       // 1) 如果 lemma 为 '*' 或为拉丁字母，则优先使用 reading
       // 2) 若仍无结果，使用别名映射（如 アプリ -> アプリケーション，Web -> ウェブ）
-      const isLatin = (s) => /^[A-Za-z0-9 .,:;!?\-_/+()\[\]{}'"%&@#*]+$/.test(String(s || ''));
-      const lemma = tokenData.lemma;
-      const surface = tokenData.surface;
-      const reading = tokenData.reading;
-      const aliases = {
-        'アプリ': 'アプリケーション',
-        'web': 'ウェブ',
-        'Web': 'ウェブ',
-        'WEB': 'ウェブ'
-      };
-
-      let query = (lemma && lemma !== '*') ? lemma : (reading || surface);
-      if (isLatin(query) && reading) {
-        query = reading; // 将拉丁字母词转为片假名读音查询
-      }
-
-      let detailedInfo = await window.dictionaryService.getDetailedInfo(query);
-      if (!detailedInfo && aliases[query]) {
-        detailedInfo = await window.dictionaryService.getDetailedInfo(aliases[query]);
-      }
+      detailedInfo = await window.dictionaryService.getDetailedInfo(query);
 
       writeIfCurrent(() => {
         if (detailedInfo && detailedInfo.senses && detailedInfo.senses.length > 0) {
@@ -4068,11 +4090,14 @@ Try Fudoki and enjoy Japanese language analysis!`;
         }
       });
 
+      attachWordbookSaveButton();
+
       // F-P1-06 例句区：按需拉取 Tanaka 分片（~几十KB），不阻塞翻译首显；
       // 同 requestSeq 守卫，重点击/重渲染后过期结果不回写
       (async () => {
         try {
           const examples = await window.dictionaryService.getExamples(query, detailedInfo);
+          examplesCache = Array.isArray(examples) ? examples : [];
           writeIfCurrent(() => {
             const old = details.querySelector('.example-sentences');
             if (old) old.remove();

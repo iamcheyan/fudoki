@@ -41,7 +41,7 @@
         // 保留文档数据（新旧两套命名，兼容迁移前后的版本）
         const keysToPreserve = [
           'texts', 'activeId',
-          'fudoki:texts', 'fudoki:activeId'
+          'fudoki:texts', 'fudoki:activeId', 'fudoki:wordbook'
         ];
         Object.keys(localStorage).forEach(key => {
           if (!keysToPreserve.includes(key)) localStorage.removeItem(key);
@@ -126,6 +126,7 @@
       </div>
 
       <div class="docbar-foot">
+        <a class="btn btn-block wordbook-link" href="extension/dictionary.html#wordbook" target="_blank" rel="noopener">単語帳を開く</a>
         <button type="button" class="btn btn-primary btn-block" id="newDocBtn">
           <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z" fill="currentColor"/></svg>
           <span data-i18n="newDoc">新規ドキュメント</span>

@@ -44,3 +44,37 @@ main{max-width:904px;margin:auto;padding:clamp(28px,6vw,65px) 22px 48px}
 footer{margin-top:24px;padding-top:15px;border-top:1px solid var(--line);font-size:.875rem}
 .visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 @media(max-width:620px){main{padding-inline:18px}.definitions{grid-template-columns:1fr;row-gap:12px}.modes button{padding-inline:11px}}
+
+.dictionary-nav{display:flex;gap:4px;max-width:904px;margin:18px auto 0;padding:0 22px}
+.dictionary-nav button,.book-filters button{background:transparent;font-size:.88rem}
+.dictionary-nav button[aria-pressed=true],.book-filters button[aria-pressed=true]{background:var(--accent-bg);color:var(--accent);border-color:var(--accent);font-weight:650}
+#book-count{display:inline-grid;place-items:center;min-width:1.6em;height:1.6em;margin-inline-start:3px;border-radius:1em;background:var(--tag);font-size:.78em}
+.book-heading{display:flex;justify-content:space-between;align-items:end;gap:16px;margin-bottom:20px}
+.book-heading h1{font:650 clamp(2rem,5vw,3rem)/1.2 "Hiragino Mincho ProN","Yu Mincho","Noto Serif CJK JP",serif;margin:8px 0}
+.book-heading p{margin:0}
+.book-actions{display:flex;flex-wrap:wrap;gap:6px;justify-content:end}
+.book-actions #start-review{color:var(--paper);background:var(--accent);border-color:var(--accent)}
+.book-stats{display:flex;flex-wrap:wrap;gap:18px;padding:12px 0;border-block:1px solid var(--line);font-size:.9rem;color:var(--muted)}
+.book-stats strong{margin-inline-start:4px;color:var(--ink);font-variant-numeric:tabular-nums}
+.book-toolbar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:18px 0 6px}
+.book-toolbar>input{min-width:0;flex:1;background:var(--surface);border:1px solid var(--line);border-radius:5px;padding:9px 11px}
+.book-filters{display:flex;gap:5px}
+#book-status{min-height:1.4em;font-size:.86rem}
+#wordbook{list-style:none;margin:0;padding:0}
+.wordbook-meta{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto auto;align-items:start;gap:6px;margin-top:12px}
+.wordbook-meta textarea,.wordbook-meta input{width:100%;min-width:0;background:var(--surface);border:1px solid var(--line);border-radius:4px;padding:7px 9px;font:inherit;font-size:.86rem}
+.word-action{min-height:34px;padding:4px 9px;font-size:.82rem}
+.result>header{position:relative;padding-inline-end:130px}
+.result>header .save-word{position:absolute;inset-inline-end:0;top:0}
+.word-meta{font-size:.8rem;margin:10px 0 0}
+.review{margin:18px 0 26px;padding:18px;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
+.review-top{display:flex;justify-content:space-between;align-items:center;color:var(--muted);font-size:.85rem}
+.review h2{margin:6px 0 0;font:650 2rem/1.25 "Hiragino Mincho ProN","Yu Mincho","Noto Serif CJK JP",serif}
+.review .reading{margin:3px 0 14px}
+.review .senses{margin:14px 0}
+.rating-row{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}
+.rating-row button[data-rating="again"]{border-color:#a95550}
+.rating-row button[data-rating="easy"]{border-color:var(--accent)}
+@media(max-width:620px){.dictionary-nav{padding-inline:18px}.book-heading{align-items:start;flex-direction:column}.book-actions{justify-content:start}.book-toolbar{align-items:stretch;flex-direction:column}.book-filters button{flex:1}.wordbook-meta{grid-template-columns:1fr 1fr}.wordbook-meta textarea,.wordbook-meta input{grid-column:1/-1}.result>header{padding-inline-end:0}.result>header .save-word{position:static;margin-top:10px}}
+
+.speak-word{min-height:30px;padding:3px 8px;font-size:.78rem}.speak-word:disabled{opacity:.45;cursor:default}

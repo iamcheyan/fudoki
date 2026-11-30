@@ -3,7 +3,12 @@
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>オフライン辞書 · Fudoki</title><link rel="stylesheet" href="dictionary.css"></head>
 <body>
   <header class="masthead"><a href="../index.html?view=list">Fudoki <span>／ 記事一覧</span></a><span class="offline">オフライン辞書</span></header>
+  <nav class="dictionary-nav" aria-label="辞書メニュー">
+    <button type="button" data-view="search" aria-pressed="true">辞書を引く</button>
+    <button type="button" data-view="wordbook" aria-pressed="false">単語帳 <span id="book-count">0</span></button>
+  </nav>
   <main>
+    <section id="search-view">
     <div class="intro"><p class="eyebrow">JAPANESE DICTIONARY</p><h1>ことばを引く</h1><p>日本語・中国語・英語から、日本語のことばとその意味を探せます。</p></div>
     <form id="lookup" role="search">
       <label for="query" class="visually-hidden">単語や読み方を入力</label>
@@ -16,6 +21,16 @@
     <p id="status" role="status"></p>
     <ol id="results" aria-label="検索結果"></ol>
     <button id="more" type="button" hidden>さらに表示</button>
+    </section>
+    <section id="wordbook-view" hidden aria-labelledby="wordbook-title">
+      <div class="book-heading"><div><p class="eyebrow">YOUR WORDS</p><h1 id="wordbook-title">単語帳</h1><p class="muted">気になったことばを保存して、忘れる前に復習できます。</p></div>
+        <div class="book-actions"><button id="start-review" type="button">今日の復習を始める</button><button id="export-book" type="button">書き出す</button><button id="import-book-button" type="button">読み込む</button><input id="import-book" type="file" accept="application/json,.json" hidden></div></div>
+      <div class="book-stats" aria-live="polite"><span>登録 <strong id="total-words">0</strong></span><span>今日の復習 <strong id="due-words">0</strong></span><span>定着 <strong id="learned-words">0</strong></span></div>
+      <div class="book-toolbar"><label class="visually-hidden" for="book-filter">単語帳を検索</label><input id="book-filter" type="search" placeholder="単語・意味・メモ・タグを検索"><div class="book-filters" role="group" aria-label="表示する単語"><button type="button" data-book-filter="all" aria-pressed="true">すべて</button><button type="button" data-book-filter="due" aria-pressed="false">今日の復習</button></div></div>
+      <p id="book-status" role="status" class="muted"></p>
+      <section id="review" class="review" hidden aria-labelledby="review-title"><div class="review-top"><span id="review-progress"></span><button id="end-review" type="button">復習を終える</button></div><div id="review-card"><p class="eyebrow">思い出してみましょう</p><h2 id="review-title"></h2><p id="review-reading" class="reading"></p><button id="show-answer" type="button">答えを見る</button><div id="review-answer" hidden></div><div id="review-ratings" class="rating-row" hidden><button type="button" data-rating="again">もう一度</button><button type="button" data-rating="hard">難しい</button><button type="button" data-rating="good">できた</button><button type="button" data-rating="easy">簡単</button></div></div></section>
+      <ol id="wordbook" aria-label="保存した単語"></ol>
+    </section>
     <footer>
       <details>
         <summary>品詞ラベルの見方 ／ 词性说明</summary>

@@ -912,6 +912,9 @@ body.token-align-left .line-container { text-align: left; }
 .detail-item { color: var(--text-2); padding: 2px 0; }
 .detail-item strong { color: var(--text-3); font-weight: 600; margin-right: 4px; }
 .translation-item .translation-content { color: var(--text-1); }
+.wordbook-save { display: inline-flex; align-items: center; min-height: 30px; margin-top: 7px; padding: 3px 9px; border: 1px solid var(--border); border-radius: var(--r-sm); color: var(--text-2); background: var(--bg-btn); font-size: 11px; cursor: pointer; }
+.wordbook-save:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+.wordbook-save:disabled { opacity: .65; cursor: default; }
 
 .play-token-btn {
   display: inline-flex;

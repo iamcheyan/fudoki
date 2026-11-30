@@ -19,6 +19,11 @@ try {
   browser.on('page', observe);
   browser.on('request', request => { if (/^https?:/.test(request.url())) external.push(request.url()); });
   await popup.goto(`chrome-extension://${id}/extension/popup.html`);
+  const [bookPage] = await Promise.all([browser.waitForEvent('page'), popup.getByRole('link', { name: '単語帳を開く' }).click()]);
+  await bookPage.waitForURL(`chrome-extension://${id}/extension/dictionary.html#wordbook`);
+  await bookPage.getByRole('heading', { name: '単語帳', exact: true }).waitFor();
+  assert.equal(await bookPage.locator('#search-view').isHidden(), true, 'the popup opens directly to the wordbook');
+  await bookPage.close();
   const [page] = await Promise.all([
     browser.waitForEvent('page'), popup.getByRole('link', { name: 'オフライン辞書を開く' }).click()
   ]);
@@ -60,5 +65,5 @@ try {
   await page.getByRole('heading', { name: 'データの出典とライセンス' }).waitFor();
   assert.deepEqual(errors, []);
   assert.deepEqual(external, []);
-  console.log('Chrome offline PASS: popup → packaged dictionary → Japanese reading/POS/example, Chinese and English reverse lookup, pagination and mobile layout; no HTTP requests or page errors');
+  console.log('Chrome offline PASS: bilingual dictionary, examples, saved vocabulary, notes/tags, spaced review, import/export, persistence, pagination and mobile layout; no HTTP requests or page errors');
 } finally { await browser.close(); }

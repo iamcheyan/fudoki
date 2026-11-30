@@ -132,3 +132,5 @@ body[data-mode="read"] #readPlayBtn { display: inline-flex; }
   .mode-seg-btn svg { display: none; }
   .mode-seg-btn { padding-inline: 5px; }
 }
+
+.docbar-foot .wordbook-link { margin-bottom: 8px; justify-content: center; text-decoration: none; }

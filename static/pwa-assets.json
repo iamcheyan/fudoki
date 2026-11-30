@@ -1,5 +1,5 @@
 {
-  "version": "v11",
+  "version": "v12",
   "assets": [
     "index.html",
     "manifest.json",
@@ -7,6 +7,10 @@
     "static/workspace.css",
     "static/mobile.css",
     "static/main-js.js",
+    "static/js/wordbook-core.mjs",
+    "extension/dictionary.html",
+    "extension/dictionary.css",
+    "extension/dictionary-page.mjs",
     "static/segmenter.js",
     "static/js/reading-tokens.js",
     "static/js/romaji.js",
