@@ -40,6 +40,7 @@
   const langSelect = $('langSelect');
   const themeSelect = document.getElementById('themeSelect');
   const editorReadingToggle = null; // 旧版编辑工具栏阅读按钮（已移除；保留引用以空值保护）
+  const readingModeToggle = $('readingModeToggle');
   const editorDocDate = document.getElementById('editorDocDate');
   const editorCharCount = document.getElementById('editorCharCount');
   const editorStarToggle = document.getElementById('editorStarToggle');
@@ -53,6 +54,10 @@
   const modeAnalyzeBtn = $('modeAnalyzeBtn');
   const docSearchInput = $('docSearchInput');
   const topbarDocTitle = $('topbarDocTitle');
+  const modeReadBtn = $('modeReadBtn');
+  const articleText = $('articleText');
+  const articleEmpty = $('articleEmpty');
+  const readPlayBtn = $('readPlayBtn');
   const dockNewBtn = $('dockNewBtn');
   const dockModeBtn = $('dockModeBtn');
   const dockPlayBtn = $('dockPlayBtn');
@@ -1729,6 +1734,8 @@
 
     const emptyTextEl = $('emptyText');
     if (emptyTextEl) emptyTextEl.textContent = t('emptyText');
+    const storageLabel = $('workspaceStorageLabel');
+    if (storageLabel) storageLabel.textContent = t(extensionLibrary ? 'workspaceLocal' : 'workspaceBrowser');
 
     // 设置弹窗内动态生成的控件文案
     try { if (typeof updateSettingsModalTexts === 'function') updateSettingsModalTexts(); } catch (_) {}
@@ -3010,10 +3017,13 @@ Try Fudoki and enjoy Japanese language analysis!`;
 
     // 绑定事件
     bindEvents() {
+      // Reopening an article loads it directly into the reading surface.
+      if (extensionLibrary && document.body.dataset.mode === 'read') switchWorkspaceMode('read');
       // 新建文档按钮：立即创建空文档并设为活动；若保持为空，保存时会自动删除
       if (newDocBtn) {
         newDocBtn.addEventListener('click', () => {
           this.createDocument('');
+          switchWorkspaceMode('edit');
           if (textInput) textInput.focus();
         });
       }
@@ -4593,9 +4603,20 @@ Try Fudoki and enjoy Japanese language analysis!`;
     });
   }
 
+  // The read surface mirrors the active article and follows editor changes.
+  function renderArticleText() {
+    if (!articleText) return;
+    const text = (textInput?.value || '').replace(/\r/g, '').trim();
+    articleText.textContent = text;
+    if (articleEmpty) articleEmpty.hidden = Boolean(text);
+    if (readPlayBtn) readPlayBtn.hidden = !text;
+    articleText.hidden = !text;
+  }
+
   // 顶部编辑工具栏：日期、字数与星标
   function updateEditorToolbar() {
     try {
+      renderArticleText();
       const docs = documentManager.getAllDocuments();
       const activeId = documentManager.getActiveId();
       const doc = docs.find(d => d.id === activeId);
@@ -4685,6 +4706,7 @@ Try Fudoki and enjoy Japanese language analysis!`;
 
     if (textInput) {
       textInput.addEventListener('input', () => updateEditorToolbar());
+      textInput.addEventListener('input', () => renderArticleText());
     }
 
     updateEditorToolbar();
@@ -4727,9 +4749,17 @@ Try Fudoki and enjoy Japanese language analysis!`;
         <div class="settings-row">
           <span class="settings-row-label" data-i18n="fontSizeLabel"></span>
           <span class="settings-row-control">
-            <input type="range" id="fontSizeRange" min="0.8" max="1.5" step="0.05" value="1">
+            <input type="range" id="fontSizeRange" min="0.8" max="1.5" step="0.05" value="1" aria-label="文字サイズ">
             <span class="range-value" id="fontSizeValue">100%</span>
           </span>
+        </div>
+        <div class="settings-row">
+          <span class="settings-row-label" data-i18n="inputFontLabel"></span>
+          <span class="settings-row-control"><div class="fd-select" id="editorInputFontSelect"></div></span>
+        </div>
+        <div class="settings-row">
+          <span class="settings-row-label" data-i18n="contentFontLabel"></span>
+          <span class="settings-row-control"><div class="fd-select" id="editorContentFontSelect"></div></span>
         </div>
       </div>
       <div class="settings-section">
@@ -4757,8 +4787,20 @@ Try Fudoki and enjoy Japanese language analysis!`;
     const closeBtn = document.getElementById('settingsModalClose');
     if (!modal) return;
     
-    const openModal = () => { modal.classList.add('show'); document.body.style.overflow = 'hidden'; };
-    const closeModal = () => { modal.classList.remove('show'); document.body.style.overflow = ''; };
+    let previousFocus = null;
+    const openModal = () => {
+      previousFocus = document.activeElement;
+      modal.classList.add('show');
+      document.body.style.overflow = 'hidden';
+      // Re-read stored preferences when the dialog opens so the controls never show stale values.
+      try { initDisplayControls(); initFontSizeControls(); applyFontFamilyFromStorage(); } catch (_) {}
+      requestAnimationFrame(() => closeBtn?.focus());
+    };
+    const closeModal = () => {
+      modal.classList.remove('show');
+      document.body.style.overflow = '';
+      (previousFocus?.isConnected ? previousFocus : btn)?.focus();
+    };
     
     // 如果设置按钮存在，绑定其点击事件
     if (btn) {
@@ -4771,12 +4813,12 @@ Try Fudoki and enjoy Japanese language analysis!`;
     // 点击模态框背景关闭
     modal.addEventListener('click', (e) => { if (e.target === modal) closeModal(); });
     
-    // ESC 关闭
+    // ESC closes only the dialog itself; an open dropdown handles its own Escape first.
     document.addEventListener('keydown', (e) => {
-      if ((e.key === 'Escape' || e.key === 'Esc') && modal.classList.contains('show')) {
-        e.preventDefault();
-        closeModal();
-      }
+      if (e.key !== 'Escape' || !modal.classList.contains('show')) return;
+      if (e.target.closest?.('.fd-select-menu')) return;
+      e.preventDefault();
+      closeModal();
     });
     
     // 暴露 openModal 到全局，供其他地方调用
@@ -4792,6 +4834,7 @@ Try Fudoki and enjoy Japanese language analysis!`;
     if (!body) return;
     if (body.childElementCount > 0) return; // 已挂载
     body.innerHTML = createToolbarContentHTML();
+    try { initFontFamilyControls(); } catch (_) {}
 
     // 语音选择（FDSelect，注册进 refreshVoices 同步链）
     const voiceMount = document.getElementById('settingsVoiceSelect');
@@ -4937,14 +4980,53 @@ Try Fudoki and enjoy Japanese language analysis!`;
     }
   }
   // 编辑 ⇄ 分析 模式切换（分段控件与底部坞共用；状态持久化到 fudoki:mode）
+  function switchWorkspaceMode(mode) {
+    if (!['read', 'edit', 'analyze'].includes(mode)) return;
+    document.body.dataset.mode = mode;
+    const readPane = document.getElementById('readPane');
+    const editPane = document.getElementById('editorPane');
+    const analyzePane = document.getElementById('analysisPane');
+    if (readPane) readPane.hidden = mode !== 'read';
+    if (editPane) editPane.hidden = mode !== 'edit';
+    if (analyzePane) analyzePane.hidden = mode !== 'analyze';
+    if (modeReadBtn) {
+      modeReadBtn.classList.toggle('active', mode === 'read');
+      modeReadBtn.setAttribute('aria-selected', String(mode === 'read'));
+    }
+    if (modeEditBtn) {
+      modeEditBtn.classList.toggle('active', mode === 'edit');
+      modeEditBtn.setAttribute('aria-selected', String(mode === 'edit'));
+    }
+    if (modeAnalyzeBtn) {
+      modeAnalyzeBtn.classList.toggle('active', mode === 'analyze');
+      modeAnalyzeBtn.setAttribute('aria-selected', String(mode === 'analyze'));
+    }
+    if (modeEditBtn) {
+      modeEditBtn.classList.toggle('active', mode === 'edit');
+      modeEditBtn.setAttribute('aria-selected', String(mode === 'edit'));
+    }
+    if (modeAnalyzeBtn) {
+      modeAnalyzeBtn.classList.toggle('active', mode === 'analyze');
+      modeAnalyzeBtn.setAttribute('aria-selected', String(mode === 'analyze'));
+    }
+    if (mode === 'read') renderArticleText();
+    try { localStorage.setItem(LS.mode, mode); } catch (_) {}
+  }
+
   function setAppMode(mode, { persist = true } = {}) {
-    const m = mode === 'analyze' ? 'analyze' : 'edit';
+    const m = mode === 'analyze' || mode === 'read' ? mode : 'edit';
     document.body.setAttribute('data-mode', m);
     if (persist) { try { localStorage.setItem(LS.mode, m); } catch (_) {} }
     const editPane = document.getElementById('editorPane');
     const analyzePane = document.getElementById('analysisPane');
+    const readPane = document.getElementById('readPane');
     if (editPane) editPane.hidden = m !== 'edit';
     if (analyzePane) analyzePane.hidden = m !== 'analyze';
+    if (readPane) readPane.hidden = m !== 'read';
+    if (modeReadBtn) {
+      modeReadBtn.classList.toggle('active', m === 'read');
+      modeReadBtn.setAttribute('aria-selected', String(m === 'read'));
+    }
     if (modeEditBtn) {
       modeEditBtn.classList.toggle('active', m === 'edit');
       modeEditBtn.setAttribute('aria-selected', String(m === 'edit'));
@@ -4953,6 +5035,13 @@ Try Fudoki and enjoy Japanese language analysis!`;
       modeAnalyzeBtn.classList.toggle('active', m === 'analyze');
       modeAnalyzeBtn.setAttribute('aria-selected', String(m === 'analyze'));
     }
+    if (m === 'read') {
+      renderArticleText();
+      if (readOnlyLibrary) {
+        if (editPane) editPane.hidden = true;
+        if (analyzePane) analyzePane.hidden = true;
+      }
+    }
     if (m === 'analyze') {
       try { analyzeText(); } catch (_) {}
     }
@@ -4960,16 +5049,27 @@ Try Fudoki and enjoy Japanese language analysis!`;
 
   // 壳层交互：抽屉 / 搜索 / 模式 / 底部坞
   function initShell() {
-    setAppMode(readOnlyLibrary || localStorage.getItem(LS.mode) === 'analyze' ? 'analyze' : 'edit', { persist: false });
+    const savedMode = localStorage.getItem(LS.mode);
+    setAppMode(!savedMode ? 'read' : savedMode === 'analyze' || savedMode === 'read' ? savedMode : 'edit', { persist: false });
 
     if (modeEditBtn) modeEditBtn.addEventListener('click', () => setAppMode('edit'));
     if (modeAnalyzeBtn) modeAnalyzeBtn.addEventListener('click', () => setAppMode('analyze'));
+    if (modeReadBtn) modeReadBtn.addEventListener('click', () => switchWorkspaceMode('read'));
+    if (readPlayBtn) readPlayBtn.addEventListener('click', () => {
+      const body = articleText?.textContent?.trim();
+      if (!body) return;
+      if (isPlaying) stopSpeaking(); else speak(body);
+    });
 
     // 移动端文档抽屉
     const backdrop = document.getElementById('docbarBackdrop');
     const openDrawer = (open) => {
       document.body.classList.toggle('docbar-open', open);
       if (backdrop) backdrop.hidden = !open;
+      docbarToggle?.setAttribute('aria-expanded', String(open));
+      if (open && matchMedia('(max-width: 768px)').matches) {
+        document.getElementById('docSearchInput')?.focus({ preventScroll: true });
+      }
     };
     if (openArticleList && matchMedia('(max-width: 768px)').matches) openDrawer(true);
     if (docbarToggle) docbarToggle.addEventListener('click', () => openDrawer(!document.body.classList.contains('docbar-open')));
@@ -5063,20 +5163,29 @@ Try Fudoki and enjoy Japanese language analysis!`;
   function initFontSizeControls() {
     const rangeEls = [
       document.getElementById('fontSizeRange'),
-      document.getElementById('sidebarFontSizeRange'),
-      document.getElementById('editorFontSizeRange')
+      document.getElementById('sidebarFontSizeRange')
     ].filter(Boolean);
     const valueEls = [
       document.getElementById('fontSizeValue'),
       document.getElementById('sidebarFontSizeValue'),
       document.getElementById('editorFontSizeValue')
     ].filter(Boolean);
+    const stepButtons = [
+      [document.getElementById('fontDecrease'), -0.1],
+      [document.getElementById('fontIncrease'), 0.1]
+    ];
 
-    const applyScale = (v) => {
-      const scale = Math.max(0.8, Math.min(1.5, parseFloat(v) || 1));
+    const applyScale = (v, { announce = true } = {}) => {
+      const scale = Math.max(0.8, Math.min(1.5, Math.round((parseFloat(v) || 1) * 100) / 100));
+      applyScale.current = scale;
       document.documentElement.style.setProperty('--font-scale', String(scale));
       valueEls.forEach(el => { el.textContent = `${Math.round(scale * 100)}%`; });
-      try { localStorage.setItem(LS.fontScale, String(scale)); } catch (_) {}
+      rangeEls.forEach(el => { el.value = String(scale); });
+      if (announce) {
+        try { localStorage.setItem(LS.fontScale, String(scale)); } catch (_) {}
+        try { easymde?.codemirror?.refresh(); } catch (_) {}
+      }
+      return scale;
     };
 
     // 初始值来源：localStorage
@@ -5086,23 +5195,33 @@ Try Fudoki and enjoy Japanese language analysis!`;
       if (saved) initial = parseFloat(saved) || 1;
     } catch (_) {}
 
-    // 赋初值并绑定两个滑块事件，保持同步
+    // Mount once, then update in place so reopening settings cannot stack listeners.
     if (rangeEls.length > 0) {
-      rangeEls.forEach(r => { r.value = String(initial); });
       rangeEls.forEach(r => {
-        const handler = () => {
-          const val = r.value;
-          applyScale(val);
-          // 同步其它滑块的值
-          rangeEls.forEach(other => { if (other !== r) other.value = val; });
-        };
+        if (r.dataset.fontReady) return;
+        r.dataset.fontReady = '1';
+        const handler = () => applyScale(r.value);
         r.addEventListener('input', handler);
         r.addEventListener('change', handler);
       });
     }
-
-    applyScale(initial);
+    for (const [button, delta] of stepButtons) {
+      if (!button || button.dataset.fontReady) continue;
+      button.dataset.fontReady = '1';
+      button.addEventListener('click', () => applyScale(applyScale.current + delta));
+    }
+    const resetButton = document.getElementById('fontReset');
+    if (resetButton && !resetButton.dataset.fontReady) {
+      resetButton.dataset.fontReady = '1';
+      resetButton.addEventListener('click', () => applyScale(1));
+    }
+    applyScale.current = applyScale(initial, { announce: false });
   }
+
+  // Keep every open font-size control in sync with the saved preference.
+  window.addEventListener('storage', (event) => {
+    if (event.key === LS.fontScale) try { initFontSizeControls(); } catch (_) {}
+  });
 
   function applyFontScaleFromStorage() {
     try {

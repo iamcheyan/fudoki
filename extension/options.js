@@ -2,7 +2,10 @@
   const api = globalThis.browser ?? globalThis.chrome;
   const { key, min, max, defaults, normalize } = globalThis.FudokiCardPreferences;
   const buttons = [...document.querySelectorAll('[data-option]')];
-  const kanaChoices = [...document.querySelectorAll('[data-kana-position]')];
+  const placements = [
+    ['kana', 'kanaPosition', '[data-kana-position]'],
+    ['romaji', 'romajiPosition', '[data-romaji-position]']
+  ].map(([toggle, key, selector]) => ({ toggle, key, choices: [...document.querySelectorAll(selector)] }));
   const size = document.querySelector('#size');
   const smaller = document.querySelector('#smaller'), larger = document.querySelector('#larger');
   const status = document.querySelector('#status');
@@ -15,9 +18,11 @@
       button.disabled = busy;
       button.setAttribute('aria-checked', String(state[button.dataset.option]));
     }
-    for (const button of kanaChoices) {
-      button.disabled = busy || !state.kana;
-      button.setAttribute('aria-pressed', String(state.kanaPosition === button.dataset.kanaPosition));
+    for (const { toggle, key, choices } of placements) {
+      for (const button of choices) {
+        button.disabled = busy || !state[toggle];
+        button.setAttribute('aria-pressed', String(state[key] === button.dataset[key]));
+      }
     }
   }
   api.storage.onChanged.addListener((changes, area) => {
@@ -50,8 +55,9 @@
   smaller.addEventListener('click', () => save({ fontSize: state.fontSize - 1 }));
   larger.addEventListener('click', () => save({ fontSize: state.fontSize + 1 }));
   for (const button of buttons) button.addEventListener('click', () => save({ [button.dataset.option]: !state[button.dataset.option] }));
-  for (const button of kanaChoices) button.addEventListener('click', () => {
-    const kanaPosition = button.dataset.kanaPosition;
-    if (kanaPosition !== state.kanaPosition) save({ kanaPosition });
-  });
+  for (const { key, choices } of placements) for (const button of choices) {
+    button.addEventListener('click', () => {
+      if (button.dataset[key] !== state[key]) save({ [key]: button.dataset[key] });
+    });
+  }
 })();

@@ -5,6 +5,7 @@
   const MENU = 'fudoki-reading';
   const TEXTS = 'fudoki:texts';
   const SITES = 'fudoki:sites';
+  const ALL_SITES = '*://*/*';
   const MAX_LENGTH = 12000;
   const LENGTH_ERROR = '日本語のテキストを12,000文字以内で選択してください。';
   const CARD_SCRIPTS = ['extension/card-preferences.js', 'extension/selection-card.js'];
@@ -16,7 +17,8 @@
     } catch { return null; }
   };
   const hiragana = (text) => text.replace(/[ァ-ヶヽヾ]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) - 0x60));
-  let tokenizer;
+  let tokenizer, dictionary;
+  const allowedWord = value => typeof value === 'string' && value.length <= 80;
   function getTokenizer() {
     tokenizer ??= new Promise((resolve, reject) => {
       // Kuromoji's path.join collapses `//`, so pass an absolute extension path, not a URL.
@@ -37,17 +39,26 @@
     // Context-menu data in embedded pages is intentionally not captured in v0.1.
     if (!url || sender.frameId !== 0 || !sender.tab) return { ok: false, error: '通常のウェブページで選択したテキストのみ保存できます。' };
     url.hash = ''; // Avoid retaining text fragments and other in-page state.
-    const now = Date.now();
-    const id = crypto.randomUUID();
-    await navigator.locks.request('fudoki:articles', async () => {
+    const content = text.trim();
+    return navigator.locks.request('fudoki:articles', async () => {
       const stored = (await api.storage.local.get(TEXTS))[TEXTS];
       const docs = Array.isArray(stored) ? stored : [];
+      const existing = favorite && docs.find(doc => !doc.locked && doc.sourceUrl === url.href && doc.content === content);
+      if (existing) {
+        if (!existing.favorite) {
+          existing.favorite = true;
+          existing.updatedAt = Date.now();
+          await api.storage.local.set({ [TEXTS]: docs });
+        }
+        return { ok: true, id: existing.id };
+      }
+      const now = Date.now(), id = crypto.randomUUID();
       await api.storage.local.set({ [TEXTS]: [...docs, {
-        id, content: text.trim(), title: (sender.tab.title || url.hostname).trim().slice(0, 180) || url.hostname,
+        id, content, title: (sender.tab.title || url.hostname).trim().slice(0, 180) || url.hostname,
         sourceUrl: url.href, createdAt: now, updatedAt: now, locked: false, favorite
       }] });
+      return { ok: true, id };
     });
-    return { ok: true, id };
   }
 
   // Browser match patterns cannot scope to a port. Store and register by scheme and host.
@@ -56,8 +67,13 @@
   async function syncSites() {
     const sites = (await api.storage.local.get(SITES))[SITES] ?? [];
     const matches = [];
-    for (const pattern of sites) {
-      if (validPattern(pattern) && await api.permissions.contains({ origins: [pattern] })) matches.push(pattern);
+    if (sites.includes(ALL_SITES) && await api.permissions.contains({ origins: [ALL_SITES] })) {
+      matches.push(ALL_SITES);
+    } else {
+      if (sites.includes(ALL_SITES)) await api.storage.local.set({ [SITES]: sites.filter(site => site !== ALL_SITES) });
+      for (const pattern of sites) {
+        if (validPattern(pattern) && await api.permissions.contains({ origins: [pattern] })) matches.push(pattern);
+      }
     }
     const [existing] = await api.scripting.getRegisteredContentScripts({ ids: ['fudoki-auto'] });
     if (!matches.length) {
@@ -107,7 +123,7 @@
         const tokens = [];
         let lineOffset = 0;
         for (const sourceLine of message.text.split('\n')) {
-          const { lines } = await segmenter.segment(sourceLine, 'B', { keepParentheses: true });
+          const { lines } = await segmenter.segment(sourceLine, 'B', { keepParentheses: true, includeGrammar: true });
           let cursor = 0;
           for (const token of globalThis.FudokiReadingTokens(lines[0] ?? [])) {
             const { surface } = token;
@@ -116,7 +132,10 @@
             if (start < 0) continue;
             const reading = hiragana(token.reading || '').trim();
             tokens.push({ surface, start: lineOffset + start, reading,
+              lemma: token.lemma && token.lemma !== '*' ? token.lemma : surface,
               pos: token.pos[0] === '*' ? '' : token.pos[0],
+              grammar: token.grammar || token.pos.slice(1).filter(part => part && part !== '*'),
+              conjugation: token.conjugation || [],
               romaji: /[\p{Script=Hiragana}\p{Script=Katakana}]/u.test(reading) ? globalThis.FudokiRomaji(reading) : '' });
             cursor = start + surface.length;
           }
@@ -124,9 +143,45 @@
         }
         return { ok: true, tokens };
       }
+      case 'fudoki:word-details': {
+        if (!httpUrl(sender.url) || sender.frameId !== 0 || !allowedText(message.surface) ||
+            ![message.surface, message.lemma, message.reading].every(allowedWord)) break;
+        dictionary ??= globalThis.FudokiPackagedDictionary(api.runtime.getURL('extension/dictionary-data/'));
+        const { entries } = await dictionary.lookup(message.surface, message.lemma, message.reading);
+        return { ok: true, matches: entries.map(([, forms, readings, en, zh]) => ({
+          title: forms[0] || readings[0],
+          en: en.slice(0, 3).map(([, glosses]) => glosses.join('; ')),
+          zh: zh.slice(0, 3).map(([, glosses]) => glosses.join('；')),
+          example: zh.flatMap(([, , examples]) => examples)[0]
+        })) };
+      }
+      case 'fudoki:open-dictionary': {
+        if (!httpUrl(sender.url) || sender.frameId !== 0 || !allowedWord(message.query)) break;
+        const url = new URL(api.runtime.getURL('extension/dictionary.html'));
+        url.searchParams.set('q', message.query);
+        url.searchParams.set('lang', 'ja');
+        await api.tabs.create({ url: url.href });
+        return { ok: true };
+      }
       case 'fudoki:save':
         if (!allowedText(message.text)) return { ok: false, error: LENGTH_ERROR };
         return await save(message.text, sender, message.favorite === true);
+      case 'fudoki:set-all-sites':
+        if (!fromPopup(sender) || typeof message.enabled !== 'boolean') break;
+        return await queueSites(async () => {
+          if (message.enabled && !await api.permissions.contains({ origins: [ALL_SITES] })) {
+            return { ok: false, error: 'すべてのサイトへのアクセスが許可されていません。' };
+          }
+          const sites = (await api.storage.local.get(SITES))[SITES] ?? [];
+          await api.storage.local.set({ [SITES]: message.enabled ? [...new Set([...sites, ALL_SITES])] : sites.filter(site => site !== ALL_SITES) });
+          // Scope automatic behavior with the setting; don't remove grants used by site mode or sync.
+          await syncSites();
+          if (message.enabled && Number.isInteger(message.tabId)) {
+            try { await api.scripting.executeScript({ target: { tabId: message.tabId }, files: CARD_SCRIPTS }); }
+            catch { return { ok: true, reload: true }; }
+          }
+          return { ok: true };
+        });
       case 'fudoki:set-site':
         if (!fromPopup(sender)) break;
         return await queueSites(async () => {

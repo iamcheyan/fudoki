@@ -3,7 +3,7 @@
 ## 本地安装
 
 ```bash
-npm run build:extension                  # Node.js，无需 npm install
+npm run build:extension                  # Node.js + Python 3.11+，无需 npm install
 npm run package:extension                # 可选：另打四个 ZIP，需要 zip 命令
 ```
 
@@ -35,6 +35,7 @@ git push origin v0.1.1
 
 1. 在普通网页选中一段日文，右键选 **Fudoki：選択した日本語を解析**。若想自动显示，在该网页打开扩展图标，点击 **このサイトの自動表示をオンにする**。扩展不会默认获得所有网页访问权限；可在同一入口关闭自动显示。
 2. 划词卡片使用 Fudoki 的离线分词，词块之间由一个半角空格隔开。默认 12 pt、只显示假名。扩展菜单里的 **表示設定** 可独立开关 **ふりがな**、**品詞**、**ローマ字**，并在 8–24 pt 之间调整字号。开启假名后，**ふりがなの位置** 可切换 **かっこ内**（词后括号，默认）或 **単語の上**（词上方）；词性和罗马字仍放在词后。设置保留在当前浏览器，不参与 GitHub 同步。
+   - **詳しい分かち書き**默认关闭。开启后，卡片按词性着色，点击词块可查看词性细分、原形、活用、假名、罗马字、中英文离线释义和例句；也可直接打开完整词条搜索。使用系统已安装的本地日语语音时，可在详情里听单词发音。关闭后恢复原来的卡片和各项显示偏好。
 3. 卡片右上角的笔记本打开文章列表，不会保存选区；星标把选区加入收藏并直接打开该文章；叉号关闭卡片。文章保留网页标题、原选区的文本和来源链接，不会写入为展示而加的空格或注音。卡片不读取输入框，首版不处理嵌入框架或浏览器内部页。
 4. 点击扩展图标，从最近保存进入文章，或打开完整文章库。旧网站的文章不会自动共享：先在网站设置导出 JSON，再从扩展文章库的设置导入。导入前应先备份已有文章。
 5. 点击 **GitHub 双方向同期**。默认使用 [`iamcheyan/fudoki-data`](https://github.com/iamcheyan/fudoki-data)，也可改用自己有写入权限的仓库。创建仅授权给该仓库、具有 **Contents: Read and write** 的 fine-grained token。在各浏览器或设备填写同一仓库和同步口令，然后 **同期内容を確認 → 同期する**。
@@ -55,13 +56,20 @@ git push origin v0.1.1
 
 假名分词和文章库资源都随包安装，不用访问线上 Fudoki。
 
+## 离线词典
+
+点扩展图标 → **オフライン辞書を開く**。输入日语原词或假名可以查中文、英文释义；输入中文或英文可以反查日语词条，再查看同一词条的另一种释义。支持选择搜索语言、前缀查询、常用词优先、读音、别写、词性、分义项显示和带来源的例句。它是以日语为中心的词典，不是独立的中英词典或整句翻译器。
+
+词库随安装包提供，第一次查词也不用联网。首次**构建**需要联网拉取固定版本并核验 SHA-256，缓存到 `dist/dict-sources/` 后可离线重建；安装包约 61 MiB。来源、选型与许可见 [词库说明](offline-dictionary.md)。
+
 ## 检查
 
 - `npm run package:extension && node --test tools/test-extension-packages.mjs tools/test-extension-dictionary.mjs`：验证四个 ZIP，并确认扩展版词典去掉的是无用填充、分词结果不变。
+- `node --test tools/test-offline-dictionary.mjs`：在构建后检查词库覆盖、三种语言查询和分页。`node tools/test-offline-dictionary-chromium.mjs` 验证 Chrome 断网时从扩展弹窗打开词典并查词（与下方 Chromium 测试使用相同的 `PLAYWRIGHT_CORE`）。
 - `node --test tools/test-extension-sync.mjs`：验证加密、错误口令、密文篡改、双向合并、删除和并发保护。
 - `node --test tools/test-extension-backup.mjs`：使用模拟 GitHub 响应验证私有仓库限制、日文备份往返、冲突与合并，不需要凭据。
 - `node tools/test-extension-chromium.mjs /path/to/google-chrome chrome`（Edge 用对应可执行文件和 `edge`）：需 `playwright-core`，可用 `PLAYWRIGHT_CORE` 指定模块路径。
 - 在 Chromium 测试命令前加 `FUDOKI_BENCHMARK=1`，可测首次出卡、首次注音和重复划词；用 `FUDOKI_EXTENSION_DIR` 指定要对比的解压扩展目录。
-- `node tools/test-extension-firefox.mjs /path/to/geckodriver /path/to/firefox`：用临时配置加载扩展。
+- `FUDOKI_DICTIONARY_ONLY=1 node tools/test-extension-firefox.mjs /path/to/geckodriver /path/to/firefox`：用临时配置加载扩展并检查词典入口及中日反查。去掉环境变量会继续测试旧的划词和收藏流程。
 
 浏览器自动化使用预授权 localhost 的临时测试包，以免无界面测试卡在浏览器授权弹窗；实际构建不预授予任何网站权限。

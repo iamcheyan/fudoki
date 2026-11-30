@@ -1,0 +1,46 @@
+:root{color-scheme:light dark;--paper:#fbfaf7;--ink:#222421;--muted:#575e57;--line:#d9ded5;--surface:#fff;--accent:#28634d;--accent-bg:#e8f1eb;--tag:#eef0eb;font:16px/1.55 system-ui,sans-serif}
+@media(prefers-color-scheme:dark){:root{--paper:#171b19;--ink:#eef0ea;--muted:#b3bdb4;--line:#3c4841;--surface:#212824;--accent:#9bd6bb;--accent-bg:#243c32;--tag:#303c35}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink)}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;background:var(--surface);border:1px solid var(--line);border-radius:5px;padding:7px 14px;min-height:40px}
+button:hover{border-color:var(--accent)}
+a{color:var(--accent);text-underline-offset:3px}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+[hidden]{display:none!important}
+.masthead{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:56px;border-bottom:1px solid var(--line);padding:10px max(18px,calc((100% - 860px)/2));font-size:.875rem}
+.masthead>a{color:var(--ink);font-weight:650;text-decoration:none}
+.masthead a>span,.offline,.muted{color:var(--muted)}
+.offline{white-space:nowrap}
+main{max-width:904px;margin:auto;padding:clamp(28px,6vw,65px) 22px 48px}
+.intro{margin-bottom:22px}
+.intro h1{font:650 clamp(2rem,5vw,3rem)/1.2 "Hiragino Mincho ProN","Yu Mincho","Noto Serif CJK JP",serif;margin:8px 0 12px}
+.intro p{margin:0;color:var(--muted)}
+.eyebrow{font-size:.73rem;font-weight:700;letter-spacing:.12em}
+.search{display:flex;gap:8px}
+.search input{min-width:0;width:100%;background:var(--surface);border:1px solid var(--line);border-radius:5px;padding:11px 12px}
+.search button{flex:none;color:var(--paper);background:var(--accent);border-color:var(--accent);font-weight:650}
+.modes{display:flex;flex-wrap:wrap;gap:5px;margin:10px 0}
+.modes button{font-size:.875rem;background:transparent}
+.modes button[aria-pressed=true]{background:var(--accent-bg);color:var(--accent);border-color:var(--accent);font-weight:650}
+#status,#coverage{font-size:.875rem;color:var(--muted);overflow-wrap:anywhere}
+#status{min-height:1.4em}
+#results{list-style:none;padding:0;margin:0}
+.result{border-top:1px solid var(--line);padding:20px 0 23px;overflow-wrap:anywhere}
+.result header h2{display:inline;font:650 1.85rem/1.25 "Hiragino Mincho ProN","Yu Mincho","Noto Serif CJK JP",serif}
+.result header p{margin:5px 0 0}
+.common{display:inline-block;margin-inline-start:8px;color:var(--accent);font-size:.78rem}
+.reading{font-size:1rem;color:var(--muted)}
+.variants{font-size:.85rem}
+.definitions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:28px;margin-top:14px}
+.senses h3{margin:0 0 6px;font-size:.8rem;color:var(--muted)}
+.senses ol{margin:0;padding-inline-start:1.5rem}
+.senses li{padding:5px 0;font-size:.95rem}
+.senses p{margin:4px 0;white-space:pre-line}
+.tags{display:flex;flex-wrap:wrap;gap:4px}
+.tag{padding:1px 5px;background:var(--tag);border-radius:4px;font-size:.75rem;color:var(--muted)}
+.restrictions,.example{font-size:.85rem}
+.example summary{cursor:pointer;color:var(--accent);padding-block:3px}
+footer{margin-top:24px;padding-top:15px;border-top:1px solid var(--line);font-size:.875rem}
+.visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+@media(max-width:620px){main{padding-inline:18px}.definitions{grid-template-columns:1fr;row-gap:12px}.modes button{padding-inline:11px}}

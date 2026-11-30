@@ -183,6 +183,11 @@ async function run() {
   await options.getByRole('button', { name: 'かっこ内', pressed: true }).waitFor({ timeout: 3000 });
   await options.getByRole('switch', { name: '品詞' }).click();
   await options.getByRole('switch', { name: 'ローマ字' }).click();
+  const romajiAbove = options.getByRole('button', { name: '上に表示', exact: true });
+  await romajiAbove.click({ timeout: 3000 });
+  await options.reload();
+  await options.getByRole('button', { name: '上に表示', pressed: true }).waitFor();
+  await options.getByRole('button', { name: '右に表示', exact: true }).click();
   await aboveKana.click();
   await options.getByRole('button', { name: '単語の上', pressed: true }).waitFor();
   async function waitForReading(predicate) {
@@ -193,6 +198,49 @@ async function run() {
     }
     assert.fail('card did not update after the display setting changed');
   }
+  const detailed = options.getByRole('switch', { name: '詳しい分かち書き' });
+  assert.equal(await detailed.getAttribute('aria-checked', { timeout: 3000 }), 'false');
+  assert.equal(findNode(await snapshot(), (n) => n.nodeName === 'BUTTON' && hasClass(n, 'word')), undefined);
+  // The master switch exposes grammar even when the simple POS preference is off.
+  await options.getByRole('switch', { name: '品詞' }).click();
+  await detailed.click();
+  const rich = await waitForReading((n) => findNode(n, (item) => item.nodeName === 'BUTTON' && hasClass(item, 'word') && toText(item).includes('行った')));
+  const verb = findNode(rich, (n) => n.nodeName === 'BUTTON' && hasClass(n, 'word') && toText(n).includes('行った'));
+  assert.match(toText(verb), /動詞/);
+  const { model: { border: verbBox } } = await cdp.send('DOM.getBoxModel', { nodeId: verb.nodeId });
+  await page.bringToFront();
+  await context.setOffline(true);
+  await page.mouse.click((verbBox[0] + verbBox[4]) / 2, (verbBox[1] + verbBox[5]) / 2);
+  const explained = await waitForReading((n) => {
+    const box = findNode(n, (item) => hasClass(item, 'token-detail'));
+    return toText(box).includes('to go') && toText(box).includes('中文');
+  });
+  const detailsText = toText(findNode(explained, (item) => hasClass(item, 'token-detail')));
+  assert.match(detailsText, /基本形\s*行く/);
+  assert.match(detailsText, /動詞/);
+  assert.match(detailsText, /五段/);
+  assert.match(detailsText, /ローマ字\s*itta/);
+  const richReading = await styleOf(findNode(explained, (n) => hasClass(n, 'reading')));
+  assert.equal(richReading.scroll, richReading.width);
+  if (process.env.FUDOKI_DETAIL_SCREENSHOT) await page.screenshot({ path: process.env.FUDOKI_DETAIL_SCREENSHOT });
+  const openDictionary = findNode(explained, (n) => n.nodeName === 'BUTTON' && toText(n) === '辞書で詳しく見る');
+  await cdp.send('DOM.scrollIntoViewIfNeeded', { nodeId: openDictionary.nodeId });
+  const { model: { border: linkBox } } = await cdp.send('DOM.getBoxModel', { nodeId: openDictionary.nodeId });
+  const [dictionaryTab] = await Promise.all([
+    context.waitForEvent('page'), page.mouse.click((linkBox[0] + linkBox[4]) / 2, (linkBox[1] + linkBox[5]) / 2)
+  ]);
+  await dictionaryTab.getByRole('heading', { name: '行く', exact: true }).first().waitFor();
+  assert.equal(new URL(dictionaryTab.url()).searchParams.get('q'), '行く');
+  await dictionaryTab.close();
+  await context.setOffline(false);
+  assert.equal(await worker.evaluate(() => globalThis.fudokiTestReadingRequests), 1, 'detailed view reuses the existing tokenization');
+  await options.reload();
+  await options.getByRole('switch', { name: '詳しい分かち書き', checked: true }).waitFor();
+  await detailed.click();
+  const simple = await waitForReading((n) => !findNode(n, (item) => item.nodeName === 'BUTTON' && hasClass(item, 'word')));
+  assert.doesNotMatch(toText(simple), /to go/);
+  console.log(`${flavor} detailed card PASS: switch persistence, offline inflection and glosses, dictionary deep link, return to simple card`);
+  await options.getByRole('switch', { name: '品詞' }).click();
   const rtNode = (node) => findNode(node, (n) => n.nodeName === 'RT' && toText(n) === 'にほんご');
   const rubyCard = await waitForReading((node) => rtNode(node) && toText(node).includes('（名詞 nihongo）'));
   const { object } = await cdp.send('DOM.resolveNode', { nodeId: rtNode(rubyCard).nodeId });
@@ -247,6 +295,8 @@ async function run() {
   const allButtons = (node) => node ? [
     ...(node.nodeName === 'BUTTON' ? [node] : []), ...(node.children ?? []).flatMap(allButtons)
   ] : [];
+  await options.getByRole('switch', { name: '品詞' }).click();
+  shadow = await waitForReading(n => !findNode(n, (item) => item.nodeName === 'BUTTON' && hasClass(item, 'word')));
   const labels = ['記事一覧を開く', 'お気に入りに保存して開く', '閉じる'];
   const buttons = allButtons(shadow);
   assert.deepEqual(buttons.map((button) => value(button, 'aria-label')), labels);
@@ -276,11 +326,15 @@ async function run() {
   await page.bringToFront();
   await select();
   await card.waitFor();
-  const articleOpened = context.waitForEvent('page');
+  const numberOfTabs = context.pages().length;
   await clickCard(labels[1]);
-  const library = await articleOpened;
+  await waitForReading(n => toText(n).includes('お気に入りに保存しました'));
+  assert.equal(context.pages().length, numberOfTabs, 'saving a favorite does not open a tab');
+  assert.equal(page.url(), url);
+  assert.equal(await card.isVisible(), true);
   const recent = popup.getByRole('link', { name: savedTitle });
   await recent.waitFor();
+  const [library] = await Promise.all([context.waitForEvent('page'), recent.click()]);
   const data = await popup.evaluate(async () => (await chrome.storage.local.get('fudoki:texts'))['fudoki:texts']);
   assert.equal(data.length, 1);
   assert.equal(data[0].sourceUrl, url);

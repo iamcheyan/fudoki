@@ -7,7 +7,7 @@ import { gunzipSync, gzipSync } from 'node:zlib';
 const root = fileURLToPath(new URL('../', import.meta.url));
 const dist = join(root, 'dist');
 const zip = process.argv.includes('--zip');
-const version = process.env.EXTENSION_VERSION ?? '0.1.1';
+const version = process.env.EXTENSION_VERSION ?? '0.1.2';
 if (!/^(?:0|[1-9]\d*)(?:\.(?:0|[1-9]\d*)){2}$/.test(version) ||
     version.split('.').some((part) => Number(part) > 65535) || version === '0.0.0') {
   throw new Error(`Invalid extension version: ${version}`);
@@ -44,6 +44,9 @@ for (const name of ['tid', 'tid_pos', 'unk', 'unk_pos']) {
 }
 
 const syncCore = (await readFile(join(root, 'extension/sync-core.mjs'), 'utf8')).replace(/^export /gm, '');
+// Chromium service workers use importScripts; keep one dictionary engine source.
+const dictionaryEngine = (await readFile(join(root, 'extension/dictionary-engine.mjs'), 'utf8')).replace(/^export /gm, '');
+execFileSync('python3', [join(root, 'tools/build-offline-dictionary.py')], { stdio: 'inherit' });
 await mkdir(dist, { recursive: true });
 for (const browser of ['chrome', 'edge', 'firefox', 'safari']) {
   const usesBackgroundScripts = browser === 'firefox' || browser === 'safari';
@@ -56,11 +59,15 @@ for (const browser of ['chrome', 'edge', 'firefox', 'safari']) {
   });
   for (const [path, bytes] of compactDictionary) await writeFile(join(target, path), bytes);
   await cp(join(root, 'extension'), join(target, 'extension'), { recursive: true });
+  await cp(join(dist, 'dict-data'), join(target, 'extension', 'dictionary-data'), {
+    recursive: true, filter: path => !path.endsWith('/stamp') && !path.endsWith('\\stamp')
+  });
   await cp(join(root, 'LICENSE'), join(target, 'LICENSE'));
   await writeFile(join(target, 'index.html'), index);
   await writeFile(join(target, 'extension/kuromoji-worker.js'), workerTokenizer);
   await writeFile(join(target, 'extension/sync-background.js'), `(() => {\n${syncCore}\n globalThis.FudokiSync = { connectSync, defaultRepo, cleanState, seal, unseal, mergeStates };\n})();\n`);
-  const background = ['extension/kuromoji-worker.js', 'static/segmenter.js', 'static/js/dictionary.js', 'static/js/reading-tokens.js', 'static/js/romaji.js', 'extension/sync-background.js', 'extension/auto-sync.js', 'extension/background.js'];
+  await writeFile(join(target, 'extension/dictionary-background.js'), `(() => {\n${dictionaryEngine}\n  globalThis.FudokiPackagedDictionary = createPackagedDictionary;\n})();\n`);
+  const background = ['extension/kuromoji-worker.js', 'static/segmenter.js', 'static/js/dictionary.js', 'static/js/reading-tokens.js', 'static/js/romaji.js', 'extension/sync-background.js', 'extension/auto-sync.js', 'extension/dictionary-background.js', 'extension/background.js'];
   const manifest = {
     manifest_version: 3,
     name: 'Fudoki · 日本語のテキスト解析',

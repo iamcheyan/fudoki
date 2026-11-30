@@ -8,8 +8,7 @@
   let enabled = false, changed = false, host, timer, placeCard, lastReading;
   function close() { host?.remove(); host = null; placeCard = null; renderReading = null; }
   const gap = 10;
-  const panelStyles = new CSSStyleSheet();
-  panelStyles.replaceSync(`
+  const panelCss = `
     article{box-sizing:border-box;display:flex;flex-direction:column;max-height:var(--available);
       --bg:#faf9f6;--ink:#272522;--muted:#625e57;--rule:#dedbd4;--button:#eeece6;
       background:var(--bg);color:var(--ink);color-scheme:light dark;border:1px solid var(--rule);
@@ -31,10 +30,36 @@
       white-space:normal;overflow-wrap:anywhere;line-break:strict}
     .word{display:inline-block;max-width:100%;vertical-align:baseline}
     .annotation{color:var(--muted);font:inherit}
+    .romaji-label{color:var(--muted);font-size:.72em;white-space:nowrap;line-height:1.1;display:block}
+    .word.romaji-above{padding-top:.1em;text-align:center}.word.romaji-right{white-space:nowrap}
+    .word.romaji-right .romaji-label{display:inline-block;margin-inline-start:.35em;vertical-align:baseline}
     ruby{ruby-position:over;ruby-align:center}
     rt{color:var(--muted);font-size:.7em;line-height:1.2;text-align:center}
-  `);
-  function update(sites) { enabled = Array.isArray(sites) && sites.includes(site); if (!enabled) { lastReading = undefined; close(); } }
+    button.word{--pos-color:var(--muted);display:inline-block;width:auto;height:auto;font:inherit;padding:1px 3px;
+      border-radius:2px;border-bottom:1px solid color-mix(in srgb,var(--pos-color) 38%,transparent);text-align:start}
+    .word[data-pos=名詞]{--pos-color:#4b9167}.word[data-pos=動詞]{--pos-color:#5681c7}
+    .word[data-pos=形容詞]{--pos-color:#b87b3e}.word[data-pos=副詞]{--pos-color:#9b72b8}
+    .word[data-pos=助詞],.word[data-pos=助動詞]{--pos-color:#ba6561}.word[data-pos=感動詞]{--pos-color:#a68943}
+    .word[aria-expanded=true]{background:var(--button)}
+    .pos-label{display:inline-block;margin-inline-start:.32em;white-space:nowrap;color:var(--muted);font-size:.78em}
+    .pos-dot{display:inline-block;width:.45em;height:.45em;border-radius:50%;background:var(--pos-color);vertical-align:.12em;margin-inline-end:.25em}
+    .token-detail{padding:3px 0}
+    .token-detail-heading{justify-content:space-between;align-items:start;padding:0;gap:8px;margin-bottom:5px}
+    .token-detail h2{font-size:1.1em;line-height:1.45;margin:0}
+    .token-detail dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 10px;margin:0 0 8px;font-size:.9em}
+    .token-detail dt,.token-detail .source{color:var(--muted)}.token-detail dd{margin:0}
+    .token-detail p{margin:4px 0}.token-detail .source,.token-detail .example{font-size:.85em}
+    .token-detail .detail-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+    .token-detail button{display:inline-flex;align-items:center;width:auto;height:auto;min-height:36px;padding:2px 8px;border:1px solid var(--rule);font:inherit;font-size:.9em}
+  `;
+  let panelStyles;
+  try { panelStyles = new CSSStyleSheet(); panelStyles.replaceSync(panelCss); }
+  catch { panelStyles = undefined; }
+  function update(sites) {
+    const patterns = Array.isArray(sites) ? sites : [];
+    enabled = patterns.includes(site) || patterns.includes('*://*/*');
+    if (!enabled) { lastReading = undefined; close(); }
+  }
   function updateDisplay(value) { display = preferences.normalize(value); renderReading?.(); }
   api.storage.onChanged.addListener((changes, area) => {
     if (area !== 'local') return;
@@ -72,17 +97,98 @@
     })();
     return request.promise;
   }
+  // A word card needs only its own lexical entries, never a second segmentation.
+  function showTokenDetails(panel, token, status, isCurrent, onUpdate, onClose) {
+    const terms = element('dl');
+    for (const [label, value] of [
+      ['基本形', token.lemma || token.surface], ['読み', token.reading], ['ローマ字', token.romaji],
+      ['品詞', [token.pos, ...(token.grammar || [])].filter(Boolean).join(' / ')],
+      ['活用', (token.conjugation || []).join(' / ')]
+    ]) if (value) terms.append(element('dt', label), element('dd', value));
+
+    const heading = element('header');
+    heading.className = 'token-detail-heading';
+    const dismiss = element('button', '単語一覧へ'); dismiss.type = 'button';
+    dismiss.setAttribute('aria-label', '単語の詳細を閉じる');
+    dismiss.addEventListener('click', onClose);
+    heading.append(element('h2', token.surface), dismiss);
+    const definitions = element('div'); definitions.setAttribute('aria-live', 'polite');
+    const actions = element('div'); actions.className = 'detail-actions';
+    panel.append(heading, terms, definitions, actions);
+
+    const synthesis = window.speechSynthesis;
+    const voice = synthesis?.getVoices().find(item => item.localService && /^ja(?:[-_]|$)/i.test(item.lang));
+    if (voice && typeof SpeechSynthesisUtterance === 'function') {
+      const play = element('button', '発音を聞く'); play.type = 'button';
+      play.addEventListener('click', event => {
+        if (!event.isTrusted) return;
+        const spoken = token.surface === 'は' && token.pos === '助詞' ? 'わ' : token.reading || token.surface;
+        const speech = new SpeechSynthesisUtterance(spoken);
+        speech.voice = voice; speech.lang = voice.lang;
+        synthesis.speak(speech);
+      });
+      actions.append(play);
+    }
+    const query = token.lemma || token.surface;
+    const open = element('button', '辞書で詳しく見る'); open.type = 'button';
+    open.disabled = query.length > 80;
+    open.addEventListener('click', async event => {
+      if (!event.isTrusted) return;
+      try {
+        const result = await api.runtime.sendMessage({ type:'fudoki:open-dictionary', query });
+        if (!result?.ok) throw new Error();
+      } catch { if (isCurrent()) status.textContent = '辞書を開けませんでした。'; }
+    });
+    actions.append(open);
+
+    const readGlosses = async () => {
+      if ([token.surface, query, token.reading].some(text => text.length > 80)) return;
+      try {
+        const response = await api.runtime.sendMessage({ type:'fudoki:word-details', surface:token.surface, lemma:query, reading:token.reading });
+        if (!isCurrent() || !definitions.isConnected) return;
+        if (!response?.ok) throw new Error();
+        const matches = response.matches;
+        if (!matches.length) definitions.append(element('p', '辞書に一致する語がありません。'));
+        for (const { title, zh, en, example } of matches) {
+          if (matches.length > 1) definitions.append(element('p', title));
+          for (const [source, glosses, lang] of [['中文 · Jitendex', zh, 'zh-Hans'], ['English · JMdict', en, 'en']]) {
+            if (!glosses.length) continue;
+            const credit = element('p', source); credit.className = 'source';
+            const gloss = element('p', glosses.join(' / ')); gloss.lang = lang;
+            definitions.append(credit, gloss);
+          }
+          if (example) {
+            const item = element('p', `例：${example[0]} ／ ${example[1]}（Tatoeba #${example[2]}）`);
+            item.className = 'example'; definitions.append(item);
+          }
+        }
+      } catch {
+        if (!isCurrent() || !definitions.isConnected) return;
+        definitions.append(element('p', '辞書データを読み込めませんでした。'));
+      }
+      onUpdate();
+    };
+    void readGlosses();
+  }
   // Normalize display only. The selected string, including line breaks, is still saved as-is.
-  function populate(reading, text, tokens) {
+  function populate(reading, text, tokens, onWord) {
     const output = document.createDocumentFragment();
     const append = (item) => { if (output.childNodes.length) output.append(' '); output.append(item); };
     const appendPlain = (part) => { for (const piece of part.trim().split(/\s+/u)) if (piece) append(piece); };
     let cursor = 0;
-    for (const { surface, start, reading: kana, pos, romaji } of tokens) {
+    for (const token of tokens) {
+      const { surface, start, reading: kana, pos, romaji } = token;
       if (!surface || start < cursor || !text.startsWith(surface, start)) continue;
       appendPlain(text.slice(cursor, start)); cursor = start + surface.length;
       if (/\s/u.test(surface) || /^[\p{P}\p{S}]+$/u.test(surface)) { appendPlain(surface); continue; }
-      const word = element('span'); word.className = 'word';
+      const word = element(display.detailed ? 'button' : 'span'); word.className = 'word';
+      if (display.detailed) {
+        word.type = 'button';
+        word.dataset.pos = pos || '未分類';
+        word.setAttribute('aria-expanded', 'false');
+        word.setAttribute('aria-controls', 'fudoki-token-detail');
+        word.addEventListener('click', event => { if (event.isTrusted) onWord(token, word); });
+      }
       const furigana = display.kana && kana !== surface ? kana : '';
       const above = furigana && display.kanaPosition === 'above';
       if (above) {
@@ -90,10 +196,23 @@
         ruby.append(element('span', surface), element('rt', furigana));
         word.append(ruby);
       } else word.textContent = surface;
-      const labels = [!above && furigana, display.pos && pos, display.romaji && romaji].filter(Boolean);
+      const labels = [!above && furigana, !display.detailed && display.pos && pos, display.romaji && romaji].filter(Boolean);
       const annotation = labels.length ? `（${labels.join(' ')}）` : '';
       if (annotation) {
         const details = element('span', annotation); details.className = 'annotation'; word.append(details);
+      }
+      if (display.romaji && romaji) {
+        const romajiLabel = element('span', romaji); romajiLabel.className = 'romaji-label';
+        if (display.romajiPosition === 'above') {
+          word.classList.add('romaji-above'); word.prepend(romajiLabel);
+        } else {
+          word.classList.add('romaji-right'); word.append(romajiLabel);
+        }
+      }
+      if (display.detailed) {
+        const label = element('span'); label.className = 'pos-label';
+        const dot = element('span'); dot.className = 'pos-dot'; dot.setAttribute('aria-hidden','true');
+        label.append(dot, pos || '未分類'); word.append(label);
       }
       append(word);
     }
@@ -110,7 +229,11 @@
     const card = host = element('div'); card.id = 'fudoki-selection-card';
     Object.assign(card.style, { all:'initial', position:'fixed', zIndex:'2147483647', display:'block' });
     const shadow = card.attachShadow({mode:'closed'});
-    shadow.adoptedStyleSheets = [panelStyles];
+    try { if (!panelStyles) throw new Error(); shadow.adoptedStyleSheets = [panelStyles]; }
+    catch {
+      // Firefox content scripts may reject adoption across the Xray boundary.
+      shadow.append(element('style', panelCss));
+    }
     // Keep pointer interaction with controls from clearing the page's native selection.
     shadow.addEventListener('mousedown', (event) => { if (event.target.closest('button')) event.preventDefault(); });
     const article = element('article'); article.lang = 'ja'; article.setAttribute('aria-label','Fudoki の選択テキスト解析');
@@ -120,18 +243,21 @@
     const dismiss = iconButton('閉じる','m6 6 12 12M18 6 6 18');
     const reading = element('div');
     reading.className = 'reading'; reading.tabIndex = 0;
-    reading.setAttribute('aria-label','選択したテキストの解析結果'); reading.setAttribute('aria-live','polite');
+    reading.setAttribute('aria-label','選択したテキストの解析結果');
+    const words = element('div'); words.setAttribute('aria-live','polite');
+    const tokenDetail = element('section'); tokenDetail.className = 'token-detail'; tokenDetail.id = 'fudoki-token-detail'; tokenDetail.hidden = true;
+    reading.append(words, tokenDetail);
     const status = element('small'); status.className = 'status'; status.setAttribute('role','status');
     const analysisError = element('small'); analysisError.className = 'status'; analysisError.setAttribute('role','status');
     dismiss.addEventListener('click',close);
     let savedId, busy = false;
-    function openOnClick(button, action, fallback) {
+    function openOnClick(button, action, fallback, { closeAfter = true } = {}) {
       button.addEventListener('click', async (event) => {
         if (!event.isTrusted || busy || button.disabled) return;
         busy = true; button.disabled = true; status.textContent = '';
         try {
           await action();
-          if (host === card) close();
+          if (closeAfter && host === card) close();
         } catch (error) {
           status.textContent = error?.message || fallback;
           if (host === card) placeCard?.();
@@ -149,13 +275,16 @@
         if (!result?.ok) throw new Error(result?.error || '記事を保存できませんでした。');
         savedId = result.id;
       }
-      await openLibrary(savedId);
-    }, 'お気に入りを開けませんでした。');
+      status.textContent = 'お気に入りに保存しました';
+    }, 'お気に入りを保存できませんでした。', { closeAfter: false });
     header.append(notebook,save,dismiss); article.append(header,reading,analysisError,status); shadow.append(article);
     document.documentElement.append(card);
     placeCard = () => {
       const rect = range.getBoundingClientRect();
-      const {clientWidth: width, clientHeight: height} = document.documentElement;
+      // In quirks mode the root element's clientHeight can be just the page content height.
+      const viewport = document.compatMode === 'BackCompat' ? document.body : document.documentElement;
+      const width = viewport.clientWidth || window.innerWidth;
+      const height = viewport.clientHeight || window.innerHeight;
       if (!range.startContainer.isConnected || rect.bottom <= 0 || rect.top >= height) { close(); return; }
       const below = height - rect.bottom - 2 * gap;
       const above = rect.top - 2 * gap;
@@ -177,17 +306,43 @@
       }
     };
     if (text.length > 12000) {
-      reading.textContent = '日本語のテキストを12,000文字以内で選択してください。';
+      words.textContent = '日本語のテキストを12,000文字以内で選択してください。';
       save.disabled = true;
       placeCard();
       return;
     }
     // Make the selection readable immediately, without a loading placeholder.
-    reading.textContent = text.replace(/\s+/gu, ' ');
-    let tokens;
+    words.textContent = text.replace(/\s+/gu, ' ');
+    let tokens, activeWord, wordListScroll = 0;
+    function clearWord() {
+      if (!activeWord) return;
+      activeWord.setAttribute('aria-expanded', 'false');
+      activeWord = undefined;
+      tokenDetail.hidden = true;
+      tokenDetail.replaceChildren();
+      words.hidden = false;
+      reading.scrollTop = wordListScroll;
+    }
+    function showWord(token, word) {
+      wordListScroll = reading.scrollTop;
+      activeWord = word;
+      word.setAttribute('aria-expanded', 'true');
+      words.hidden = true;
+      tokenDetail.hidden = false;
+      showTokenDetails(tokenDetail, token, status, () => host === card && activeWord === word, () => placeCard?.(), () => {
+        clearWord();
+        placeCard?.();
+        word.focus({ preventScroll: true });
+      });
+      placeCard?.();
+      reading.scrollTop = 0;
+      if (shadow.activeElement === word || !shadow.activeElement) {
+        tokenDetail.querySelector('button')?.focus({ preventScroll: true });
+      }
+    }
     renderReading = () => {
       article.style.setProperty('--card-size', `${display.fontSize}pt`);
-      if (tokens) populate(reading, text, tokens);
+      if (tokens) { clearWord(); populate(words, text, tokens, showWord); }
       placeCard?.();
     };
     renderReading();

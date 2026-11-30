@@ -1,0 +1,64 @@
+import assert from 'node:assert/strict';
+import { fileURLToPath } from 'node:url';
+const { chromium } = await import(process.env.PLAYWRIGHT_CORE || 'playwright-core');
+const root = fileURLToPath(new URL('../dist/extension-chrome/', import.meta.url));
+const browser = await chromium.launchPersistentContext('', {
+  executablePath: process.argv[2] || '/usr/bin/google-chrome',
+  args: ['--enable-unsafe-extension-debugging', '--disable-dev-shm-usage'],
+  ignoreDefaultArgs: ['--disable-extensions'],
+  offline: true,
+  viewport: { width: 1280, height: 800 }
+});
+try {
+  const cdp = await browser.browser().newBrowserCDPSession();
+  const { id } = await cdp.send('Extensions.loadUnpacked', { path: root });
+  const popup = await browser.newPage();
+  const errors = [], external = [];
+  const observe = page => page.on('pageerror', error => errors.push(error.message));
+  observe(popup);
+  browser.on('page', observe);
+  browser.on('request', request => { if (/^https?:/.test(request.url())) external.push(request.url()); });
+  await popup.goto(`chrome-extension://${id}/extension/popup.html`);
+  const [page] = await Promise.all([
+    browser.waitForEvent('page'), popup.getByRole('link', { name: 'オフライン辞書を開く' }).click()
+  ]);
+  await page.waitForURL(`chrome-extension://${id}/extension/dictionary.html`);
+  await page.getByText(/219,212 語収録/).waitFor();
+  const query = page.getByRole('searchbox');
+  const result = page.locator('#results > li');
+  async function lookup(value, lang, headword) {
+    await page.getByRole('button', { name: lang, exact: true }).click();
+    await query.fill(value);
+    await query.press('Enter');
+    await result.getByRole('heading', { name: headword, exact: true }).first().waitFor();
+    assert.equal(await page.evaluate(() => navigator.onLine), false);
+  }
+  await lookup('タベル', '日本語', '食べる');
+  await result.first().getByText('一段動詞', { exact: true }).first().waitFor();
+  await result.first().getByText('to eat', { exact: true }).waitFor();
+  await result.first().getByText(/吃/).first().waitFor();
+  const example = result.first().locator('summary').first();
+  await example.click();
+  assert.match(await result.first().getByRole('link', { name: /Tatoeba #/ }).first().getAttribute('href'), /^https:\/\/tatoeba\.org\//);
+  if (process.env.FUDOKI_DICT_SCREENSHOTS) await page.screenshot({ path: `${process.env.FUDOKI_DICT_SCREENSHOTS}/dictionary-desktop.png` });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await lookup('学习', '中文', '学習');
+  await lookup('beautiful', 'English', '美しい');
+  await query.fill('qzxuv123xyz');
+  await page.getByRole('status').getByText(/見つかりませんでした/).waitFor();
+  await lookup('美', '日本語', '美');
+  const before = await result.count();
+  await page.getByRole('button', { name: 'さらに表示' }).click();
+  await result.nth(before).waitFor();
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+  await lookup('猫', '日本語', '猫');
+  if (process.env.FUDOKI_DICT_SCREENSHOTS) await page.screenshot({ path: `${process.env.FUDOKI_DICT_SCREENSHOTS}/dictionary-mobile.png` });
+  await page.locator('footer summary').click();
+  await page.locator('.pos-guide').getByText(/一段动词通常/).waitFor();
+  await page.getByRole('link', { name: 'データの出典とライセンス' }).click();
+  await page.getByRole('heading', { name: 'データの出典とライセンス' }).waitFor();
+  assert.deepEqual(errors, []);
+  assert.deepEqual(external, []);
+  console.log('Chrome offline PASS: popup → packaged dictionary → Japanese reading/POS/example, Chinese and English reverse lookup, pagination and mobile layout; no HTTP requests or page errors');
+} finally { await browser.close(); }

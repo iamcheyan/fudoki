@@ -31,7 +31,7 @@ jobs:
             export EXTENSION_VERSION="${GITHUB_REF_NAME#v}"
           fi
           npm run package:extension
-          node --test tools/test-extension-packages.mjs tools/test-extension-dictionary.mjs
+          node --test tools/test-extension-packages.mjs tools/test-extension-dictionary.mjs tools/test-offline-dictionary.mjs
           version=$(jq -er .version dist/extension-chrome/manifest.json)
           mkdir release
           for browser in chrome edge firefox safari; do

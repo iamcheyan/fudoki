@@ -29,6 +29,7 @@
   <!-- Font Awesome 4.7（本地）：EasyMDE 工具栏图标字体。
        之前由 easymde.min.js patch 运行时注入，离线（PWA 断网）时不可用导致图标塌陷；改为静态预载 -->
   <link rel="stylesheet" href="static/libs/font-awesome/css/font-awesome.min.css">
+  <link rel="stylesheet" href="static/workspace.css">
 
   <!-- 清除缓存脚本 - 必须在其他脚本之前执行（纯本地：清缓存后回到首页，不涉及任何账号） -->
   <script>
@@ -81,7 +82,7 @@
         <div class="pwa-toast__progress-bar" id="pwaInstallProgressBar"></div>
       </div>
     </div>
-    <button class="pwa-toast__close" id="pwaToastClose" type="button" aria-label="关闭提示">
+    <button class="pwa-toast__close" id="pwaToastClose" type="button" aria-label="閉じる">
       <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z" fill="currentColor"/></svg>
     </button>
   </div>
@@ -101,6 +102,7 @@
           </svg>
           <span class="docbar-brand-name">Fudoki</span>
         </a>
+        <p class="workspace-label" id="workspaceStorageLabel" data-i18n="workspaceBrowser">ブラウザーに保存</p>
         <div class="docbar-search">
           <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z" fill="currentColor"/></svg>
           <input type="search" id="docSearchInput" placeholder="ドキュメントを検索…" autocomplete="off" aria-label="ドキュメントを検索">
@@ -136,19 +138,26 @@
     <main class="main">
       <header class="topbar">
         <div class="topbar-left">
-          <button type="button" class="icon-btn" id="docbarToggle" aria-label="ドキュメント一覧を開く" title="ドキュメント一覧">
+          <button type="button" class="icon-btn" id="docbarToggle" aria-label="記事一覧を開く" title="記事一覧" aria-expanded="false" aria-controls="docbar">
             <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" fill="none"/></svg>
           </button>
-          <span class="topbar-doc-title" id="topbarDocTitle"></span>
+          <div class="workspace-heading">
+            <div class="workspace-label" data-i18n="docListTitle">ドキュメント</div>
+            <h1 class="topbar-doc-title" id="topbarDocTitle"></h1>
+          </div>
         </div>
 
         <!-- 编辑 ⇄ 分析 分段控件 -->
         <div class="mode-seg" id="modeSegmented" role="tablist" aria-label="モード切替">
-          <button type="button" class="mode-seg-btn active" id="modeEditBtn" role="tab" aria-selected="true" data-mode="edit">
+          <button type="button" class="mode-seg-btn" id="modeReadBtn" role="tab" aria-selected="false" aria-controls="readPane" data-mode="read">
+            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 6v14M3 5c3.4-1 6.2-.5 9 1 2.8-1.5 5.6-2 9-1v14c-3.4-1-6.2-.5-9 1-2.8-1.5-5.6-2-9-1z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>
+            <span data-i18n="modeRead">読む</span>
+          </button>
+          <button type="button" class="mode-seg-btn active" id="modeEditBtn" role="tab" aria-selected="true" aria-controls="editorPane" data-mode="edit">
             <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM14.5 5.5l4 4" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" fill="none"/></svg>
             <span data-i18n="modeEdit">編集</span>
           </button>
-          <button type="button" class="mode-seg-btn" id="modeAnalyzeBtn" role="tab" aria-selected="false" data-mode="analyze">
+          <button type="button" class="mode-seg-btn" id="modeAnalyzeBtn" role="tab" aria-selected="false" aria-controls="analysisPane" data-mode="analyze">
             <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M4 19V5M4 19h16M8 15l3-6 3 4 4-8" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>
             <span data-i18n="modeAnalyze">分析</span>
           </button>
@@ -169,33 +178,47 @@
               <path class="icon-sun" d="M12 17a5 5 0 1 1 0-10 5 5 0 0 1 0 10zm0-12.6-.8-2h1.6l-.8 2zM12 21.6l-.8-2h1.6l-.8 2zM4.4 12l-2-.8v1.6l2-.8zm19.2 0-2-.8v1.6l2-.8zM6 6.9 4.6 5.4l1.1-1.1L7.1 5.8 6 6.9zm12 12.1-1.4-1.5 1.1-1.1 1.5 1.5-1.2 1.1zM18 6.9l1.4-1.5-1.1-1.1-1.5 1.5L18 6.9zM6 19l-1.4 1.5 1.1 1.1L7.1 20 6 19z" fill="currentColor"/>
             </svg>
           </button>
-          <button type="button" class="icon-btn" id="settingsButton" aria-label="設定" title="設定">
-            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 8.6A3.4 3.4 0 1 0 12 15.4 3.4 3.4 0 0 0 12 8.6zm8.3 4.9-.1-.6 1.6-1.4-1.6-2.8-2 .7-.5-.3-.3-2.1h-3.2l-.3 2.1-.5.3-2-.7-1.6 2.8 1.6 1.4-.1.6.1.6-1.6 1.4 1.6 2.8 2-.7.5.3.3 2.1h3.2l.3-2.1.5-.3 2 .7 1.6-2.8-1.6-1.4.1-.6z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>
+          <button type="button" class="icon-btn" id="settingsButton" aria-label="設定" title="設定" aria-haspopup="dialog" aria-controls="settingsModal">
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="m10 3-.6 2.4-1.8 1-2.4-.7-2 3.5L5 11v2l-1.8 1.8 2 3.5 2.4-.7 1.8 1 .6 2.4h4l.6-2.4 1.8-1 2.4.7 2-3.5L19 13v-2l1.8-1.8-2-3.5-2.4.7-1.8-1L14 3z"/></svg>
+            <span data-i18n="settingsTitle">設定</span>
+          </button>
+        </div>
+        <div class="workspace-reading-tools">
+          <div class="workspace-size" role="group" aria-label="文字サイズ">
+            <button type="button" id="fontDecrease" aria-label="文字を小さくする">A−</button>
+            <button type="button" id="fontReset" aria-label="既定の文字サイズに戻す"><span id="editorFontSizeValue">100%</span></button>
+            <button type="button" id="fontIncrease" aria-label="文字を大きくする">A+</button>
+          </div>
+          <button type="button" class="icon-btn reading-mode-toggle" id="readingModeToggle" aria-pressed="false" title="読み上げフォロー">
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M3 9V4h5m8 0h5v5m0 6v5h-5m-8 0H3v-5m5-5h8m-8 4h8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
           </button>
         </div>
       </header>
 
       <div class="work" id="work">
+        <section class="article-pane" id="readPane" role="tabpanel" aria-labelledby="modeReadBtn" hidden>
+          <div class="article-scroll">
+            <div class="article-inner">
+              <button type="button" class="btn" id="readPlayBtn">
+                <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg><span data-i18n="playAll">全文を読み上げる</span>
+              </button>
+              <p class="article-empty" id="articleEmpty" data-i18n="emptyReading">記事を選ぶか、新しく作成してください。</p>
+              <article id="articleText" class="article-text"></article>
+            </div>
+          </div>
+        </section>
 
         <!-- 编辑面板 -->
-        <section class="editor-pane" id="editorPane" data-pane="edit">
+        <section class="editor-pane" id="editorPane" role="tabpanel" aria-labelledby="modeEditBtn" data-pane="edit">
           <div class="editor-scroll">
             <div class="input-group">
               <textarea id="textInput" placeholder="日本語テキストを入力…"></textarea>
             </div>
           </div>
-          <div class="editor-foot">
-            <div class="fd-select" id="editorInputFontSelect" data-fd-select></div>
-            <div class="fd-select" id="editorContentFontSelect" data-fd-select></div>
-            <div class="font-scale">
-              <input type="range" id="editorFontSizeRange" min="0.8" max="1.5" step="0.05" value="1" aria-label="文字サイズ">
-              <span class="mono" id="editorFontSizeValue">100%</span>
-            </div>
-          </div>
         </section>
 
         <!-- 分析面板 -->
-        <section class="analysis-pane" id="analysisPane" data-pane="analyze" hidden>
+        <section class="analysis-pane" id="analysisPane" role="tabpanel" aria-labelledby="modeAnalyzeBtn" data-pane="analyze" hidden>
           <!-- TTS 迷你控制条 -->
           <div class="tts-bar" id="ttsBar" role="group" aria-label="読み上げコントロール">
             <button type="button" class="icon-btn tts-play" id="headerPlayToggle" aria-label="全文を読み上げる" title="再生">
@@ -239,11 +262,6 @@
       </nav>
     </main>
   </div>
-
-  <!-- 阅读模式切换 -->
-  <button type="button" class="reading-mode-toggle" id="readingModeToggle" aria-pressed="false" title="読み上げフォロー">
-    <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 5.5C6.5 4 9.5 4 12 5.5c2.5-1.5 5.5-1.5 8 0v13c-2.5-1.5-5.5-1.5-8 0-2.5-1.5-5.5-1.5-8 0v-13z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
-  </button>
 
   <!-- 设置弹窗（自绘 dialog，内容运行时注入） -->
   <div class="settings-modal" id="settingsModal" role="dialog" aria-modal="true" aria-label="設定">

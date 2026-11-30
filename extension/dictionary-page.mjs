@@ -1,0 +1,148 @@
+const $ = id => document.getElementById(id);
+const form = $('lookup'), input = $('query'), status = $('status'), list = $('results'), more = $('more');
+const modes = [...form.querySelectorAll('[data-mode]')];
+const params = new URLSearchParams(location.search);
+let mode = modes.some(b => b.dataset.mode === params.get('lang')) ? params.get('lang') : 'auto';
+let generation = 0, offset = 0, timer, requestId = 0, worker, failed, labels = {};
+const jobs = new Map();
+const posNames = {
+  n: '名詞', 'n-adv': '副詞的名詞', 'n-t': '時を表す名詞', 'n-pr': '固有名詞', 'n-pref': '接頭語的名詞', 'n-suf': '接尾語的名詞',
+  'adj-i': 'イ形容詞', 'adj-ix': 'イ形容詞（特殊活用）', 'adj-na': 'ナ形容詞', 'adj-no': 'ノ形容詞', 'adj-pn': '連体詞', 'adj-t': 'タル形容詞',
+  adv: '副詞', 'adv-to': '副詞（と）', v1: '一段動詞', 'v1-s': '一段動詞（特殊活用）', 'vs-i': 'サ変動詞', 'vs-s': 'サ変動詞（特殊活用）',
+  vs: 'サ変名詞・動詞', vk: 'カ変動詞', vi: '自動詞', vt: '他動詞', aux: '助動詞', 'aux-v': '補助動詞', 'aux-adj': '補助形容詞',
+  prt: '助詞', pn: '代名詞', exp: '表現', conj: '接続詞', int: '感動詞', pref: '接頭辞', suf: '接尾辞', ctr: '助数詞', num: '数詞', unc: '品詞未分類'
+};
+
+function element(tag, text, className) {
+  const node = document.createElement(tag);
+  if (text) node.textContent = text;
+  if (className) node.className = className;
+  return node;
+}
+
+function terminate(error) {
+  failed = error;
+  worker?.terminate(); worker = undefined;
+  for (const job of jobs.values()) job.reject(error);
+  jobs.clear();
+}
+function call(type, args = {}) {
+  if (failed) return Promise.reject(failed);
+  if (!worker) {
+    try { worker = new Worker(new URL('./dictionary-worker.mjs', import.meta.url), { type: 'module' }); }
+    catch (error) { terminate(error); return Promise.reject(error); }
+    worker.addEventListener('error', () => terminate(new Error('Dictionary worker failed')));
+    worker.addEventListener('message', ({ data }) => {
+      const job = jobs.get(data.id);
+      if (!job) return;
+      jobs.delete(data.id);
+      if (data.failed) job.reject(new Error('Dictionary data unavailable')); else job.resolve(data.value);
+    });
+  }
+  return new Promise((resolve, reject) => {
+    const id = ++requestId;
+    jobs.set(id, { resolve, reject });
+    worker.postMessage({ id, type, ...args });
+  });
+}
+
+function tag(code) {
+  const label = posNames[code] || (/^v5/.test(code) ? '五段動詞' : labels[code] || code);
+  const node = element('span', label, 'tag');
+  if (labels[code]) node.title = labels[code];
+  if (label === labels[code]) node.lang = 'en';
+  return node;
+}
+function senses(title, lang, items, chinese = false) {
+  const block = element('section', '', 'senses');
+  block.append(element('h3', title));
+  const rows = element('ol');
+  rows.lang = lang;
+  for (const [pos, glosses, extra, notes, kanji, kana] of items) {
+    const li = element('li');
+    const tags = element('div', '', 'tags');
+    tags.lang = 'ja';
+    for (const code of new Set(chinese ? pos : [...pos, ...extra])) tags.append(tag(code));
+    if (tags.childElementCount) li.append(tags);
+    li.append(element('p', glosses.join(chinese ? '；' : '; ')));
+    if (!chinese) {
+      const restricted = [kanji, kana].flat().filter(v => v && v !== '*');
+      if (restricted.length) li.append(element('p', `表記・読みの制限：${restricted.join('、')}`, 'muted restrictions'));
+      for (const note of notes) li.append(element('p', note, 'muted'));
+    } else if (extra.length) {
+      const example = element('details', '', 'example');
+      example.append(element('summary', '例文'));
+      for (const [japanese, translation, id] of extra) {
+        const ja = element('p', japanese); ja.lang = 'ja';
+        const credit = element('a', `Tatoeba #${id}`);
+        if (/^\d+$/.test(id)) credit.href = `https://tatoeba.org/en/sentences/show/${id}`;
+        example.append(ja, element('p', translation), credit);
+      }
+      li.append(example);
+    }
+    rows.append(li);
+  }
+  block.append(rows);
+  return block;
+}
+function result([id, spellings, readings, english, chinese, common]) {
+  const li = element('li', '', 'result'); li.dataset.entry = id;
+  const header = element('header');
+  const title = element('h2', spellings[0] || readings[0]);
+  header.append(title);
+  if (common) header.append(element('span', 'よく使う語', 'common'));
+  if (spellings.length) header.append(element('p', readings.join(' ・ '), 'reading'));
+  if (spellings.length > 1) header.append(element('p', `別表記：${spellings.slice(1).join('、')}`, 'muted variants'));
+  li.append(header);
+  const body = element('div', '', 'definitions');
+  if (chinese.length) body.append(senses('中文释义 · Jitendex 中文版', 'zh-Hans', chinese, true));
+  if (english.length) body.append(senses('English definitions · JMdict', 'en', english));
+  li.append(body);
+  return li;
+}
+
+function clearResults() {
+  list.replaceChildren(); offset = 0; more.hidden = true;
+  status.textContent = '日本語の表記・読み、または中国語・英語の意味を入力してください。';
+}
+async function lookup(append = false) {
+  clearTimeout(timer);
+  const current = ++generation;
+  const query = input.value.trim();
+  if (!query) { list.removeAttribute('aria-busy'); clearResults(); return; }
+  if (!append) { list.replaceChildren(); offset = 0; }
+  more.hidden = true;
+  status.textContent = '検索中…';
+  list.setAttribute('aria-busy', 'true');
+  try {
+    const { entries, total } = await call('search', { query, mode, offset });
+    if (current !== generation) return;
+    list.append(...entries.map(result));
+    offset += entries.length;
+    status.textContent = total ? `${total.toLocaleString('ja-JP')} 件 · ${offset.toLocaleString('ja-JP')} 件を表示` : '見つかりませんでした。短い語や別の言語でお試しください。';
+    more.hidden = offset >= total;
+  } catch {
+    if (current === generation) status.textContent = '辞書データを読み込めませんでした。拡張機能を再読み込みしてください。';
+  } finally { if (current === generation) list.removeAttribute('aria-busy'); }
+}
+function updateMode() {
+  modes.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.mode === mode)));
+}
+updateMode();
+form.addEventListener('submit', event => { event.preventDefault(); lookup(); });
+input.addEventListener('input', event => {
+  if (event.isComposing) return;
+  clearTimeout(timer); generation++; more.hidden = true;
+  if (!input.value.trim()) { list.removeAttribute('aria-busy'); clearResults(); return; }
+  timer = setTimeout(() => lookup(), 160);
+});
+input.addEventListener('compositionend', () => { clearTimeout(timer); timer = setTimeout(() => lookup(), 160); });
+modes.forEach(button => button.addEventListener('click', () => { mode = button.dataset.mode; updateMode(); lookup(); }));
+more.addEventListener('click', () => lookup(true));
+call('meta').then(meta => {
+  labels = meta.tags;
+  const fmt = n => n.toLocaleString('ja-JP');
+  $('coverage').textContent = `${fmt(meta.entries)} 語収録 · 中文 ${fmt(meta.zh)} 語 · English ${fmt(meta.en)} 語`;
+}).catch(() => {});
+input.value = (params.get('q') || '').slice(0, 80);
+lookup();

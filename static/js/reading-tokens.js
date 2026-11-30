@@ -66,6 +66,7 @@
           const reading = (cur.reading || '') + (next.reading || nextSurface);
           const lemma = cur.lemma || cur.surface || surface;
           const merged = {
+            ...cur,
             surface,
             reading,
             lemma,

@@ -260,7 +260,7 @@ class JapaneseSegmenter {
   /**
    * 分词处理 - 对应原Python的/api/segment接口
    */
-  async segment(text, mode = 'B', { keepParentheses = false } = {}) {
+  async segment(text, mode = 'B', { keepParentheses = false, includeGrammar = false } = {}) {
     if (!this.initialized) {
       await this.init();
     }
@@ -359,7 +359,11 @@ class JapaneseSegmenter {
             surface: surface,
             lemma: lemma,
             reading: reading,
-            pos: Array.isArray(pos) ? pos : [pos]
+            pos: Array.isArray(pos) ? pos : [pos],
+            ...(includeGrammar && {
+              grammar: [token.pos_detail_1, token.pos_detail_2, token.pos_detail_3].filter(v => v && v !== '*'),
+              conjugation: [token.conjugated_type, token.conjugated_form].filter(v => v && v !== '*')
+            })
           });
         }
 

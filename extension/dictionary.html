@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="ja">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>オフライン辞書 · Fudoki</title><link rel="stylesheet" href="dictionary.css"></head>
+<body>
+  <header class="masthead"><a href="../index.html?view=list">Fudoki <span>／ 記事一覧</span></a><span class="offline">オフライン辞書</span></header>
+  <main>
+    <div class="intro"><p class="eyebrow">JAPANESE DICTIONARY</p><h1>ことばを引く</h1><p>日本語・中国語・英語から、日本語のことばとその意味を探せます。</p></div>
+    <form id="lookup" role="search">
+      <label for="query" class="visually-hidden">単語や読み方を入力</label>
+      <div class="search"><input id="query" type="search" maxlength="80" autocomplete="off" spellcheck="false" placeholder="例：食べる、学习、beautiful" autofocus><button id="search" type="submit">検索</button></div>
+      <div class="modes" role="group" aria-label="検索する言語">
+        <button type="button" data-mode="auto" aria-pressed="true">自動</button><button type="button" data-mode="ja" aria-pressed="false">日本語</button><button type="button" data-mode="zh" aria-pressed="false">中文</button><button type="button" data-mode="en" aria-pressed="false">English</button>
+      </div>
+    </form>
+    <p id="coverage" class="muted"></p>
+    <p id="status" role="status"></p>
+    <ol id="results" aria-label="検索結果"></ol>
+    <button id="more" type="button" hidden>さらに表示</button>
+    <footer>
+      <details>
+        <summary>品詞ラベルの見方 ／ 词性说明</summary>
+        <dl class="pos-guide">
+          <dt>名詞</dt><dd>表示事物、人物或概念的名称。 · Noun</dd>
+          <dt>イ形容詞・ナ形容詞</dt><dd>描述性质或状态。比如「高い山」直接用「高い」修饰名词；「静かな町」用「な」连接。 · I-adjective / na-adjective</dd>
+          <dt>一段動詞・五段動詞</dt><dd>日语动词的两种活用类别。一段动词通常去掉词尾「る」再接「ます」；五段动词的词尾会随活用改变。 · Ichidan / godan verb</dd>
+          <dt>自動詞・他動詞</dt><dd>自动词描述主体自身的变化或动作；他动词通常带动作对象，常用「を」标记。 · Intransitive / transitive verb</dd>
+          <dt>副詞・助詞</dt><dd>副词修饰动作或状态；助词表示句中词语的关系。 · Adverb / particle</dd>
+        </dl>
+      </details>
+      <p><a href="dictionary-sources.html">データの出典とライセンス</a></p>
+    </footer>
+  </main>
+  <script type="module" src="dictionary-page.mjs"></script>
+</body>
+</html>

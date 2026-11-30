@@ -1,9 +1,10 @@
 {
-  "version": "v9",
+  "version": "v11",
   "assets": [
     "index.html",
     "manifest.json",
     "static/styles.css",
+    "static/workspace.css",
     "static/mobile.css",
     "static/main-js.js",
     "static/segmenter.js",
