@@ -35,24 +35,9 @@
     <h2 id="annotation-heading">単語と一緒に表示する情報</h2>
     <p>単語は半角スペースで区切ります。</p>
     <div class="option-row"><button type="button" role="switch" aria-checked="false" aria-describedby="detailed-help" data-option="detailed" disabled>詳しい分かち書き</button></div>
-    <p id="detailed-help">品詞ごとに色付きの枠で表示します。単語を押すと、基本形・活用・オフライン辞書の意味を確認できます。</p>
-    <div class="option-row"><button type="button" role="switch" aria-checked="true" data-option="kana" disabled>ふりがな</button></div>
-    <div class="kana-position">
-      <span id="kana-position-label">ふりがなの位置</span>
-      <div class="kana-choices" role="group" aria-labelledby="kana-position-label">
-        <button type="button" data-kana-position="inline" aria-pressed="true" disabled>かっこ内</button>
-        <button type="button" data-kana-position="above" aria-pressed="false" disabled>単語の上</button>
-      </div>
-    </div>
-    <div class="option-row"><button type="button" role="switch" aria-checked="false" data-option="pos" disabled>品詞</button></div>
-    <div class="option-row"><button type="button" role="switch" aria-checked="false" data-option="romaji" disabled>ローマ字</button></div>
-    <div class="kana-position">
-      <span id="romaji-position-label">ローマ字の位置</span>
-      <div class="kana-choices" role="group" aria-labelledby="romaji-position-label">
-        <button type="button" data-romaji-position="above" aria-pressed="false" disabled>上に表示</button>
-        <button type="button" data-romaji-position="right" aria-pressed="true" disabled>右に表示</button>
-      </div>
-    </div>
+    <p id="detailed-help">日本語の単語を品詞ごとの背景色で表示し、文字を白抜きにします。単語を押すと、基本形・活用・オフライン辞書の意味を確認できます。</p>
+    <div class="option-row"><button type="button" role="switch" aria-checked="true" data-option="kana" disabled>ふりがな（単語の上）</button></div>
+    <div class="option-row"><button type="button" role="switch" aria-checked="false" data-option="romaji" disabled>ローマ字（単語の上）</button></div>
   </section>
   <script src="card-preferences.js"></script><script src="options.js"></script>
 </body>

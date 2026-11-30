@@ -33,21 +33,19 @@
     .translation{padding:6px 10px 10px;white-space:pre-wrap;overflow-wrap:anywhere}
     .translation:empty{display:none}.translation a{color:inherit;text-decoration:underline}.translate-actions{display:flex;gap:6px;padding:6px 10px 8px;flex-wrap:wrap}
     .translate-actions button{width:auto;height:auto;min-height:34px;padding:3px 9px;border:1px solid var(--rule);font:inherit;font-size:.88em}
-    .word{display:inline-block;max-width:100%;vertical-align:baseline}
-    .annotation{color:var(--muted);font:inherit}
-    .romaji-label{color:var(--muted);font-size:.72em;white-space:nowrap;line-height:1.1;display:block}
-    .word.romaji-above{padding-top:.1em;text-align:center}.word.romaji-right{white-space:nowrap}
-    .word.romaji-right .romaji-label{display:inline-block;margin-inline-start:.35em;vertical-align:baseline}
-    ruby{ruby-position:over;ruby-align:center}
-    rt{color:var(--muted);font-size:.7em;line-height:1.2;text-align:center}
-    button.word{--pos-color:var(--muted);display:inline-block;width:auto;height:auto;font:inherit;padding:1px 3px;
-      border-radius:2px;border-bottom:1px solid color-mix(in srgb,var(--pos-color) 38%,transparent);text-align:start}
-    .word[data-pos=名詞]{--pos-color:#4b9167}.word[data-pos=動詞]{--pos-color:#5681c7}
-    .word[data-pos=形容詞]{--pos-color:#b87b3e}.word[data-pos=副詞]{--pos-color:#9b72b8}
-    .word[data-pos=助詞],.word[data-pos=助動詞]{--pos-color:#ba6561}.word[data-pos=感動詞]{--pos-color:#a68943}
-    button.word{border:0;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--pos-color) 58%,transparent);border-radius:3px;padding:1px 4px}
-    .word[aria-expanded=true]{background:var(--button)}
-    .pos-label,.pos-dot{display:none}
+    .word-group{display:inline-flex;max-width:100%;flex-direction:column;align-items:center;vertical-align:bottom;margin:0 1px}
+    .word-annotations{display:flex;flex-wrap:wrap;justify-content:center;gap:0 .3em;min-height:1.1em;color:var(--muted);font-size:.68em;line-height:1.2;white-space:nowrap}
+    .word-annotations:empty{display:none}
+    .romaji-label{font:inherit}
+    button.word{--pos-color:var(--muted);display:block;width:auto;min-height:0;height:auto;font:inherit;line-height:1.35;padding:2px 5px;
+      border:0;border-radius:4px;background:transparent;color:inherit;text-align:center;white-space:nowrap}
+    button.word:hover{background:var(--button);text-decoration:underline;text-underline-offset:2px}
+    .word[data-pos=名詞]{--pos-color:#397950}.word[data-pos=動詞]{--pos-color:#3e63a8}
+    .word[data-pos=形容詞]{--pos-color:#935b23}.word[data-pos=副詞]{--pos-color:#76508f}
+    .word[data-pos=助詞],.word[data-pos=助動詞]{--pos-color:#9b4548}.word[data-pos=感動詞]{--pos-color:#806718}
+    button.word.pos-card{background:var(--pos-color);color:#fff;font-weight:600}
+    button.word.pos-card:hover{background:var(--pos-color);filter:brightness(1.12);text-decoration:none}
+    button.word.pos-card[aria-expanded=true]{filter:brightness(1.2)}
     .token-detail{padding:3px 0}
     .token-detail-heading{justify-content:space-between;align-items:start;padding:0;gap:8px;margin-bottom:5px}
     .token-detail h2{font-size:1.1em;line-height:1.45;margin:0}
@@ -190,35 +188,22 @@
       if (!surface || start < cursor || !text.startsWith(surface, start)) continue;
       appendPlain(text.slice(cursor, start)); cursor = start + surface.length;
       if (/\s/u.test(surface) || /^[\p{P}\p{S}]+$/u.test(surface) || !/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(surface)) { appendPlain(surface); continue; }
-      const word = element(display.detailed ? 'button' : 'span'); word.className = 'word';
-      if (display.detailed) {
-        word.type = 'button';
-        word.dataset.pos = pos || '未分類';
-        word.setAttribute('aria-expanded', 'false');
-        word.setAttribute('aria-controls', 'fudoki-token-detail');
-        word.addEventListener('click', event => { if (event.isTrusted) onWord(token, word); });
-      }
-      const furigana = display.kana && kana !== surface ? kana : '';
-      const above = furigana && display.kanaPosition === 'above';
-      if (above) {
-        const ruby = element('ruby');
-        ruby.append(element('span', surface), element('rt', furigana));
-        word.append(ruby);
-      } else word.textContent = surface;
-      const labels = [!above && furigana, !display.detailed && display.pos && pos, display.romaji && romaji].filter(Boolean);
-      const annotation = labels.length ? `（${labels.join(' ')}）` : '';
-      if (annotation) {
-        const details = element('span', annotation); details.className = 'annotation'; word.append(details);
-      }
+      const group = element('span'); group.className = 'word-group';
+      const annotations = element('span'); annotations.className = 'word-annotations';
+      if (display.kana && kana !== surface) annotations.append(element('span', kana));
       if (display.romaji && romaji) {
         const romajiLabel = element('span', romaji); romajiLabel.className = 'romaji-label';
-        if (display.romajiPosition === 'above') {
-          word.classList.add('romaji-above'); word.prepend(romajiLabel);
-        } else {
-          word.classList.add('romaji-right'); word.append(romajiLabel);
-        }
+        annotations.append(romajiLabel);
       }
-      append(word);
+      group.append(annotations);
+      const word = element('button', surface); word.type = 'button'; word.className = 'word';
+      if (display.detailed) { word.classList.add('pos-card'); word.dataset.pos = pos || '未分類'; }
+      word.setAttribute('aria-expanded', 'false');
+      word.setAttribute('aria-controls', 'fudoki-token-detail');
+      word.setAttribute('aria-label', `「${surface}」の語句情報を表示`);
+      word.addEventListener('click', event => { if (event.isTrusted) onWord(token, word); });
+      group.append(word);
+      append(group);
     }
     appendPlain(text.slice(cursor));
     reading.replaceChildren(output);

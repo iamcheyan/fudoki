@@ -159,7 +159,7 @@ async function run() {
   await selectFrom('#mixed');
   await card.waitFor({ state:'visible' });
   shadow = await waitForKana();
-  assert.match(toText(shadow), /原文・ふりがな.*日本語（にほんご）.*learning.*文全体の翻訳.*全文を英語に翻訳/s);
+  assert.match(toText(shadow), /原文・ふりがな.*にほんご日本語.*learning.*文全体の翻訳.*全文を英語に翻訳/s);
   assert.doesNotMatch(toText(shadow), /learning（/);
   for (const label of ['原文・ふりがな', '文全体の翻訳']) {
     assert.ok(findNode(shadow, (node) => node.nodeName === 'P' && node.attributes?.some((attr, i) => attr === 'class' && node.attributes[i + 1] === 'section-label') && toText(node) === label), `${label} section heading`);
@@ -170,7 +170,9 @@ async function run() {
   shadow = await waitForKana();
   const hasClass = (node, value) => node.attributes?.some((attr, i) => attr === 'class' && node.attributes[i + 1]?.split(' ').includes(value));
   for (const [surface, reading] of [['4月', 'しがつ'], ['20日', 'はつか'], ['東京', 'とうきょう'], ['行った', 'いった']]) {
-    assert.ok(findNode(shadow, (node) => hasClass(node, 'word') && toText(node) === `${surface}（${reading}）`), `${surface} must be a single word with reading ${reading}`);
+    const word = findNode(shadow, (node) => hasClass(node, 'word') && toText(node) === surface);
+    assert.ok(word, `${surface} remains a single clickable word`);
+    assert.ok(toText(findNode(shadow, (node) => hasClass(node, 'word-group') && toText(node).includes(surface))).includes(reading), `${surface} has its reading above the word`);
   }
   const readOutput = () => page.evaluate(() => {
     // Shadow remains closed to regular pages; CDP supplies the internals separately.
@@ -179,17 +181,17 @@ async function run() {
   });
   assert.equal((await readOutput()).exposed, false);
   const readingArea = findNode(shadow, (node) => hasClass(node, 'reading'));
-  assert.match(toText(readingArea), /^日本語（にほんご） を /);
+  assert.match(toText(readingArea), /^にほんご日本語 を /);
   assert.doesNotMatch(toText(readingArea), / {2,}|[\u3000\t\n]/);
   const styleOf = async (node) => {
     const { object } = await cdp.send('DOM.resolveNode', { nodeId: node.nodeId });
     const { result } = await cdp.send('Runtime.callFunctionOn', { objectId: object.objectId,
-      functionDeclaration: `function () { const s = getComputedStyle(this); return { font: s.fontSize, letter: s.letterSpacing, word: s.wordSpacing, boxShadow: s.boxShadow, scroll: this.scrollWidth, width: this.clientWidth }; }`, returnByValue: true });
+      functionDeclaration: `function () { const s = getComputedStyle(this); return { font: s.fontSize, letter: s.letterSpacing, word: s.wordSpacing, boxShadow: s.boxShadow, background: s.backgroundColor, color: s.color, scroll: this.scrollWidth, width: this.clientWidth }; }`, returnByValue: true });
     return result.value;
   };
   const defaultStyle = await styleOf(readingArea);
-  const details = findNode(shadow, (node) => hasClass(node, 'annotation'));
-  assert.equal((await styleOf(details)).font, defaultStyle.font);
+  const details = findNode(shadow, (node) => hasClass(node, 'word-annotations'));
+  assert.ok(Math.abs(parseFloat((await styleOf(details)).font) - parseFloat(defaultStyle.font) * .68) < .02, 'kana and romaji are smaller annotations above the word card');
   assert.equal(defaultStyle.font, '16px'); // 12pt
   assert.equal(defaultStyle.letter, 'normal');
   assert.ok(['normal', '0px'].includes(defaultStyle.word));
@@ -206,18 +208,10 @@ async function run() {
   await options.goto(new URL(settingsUrl, popup.url()).href);
   assert.equal(await options.locator('html').getAttribute('lang'), 'ja');
   if (process.env.FUDOKI_OPTIONS_SCREENSHOT) await options.screenshot({ path: process.env.FUDOKI_OPTIONS_SCREENSHOT, fullPage:true });
-  const inlineKana = options.getByRole('button', { name: 'かっこ内' });
-  const aboveKana = options.getByRole('button', { name: '単語の上' });
-  await options.getByRole('button', { name: 'かっこ内', pressed: true }).waitFor({ timeout: 3000 });
-  await options.getByRole('switch', { name: '品詞' }).click();
-  await options.getByRole('switch', { name: 'ローマ字' }).click();
-  const romajiAbove = options.getByRole('button', { name: '上に表示', exact: true });
-  await romajiAbove.click({ timeout: 3000 });
+  await options.getByRole('switch', { name: 'ふりがな（単語の上）', checked: true }).waitFor({ timeout: 3000 });
+  await options.getByRole('switch', { name: 'ローマ字（単語の上）' }).click();
   await options.reload();
-  await options.getByRole('button', { name: '上に表示', pressed: true }).waitFor();
-  await options.getByRole('button', { name: '右に表示', exact: true }).click();
-  await aboveKana.click();
-  await options.getByRole('button', { name: '単語の上', pressed: true }).waitFor();
+  await options.getByRole('switch', { name: 'ローマ字（単語の上）', checked: true }).waitFor();
   async function waitForReading(predicate) {
     for (let i = 0; i < 60; i++) {
       const current = await snapshot();
@@ -293,16 +287,19 @@ async function run() {
   await card.waitFor({ state: 'visible' });
   const detailed = options.getByRole('switch', { name: '詳しい分かち書き' });
   assert.equal(await detailed.getAttribute('aria-checked', { timeout: 3000 }), 'false');
-  assert.equal(findNode(await snapshot(), (n) => n.nodeName === 'BUTTON' && hasClass(n, 'word')), undefined);
-  // The master switch exposes grammar even when the simple POS preference is off.
-  await options.getByRole('switch', { name: '品詞' }).click();
+  const plainJapaneseWord = findNode(await snapshot(), (n) => n.nodeName === 'BUTTON' && hasClass(n, 'word') && toText(n) === '日本語');
+  assert.ok(plainJapaneseWord, 'Japanese words stay clickable when POS cards are off');
+  assert.equal(plainJapaneseWord.attributes?.some((attr, i) => attr === 'data-pos' && plainJapaneseWord.attributes[i + 1]), false);
   const readingRequestsBeforeDetails = await worker.evaluate(() => globalThis.fudokiTestReadingRequests);
   await detailed.click();
   const rich = await waitForReading((n) => findNode(n, (item) => item.nodeName === 'BUTTON' && hasClass(item, 'word') && toText(item).includes('行った')));
   const verb = findNode(rich, (n) => n.nodeName === 'BUTTON' && hasClass(n, 'word') && toText(n).includes('行った'));
   assert.doesNotMatch(toText(verb), /名詞|動詞|形容詞|助詞/);
   assert.equal(findNode(verb, (node) => hasClass(node, 'pos-label')), undefined);
-  assert.match((await styleOf(verb)).boxShadow, /inset/);
+  const verbStyle = await styleOf(verb);
+  if (process.env.FUDOKI_POS_SCREENSHOT) await page.screenshot({ path:process.env.FUDOKI_POS_SCREENSHOT });
+  assert.notEqual(verbStyle.background, 'rgba(0, 0, 0, 0)', 'POS words use solid category backgrounds');
+  assert.equal(verbStyle.color, 'rgb(255, 255, 255)', 'POS words use white text');
   const { model: { border: verbBox } } = await cdp.send('DOM.getBoxModel', { nodeId: verb.nodeId });
   await page.bringToFront();
   await context.setOffline(true);
@@ -333,38 +330,41 @@ async function run() {
   await options.reload();
   await options.getByRole('switch', { name: '詳しい分かち書き', checked: true }).waitFor();
   await detailed.click();
-  const simple = await waitForReading((n) => !findNode(n, (item) => item.nodeName === 'BUTTON' && hasClass(item, 'word')));
+  const simple = await waitForReading((n) => findNode(n, (item) => item.nodeName === 'BUTTON' && hasClass(item, 'word') && item.attributes?.some((attr, i) => attr === 'data-pos' && item.attributes[i + 1])) === undefined);
   assert.doesNotMatch(toText(simple), /to go/);
+  const simpleWord = findNode(simple, (item) => item.nodeName === 'BUTTON' && hasClass(item, 'word') && toText(item) === '行った');
+  assert.ok(simpleWord, 'word lookup remains available with POS cards off');
+  await cdp.send('DOM.scrollIntoViewIfNeeded', { nodeId:simpleWord.nodeId });
+  const { model:{ border:simpleWordBox } } = await cdp.send('DOM.getBoxModel', { nodeId:simpleWord.nodeId });
+  await page.mouse.click((simpleWordBox[0] + simpleWordBox[4]) / 2, (simpleWordBox[1] + simpleWordBox[5]) / 2);
+  const simpleDetails = await waitForReading((node) => toText(findNode(node, (item) => hasClass(item, 'token-detail'))).includes('to go'));
+  assert.match(toText(findNode(simpleDetails, (item) => hasClass(item, 'token-detail'))), /基本形\s*行く/);
+  const backToWords = findNode(simpleDetails, (item) => item.nodeName === 'BUTTON' && item.attributes?.some((attr, i) => attr === 'aria-label' && item.attributes[i + 1] === '単語の詳細を閉じる'));
+  await cdp.send('DOM.scrollIntoViewIfNeeded', { nodeId:backToWords.nodeId });
+  const { model:{ border:backBox } } = await cdp.send('DOM.getBoxModel', { nodeId:backToWords.nodeId });
+  await page.mouse.click((backBox[0] + backBox[4]) / 2, (backBox[1] + backBox[5]) / 2);
+  await waitForReading((node) => findNode(node, (item) => item.nodeName === 'BUTTON' && hasClass(item, 'word') && toText(item) === '行った'));
   console.log(`${flavor} detailed card PASS: switch persistence, offline inflection and glosses, dictionary deep link, return to simple card`);
-  await options.getByRole('switch', { name: '品詞' }).click();
-  const rtNode = (node) => findNode(node, (n) => n.nodeName === 'RT' && toText(n) === 'にほんご');
-  const rubyCard = await waitForReading((node) => rtNode(node) && toText(node).includes('（名詞 nihongo）'));
-  const { object } = await cdp.send('DOM.resolveNode', { nodeId: rtNode(rubyCard).nodeId });
-  const { result: { value: rubyGeometry } } = await cdp.send('Runtime.callFunctionOn', {
-    objectId: object.objectId,
-    functionDeclaration: `function () {
-      const range = document.createRange();
-      range.selectNode(this.parentNode.firstChild.firstChild);
-      return { above: this.getBoundingClientRect().top < range.getBoundingClientRect().top,
-        rt: this.getBoundingClientRect().toJSON(), baseRect: range.getBoundingClientRect().toJSON(),
-        base: this.parentNode.firstChild.textContent };
-    }`,
+  const wordAnnotations = (node) => findNode(node, (item) => hasClass(item, 'word-annotations'));
+  const annotatedCard = await waitForReading((node) => wordAnnotations(node) && toText(wordAnnotations(node)).includes('nihongo'));
+  assert.equal(toText(wordAnnotations(annotatedCard)), 'にほんごnihongo', 'furigana and romaji stack above the word');
+  const { object: annotationObject } = await cdp.send('DOM.resolveNode', { nodeId: wordAnnotations(annotatedCard).nodeId });
+  const { result: { value: annotationGeometry } } = await cdp.send('Runtime.callFunctionOn', {
+    objectId: annotationObject.objectId,
+    functionDeclaration: `function () { return this.getBoundingClientRect().top < this.nextElementSibling.getBoundingClientRect().top; }`,
     returnByValue: true
   });
-  assert.ok(rubyGeometry.above, `furigana renders above the base text: ${JSON.stringify(rubyGeometry)}`);
-  assert.equal(rubyGeometry.base, '日本語');
-  const rubyStyle = await styleOf(findNode(rubyCard, (n) => hasClass(n, 'reading')));
-  assert.equal(rubyStyle.scroll, rubyStyle.width);
+  assert.equal(annotationGeometry, true, 'kana and romaji are above the clickable word card');
+  const annotatedReading = await styleOf(findNode(annotatedCard, (n) => hasClass(n, 'reading')));
+  assert.equal(annotatedReading.scroll, annotatedReading.width);
   if (process.env.FUDOKI_RUBY_SCREENSHOT) await page.screenshot({ path: process.env.FUDOKI_RUBY_SCREENSHOT });
-  await options.reload();
-  await options.getByRole('button', { name: '単語の上', pressed: true }).waitFor();
-  await options.getByRole('switch', { name: 'ふりがな' }).click();
-  await waitForReading((node) => !rtNode(node) && toText(node).includes('日本語（名詞 nihongo）'));
-  await options.getByRole('switch', { name: 'ふりがな' }).click();
-  await waitForReading(rtNode);
-  await inlineKana.click();
-  await waitForReading((node) => toText(node).includes('日本語（にほんご 名詞 nihongo）'));
-  await options.getByRole('switch', { name: 'ふりがな' }).click();
+  const kanaToggle = options.getByRole('switch', { name: 'ふりがな' });
+  await kanaToggle.click();
+  await waitForReading((node) => !toText(wordAnnotations(node)).includes('にほんご') && toText(wordAnnotations(node)).includes('nihongo'));
+  await kanaToggle.click();
+  await waitForReading((node) => toText(wordAnnotations(node)).includes('にほんごnihongo'));
+  await kanaToggle.click();
+  await waitForReading((node) => !toText(wordAnnotations(node)).includes('にほんご') && toText(wordAnnotations(node)).includes('nihongo'));
   await options.getByRole('button', { name: '文字を大きくする' }).click();
   await options.getByText('13 pt', { exact: true }).waitFor();
   await options.reload();
@@ -375,7 +375,7 @@ async function run() {
     if (toText(shadow).includes('nihongo') && !toText(shadow).includes('にほんご')) break;
     await new Promise((resolve) => setTimeout(resolve, 100));
   }
-  assert.match(toText(shadow), /日本語（名詞 nihongo）/);
+  assert.match(toText(shadow), /nihongo日本語/);
   assert.doesNotMatch(toText(shadow), /にほんご/);
   const resized = await styleOf(findNode(shadow, (node) => hasClass(node, 'reading')));
   assert.ok(Math.abs(parseFloat(resized.font) - 13 * 4 / 3) < .02);
@@ -392,11 +392,10 @@ async function run() {
   const allButtons = (node) => node ? [
     ...(node.nodeName === 'BUTTON' ? [node] : []), ...(node.children ?? []).flatMap(allButtons)
   ] : [];
-  await options.getByRole('switch', { name: '品詞' }).click();
-  shadow = await waitForReading(n => !findNode(n, (item) => item.nodeName === 'BUTTON' && hasClass(item, 'word')));
+  shadow = await waitForReading(n => !findNode(n, (item) => item.nodeName === 'BUTTON' && hasClass(item, 'word') && item.attributes?.some((attr, i) => attr === 'data-pos' && item.attributes[i + 1])));
   const labels = ['記事一覧を開く', 'お気に入りに保存して開く', '閉じる'];
   const buttons = allButtons(shadow);
-  const iconButtons = buttons.filter((button) => value(button, 'aria-label'));
+  const iconButtons = buttons.filter((button) => labels.includes(value(button, 'aria-label')));
   assert.deepEqual(iconButtons.map((button) => value(button, 'aria-label')), labels);
   assert.ok(iconButtons.every((button) => toText(button) === '' && findNode(button, (node) => node.localName === 'svg')));
   assert.match(toText(shadow), /英語に翻訳.*日本語の単語を辞書で調べる/s);

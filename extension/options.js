@@ -3,10 +3,6 @@
   const { key, min, max, defaults, normalize } = globalThis.FudokiCardPreferences;
   const buttons = [...document.querySelectorAll('[data-option]')];
   const selectionModes = [...document.querySelectorAll('[data-selection-mode]')];
-  const placements = [
-    ['kana', 'kanaPosition', '[data-kana-position]'],
-    ['romaji', 'romajiPosition', '[data-romaji-position]']
-  ].map(([toggle, key, selector]) => ({ toggle, key, choices: [...document.querySelectorAll(selector)] }));
   const size = document.querySelector('#size');
   const smaller = document.querySelector('#smaller'), larger = document.querySelector('#larger');
   const status = document.querySelector('#status');
@@ -42,12 +38,6 @@
     for (const button of selectionModes) {
       button.disabled = busy;
       button.setAttribute('aria-pressed', String(state.selectionMode === button.dataset.selectionMode));
-    }
-    for (const { toggle, key, choices } of placements) {
-      for (const button of choices) {
-        button.disabled = busy || !state[toggle];
-        button.setAttribute('aria-pressed', String(state[key] === button.dataset[key]));
-      }
     }
   }
   api.storage.onChanged.addListener((changes, area) => {
@@ -86,9 +76,4 @@
   for (const button of selectionModes) button.addEventListener('click', () => {
     if (button.dataset.selectionMode !== state.selectionMode) save({ selectionMode: button.dataset.selectionMode });
   });
-  for (const { key, choices } of placements) for (const button of choices) {
-    button.addEventListener('click', () => {
-      if (button.dataset[key] !== state[key]) save({ [key]: button.dataset[key] });
-    });
-  }
 })();

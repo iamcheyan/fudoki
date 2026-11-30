@@ -100,10 +100,10 @@ async function run() {
   }
   let kana;
   for (let i = 0; i < 60 && !kana; i++) {
-    try { kana = await wd(`/shadow/${shadowId}/element`, { using:'css selector', value:'.annotation' }); }
+    try { kana = await wd(`/shadow/${shadowId}/element`, { using:'css selector', value:'.word-annotations span' }); }
     catch (error) { if (i === 59) throw error; await sleep(150); }
   }
-  assert.equal(await wd(`/element/${Object.values(kana)[0]}/property/textContent`), '（にほんご）');
+  assert.equal(await wd(`/element/${Object.values(kana)[0]}/property/textContent`), 'にほんご');
   assert.equal(await script('return getSelection().toString();'), '日本語を勉強します。');
   await wd('/window', { handle: popup });
   await wd('/execute/async', { script: `const done = arguments[arguments.length - 1];
