@@ -201,8 +201,10 @@ async function run() {
     }
     assert.fail('card did not update after the display setting changed');
   }
-  const toolbar = options.getByRole('switch', { name: '選択テキストにアイコンを表示' });
-  await toolbar.click();
+  const iconMode = options.getByRole('button', { name: 'アイコンを表示' });
+  const directMode = options.getByRole('button', { name: '直接ポップアップ' });
+  const offMode = options.getByRole('button', { name: '表示しない' });
+  await iconMode.click();
   await page.keyboard.press('Escape');
   await card.waitFor({ state: 'detached' });
   await select();
@@ -216,7 +218,17 @@ async function run() {
   await card.waitFor({ state: 'visible' });
   await page.keyboard.press('Escape');
   await card.waitFor({ state: 'detached' });
-  await toolbar.click();
+  await directMode.click();
+  await select();
+  await card.waitFor({ state: 'visible' });
+  await page.keyboard.press('Escape');
+  await card.waitFor({ state: 'detached' });
+  await offMode.click();
+  await select();
+  await page.waitForTimeout(100);
+  assert.equal(await card.count(), 0, 'off mode leaves the page selection alone');
+  assert.equal(await page.locator('#fudoki-selection-toolbar').count(), 0, 'off mode hides the selection icon');
+  await directMode.click();
   await select();
   await card.waitFor({ state: 'visible' });
   const detailed = options.getByRole('switch', { name: '詳しい分かち書き' });
@@ -384,7 +396,7 @@ async function run() {
   await page.reload();
   await select();
   assert.equal(await card.count(), 0, 'must not auto-open after disabling site');
-  await toolbar.click();
+  await iconMode.click();
   await popup.locator('#all-sites').click();
   await popup.locator('#all-sites[aria-pressed="true"]').waitFor();
   await page.bringToFront();

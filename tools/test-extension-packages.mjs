@@ -4,7 +4,7 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 const dist = fileURLToPath(new URL('../dist/', import.meta.url));
-const version = process.env.EXTENSION_VERSION ?? '0.1.7';
+const version = process.env.EXTENSION_VERSION ?? '0.1.8';
 
 for (const browser of ['chrome', 'edge', 'firefox', 'safari']) {
   test(`${browser}: installable ZIP layout and platform manifest`, () => {

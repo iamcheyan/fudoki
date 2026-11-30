@@ -7,7 +7,9 @@ body.options{width:min(100%,30rem);margin:clamp(0px,4vw,32px) auto}
 .option-row button::after{content:'';width:30px;height:16px;border:1px solid var(--dim);border-radius:10px;background:radial-gradient(circle at 8px 50%,var(--dim) 4px,transparent 4.5px)}
 .option-row button[aria-checked='true']::after{border-color:var(--accent);background:radial-gradient(circle at 22px 50%,var(--surface) 4px,transparent 4.5px),var(--accent)}
 .kana-position{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px 10px;padding:8px 0 0 9px;color:var(--dim)}
+.selection-mode{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:8px 0 0 9px;color:var(--dim)}
 .kana-choices{display:flex;gap:4px}
+.selection-mode .kana-choices{flex-wrap:wrap;justify-content:flex-end}
 .kana-choices button{margin:0}
 .kana-choices button[aria-pressed='true']{color:var(--accent);border-color:var(--accent);font-weight:600}
 #detailed-help{margin:4px 0 8px 9px;color:var(--dim);font-size:12px}

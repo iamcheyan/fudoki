@@ -13,8 +13,15 @@
     <p>単語は半角スペースで区切ります。</p>
     <div class="option-row"><button type="button" role="switch" aria-checked="false" aria-describedby="detailed-help" data-option="detailed" disabled>詳しい分かち書き</button></div>
     <p id="detailed-help">品詞ごとに色付きの枠で表示します。単語を押すと、基本形・活用・オフライン辞書の意味を確認できます。</p>
-    <div class="option-row"><button type="button" role="switch" aria-checked="false" data-option="selectionToolbar" disabled>選択テキストにアイコンを表示</button></div>
-    <p class="option-help">先に拡張ポップアップで「このサイトの自動表示」または「すべてのサイトで選択時に表示」を許可してください。許可したページで選択テキストの上にアイコンが現れ、押すと解析カードが開きます。</p>
+    <div class="selection-mode">
+      <span id="selection-mode-label">選択後の動作</span>
+      <div class="kana-choices" role="group" aria-labelledby="selection-mode-label">
+        <button type="button" data-selection-mode="icon" aria-pressed="false" disabled>アイコンを表示</button>
+        <button type="button" data-selection-mode="direct" aria-pressed="true" disabled>直接ポップアップ</button>
+        <button type="button" data-selection-mode="off" aria-pressed="false" disabled>表示しない</button>
+      </div>
+    </div>
+    <p class="option-help">アイコン表示・直接表示は、拡張ポップアップで自動表示を許可したサイトで使えます。「表示しない」にしても右クリックメニューから解析できます。</p>
     <div class="option-row"><button type="button" role="switch" aria-checked="true" data-option="kana" disabled>ふりがな</button></div>
     <div class="kana-position">
       <span id="kana-position-label">ふりがなの位置</span>

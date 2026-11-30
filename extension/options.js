@@ -2,6 +2,7 @@
   const api = globalThis.browser ?? globalThis.chrome;
   const { key, min, max, defaults, normalize } = globalThis.FudokiCardPreferences;
   const buttons = [...document.querySelectorAll('[data-option]')];
+  const selectionModes = [...document.querySelectorAll('[data-selection-mode]')];
   const placements = [
     ['kana', 'kanaPosition', '[data-kana-position]'],
     ['romaji', 'romajiPosition', '[data-romaji-position]']
@@ -17,6 +18,10 @@
     for (const button of buttons) {
       button.disabled = busy;
       button.setAttribute('aria-checked', String(state[button.dataset.option]));
+    }
+    for (const button of selectionModes) {
+      button.disabled = busy;
+      button.setAttribute('aria-pressed', String(state.selectionMode === button.dataset.selectionMode));
     }
     for (const { toggle, key, choices } of placements) {
       for (const button of choices) {
@@ -55,6 +60,9 @@
   smaller.addEventListener('click', () => save({ fontSize: state.fontSize - 1 }));
   larger.addEventListener('click', () => save({ fontSize: state.fontSize + 1 }));
   for (const button of buttons) button.addEventListener('click', () => save({ [button.dataset.option]: !state[button.dataset.option] }));
+  for (const button of selectionModes) button.addEventListener('click', () => {
+    if (button.dataset.selectionMode !== state.selectionMode) save({ selectionMode: button.dataset.selectionMode });
+  });
   for (const { key, choices } of placements) for (const button of choices) {
     button.addEventListener('click', () => {
       if (button.dataset[key] !== state[key]) save({ [key]: button.dataset[key] });

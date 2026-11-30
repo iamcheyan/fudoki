@@ -60,7 +60,11 @@
     enabled = patterns.includes(site) || patterns.includes('*://*/*');
     if (!enabled) { lastReading = undefined; close(); }
   }
-  function updateDisplay(value) { display = preferences.normalize(value); renderReading?.(); }
+  function updateDisplay(value) {
+    display = preferences.normalize(value);
+    if (display.selectionMode === 'off') { close(); return; }
+    renderReading?.();
+  }
   api.storage.onChanged.addListener((changes, area) => {
     if (area !== 'local') return;
     if (changes[key]) { changed = true; update(changes[key].newValue); }
@@ -381,7 +385,10 @@
     if (!event.isTrusted || !enabled || event.composedPath().includes(host) || event.composedPath().includes(toolbarHost) || editable(event.target)) return;
     if (event.type === 'pointerup' ? event.button !== 0 : !event.shiftKey && event.key !== 'Shift') return;
     // Let the browser finish updating the selection, without a fixed delay.
-    clearTimeout(timer); timer = setTimeout(() => { if (enabled) { if (display.selectionToolbar) showToolbar(); else show(); } }, 0);
+    clearTimeout(timer); timer = setTimeout(() => {
+      if (!enabled || display.selectionMode === 'off') return;
+      if (display.selectionMode === 'icon') showToolbar(); else show();
+    }, 0);
   }
   window.addEventListener('resize', () => placeCard?.());
   window.addEventListener('scroll', (event) => { if (host && !event.composedPath().includes(host)) placeCard?.(); }, {capture:true, passive:true});
