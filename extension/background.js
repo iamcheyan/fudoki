@@ -165,6 +165,27 @@
         }
         return { ok: true, tokens };
       }
+      case 'fudoki:dictionary-search': {
+        if (!httpUrl(sender.url) || sender.frameId !== 0 || !allowedWord(message.query) || !message.query.trim()) break;
+        dictionary ??= globalThis.FudokiPackagedDictionary(api.runtime.getURL('extension/dictionary-data/'));
+        const query = message.query.trim();
+        const candidates = [query];
+        if (/\s/u.test(query)) {
+          const stop = new Set(['a','an','the','and','or','but','to','of','in','on','at','for','from','is','are','was','were','be','been','being','with','as','by']);
+          const first = query.split(/\s+/u).map(word => word.replace(/^[^\p{L}]+|[^\p{L}]+$/gu, '')).find(word => word && !stop.has(word.toLowerCase()));
+          if (first && first !== query) candidates.push(first);
+        }
+        let result = { query, entries:[], total:0 };
+        for (const candidate of candidates) {
+          result = await dictionary.search(candidate, 'en', 0);
+          if (result.entries.length) { result.query = candidate; break; }
+        }
+        return { ok:true, query:result.query, total:result.total, entries:result.entries.slice(0,5).map(([id, spellings, readings, english, chinese, common]) => ({
+          id, title:spellings[0] || readings[0], spellings:spellings.slice(0,3), readings:readings.slice(0,3), common,
+          english:english.slice(0,2).map(([pos, glosses, extra]) => ({ pos:[...pos, ...extra], glosses:glosses.slice(0,4) })),
+          chinese:chinese.slice(0,2).map(([pos, glosses]) => ({ pos, glosses:glosses.slice(0,4) }))
+        })) };
+      }
       case 'fudoki:word-details': {
         if (!httpUrl(sender.url) || sender.frameId !== 0 || !allowedText(message.surface) ||
             ![message.surface, message.lemma, message.reading].every(allowedWord)) break;
@@ -185,6 +206,13 @@
         url.searchParams.set('lang', language);
         await api.tabs.create({ url: url.href });
         return { ok: true };
+      }
+      case 'fudoki:favorite-status': {
+        if (!httpUrl(sender.url) || sender.frameId !== 0 || !allowedText(message.text)) break;
+        const url = httpUrl(sender.url); url.hash = '';
+        const stored = (await api.storage.local.get(TEXTS))[TEXTS];
+        const existing = (Array.isArray(stored) ? stored : []).find(doc => !doc.locked && doc.favorite === true && doc.sourceUrl === url.href && doc.content === message.text.trim());
+        return { ok:true, favorite:Boolean(existing), id:existing?.id };
       }
       case 'fudoki:save':
         if (!allowedText(message.text)) return { ok: false, error: LENGTH_ERROR };
