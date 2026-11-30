@@ -1,4 +1,5 @@
 import { normalizeBook, reviewWord, validateImport } from '../static/js/wordbook-core.mjs';
+import { conjugateEntry } from './verb-grammar.mjs';
 
 const $ = id => document.getElementById(id);
 const form = $('lookup'), input = $('query'), status = $('status'), list = $('results'), more = $('more');
@@ -113,6 +114,21 @@ function result(entry) {
   if (chinese.length) body.append(senses('中文释义 · Jitendex 中文版', 'zh-Hans', chinese, true));
   if (english.length) body.append(senses('English definitions · JMdict', 'en', english));
   li.append(body);
+  const grammar = conjugateEntry(entry);
+  if (grammar) {
+    const lesson = element('details', '', 'verb-lesson');
+    const summary = element('summary', `活用と文法 · ${grammar.type}`);
+    const intro = element('p', `「${grammar.lemma}」の主な活用です。形の違いと、文中での使い方を確認できます。`, 'lesson-intro');
+    const guide = element('p', grammar.guide, 'lesson-guide');
+    const forms = element('dl', '', 'verb-forms');
+    for (const item of grammar.forms) {
+      const name = element('dt', item.name);
+      const form = element('dd', '', 'verb-form');
+      form.append(element('strong', item.form), element('p', item.explanation), element('p', `例：${item.example}`, 'lesson-example'));
+      forms.append(name, form);
+    }
+    lesson.append(summary, intro, guide, forms); li.append(lesson);
+  }
   li._entry = entry;
   return li;
 }

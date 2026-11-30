@@ -27,6 +27,16 @@ main{max-width:904px;margin:auto;padding:clamp(28px,6vw,65px) 22px 48px}
 #status{min-height:1.4em}
 #results{list-style:none;padding:0;margin:0}
 .result{border-top:1px solid var(--line);padding:20px 0 23px;overflow-wrap:anywhere}
+.verb-lesson{margin-top:14px;border-top:1px solid var(--line);padding-top:10px}
+.verb-lesson>summary{cursor:pointer;font-weight:650}
+.lesson-intro{color:var(--muted);font-size:.9rem}
+.lesson-guide{padding:9px 12px;border-inline-start:3px solid var(--accent);background:var(--accent-bg);font-size:.9rem}
+.verb-forms{display:grid;grid-template-columns:minmax(6rem,.32fr) minmax(0,1fr);gap:0 14px;margin:12px 0}
+.verb-forms dt,.verb-forms dd{margin:0;padding:10px 0;border-top:1px solid var(--line)}
+.verb-forms dt{font-weight:650}
+.verb-form strong{font-size:1.08rem;color:var(--accent)}
+.verb-form p{margin:5px 0;font-size:.9rem}
+.lesson-example{color:var(--muted)}
 .result header h2{display:inline;font:650 1.85rem/1.25 "Hiragino Mincho ProN","Yu Mincho","Noto Serif CJK JP",serif}
 .result header p{margin:5px 0 0}
 .common{display:inline-block;margin-inline-start:8px;color:var(--accent);font-size:.78rem}
@@ -75,6 +85,6 @@ footer{margin-top:24px;padding-top:15px;border-top:1px solid var(--line);font-si
 .rating-row{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}
 .rating-row button[data-rating="again"]{border-color:#a95550}
 .rating-row button[data-rating="easy"]{border-color:var(--accent)}
-@media(max-width:620px){.dictionary-nav{padding-inline:18px}.book-heading{align-items:start;flex-direction:column}.book-actions{justify-content:start}.book-toolbar{align-items:stretch;flex-direction:column}.book-filters button{flex:1}.wordbook-meta{grid-template-columns:1fr 1fr}.wordbook-meta textarea,.wordbook-meta input{grid-column:1/-1}.result>header{padding-inline-end:0}.result>header .save-word{position:static;margin-top:10px}}
+@media(max-width:620px){.dictionary-nav{padding-inline:18px}.book-heading{align-items:start;flex-direction:column}.book-actions{justify-content:start}.book-toolbar{align-items:stretch;flex-direction:column}.book-filters button{flex:1}.wordbook-meta{grid-template-columns:1fr 1fr}.wordbook-meta textarea,.wordbook-meta input{grid-column:1/-1}.result>header{padding-inline-end:0}.result>header .save-word{position:static;margin-top:10px}.verb-forms{grid-template-columns:minmax(5rem,.32fr) minmax(0,1fr);gap:0 9px}}
 
 .speak-word{min-height:30px;padding:3px 8px;font-size:.78rem}.speak-word:disabled{opacity:.45;cursor:default}

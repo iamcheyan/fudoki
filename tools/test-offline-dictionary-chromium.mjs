@@ -40,6 +40,12 @@ try {
   }
   await lookup('タベル', '日本語', '食べる');
   await result.first().getByText('一段動詞', { exact: true }).first().waitFor();
+  const lesson = result.first().locator('.verb-lesson');
+  await lesson.locator('summary').click();
+  await lesson.getByText('食べませんでした', { exact: true }).waitFor();
+  await lesson.getByText('食べられる', { exact: true }).first().waitFor();
+  await lesson.getByText(/て形/, { exact: false }).waitFor();
+  assert.match(await lesson.textContent(), /连接动作、请求或状态/);
   await result.first().getByText('to eat', { exact: true }).waitFor();
   await result.first().getByText(/吃/).first().waitFor();
   const example = result.first().locator('summary').first();
@@ -59,6 +65,10 @@ try {
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
   await lookup('猫', '日本語', '猫');
   if (process.env.FUDOKI_DICT_SCREENSHOTS) await page.screenshot({ path: `${process.env.FUDOKI_DICT_SCREENSHOTS}/dictionary-mobile.png` });
+  await lookup('食べる', '日本語', '食べる');
+  await result.first().locator('.verb-lesson summary').click();
+  await result.first().locator('.verb-lesson').getByText('食べませんでした', { exact:true }).waitFor();
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, 'conjugation chart fits mobile width');
   await page.locator('footer summary').click();
   await page.locator('.pos-guide').getByText(/一段动词通常/).waitFor();
   await page.getByRole('link', { name: 'データの出典とライセンス' }).click();

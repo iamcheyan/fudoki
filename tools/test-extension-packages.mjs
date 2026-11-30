@@ -4,7 +4,7 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 const dist = fileURLToPath(new URL('../dist/', import.meta.url));
-const version = process.env.EXTENSION_VERSION ?? '0.1.5';
+const version = process.env.EXTENSION_VERSION ?? '0.1.6';
 
 for (const browser of ['chrome', 'edge', 'firefox', 'safari']) {
   test(`${browser}: installable ZIP layout and platform manifest`, () => {
@@ -34,6 +34,7 @@ for (const browser of ['chrome', 'edge', 'firefox', 'safari']) {
       'static/libs/dict/base.dat.gz', manifest.action.default_popup, manifest.options_ui.page,
       'extension/dictionary.html', 'extension/dictionary.css', 'extension/dictionary-sources.html',
       'extension/dictionary-page.mjs', 'extension/dictionary-engine.mjs', 'extension/dictionary-worker.mjs',
+      'extension/verb-grammar.mjs',
       'extension/dictionary-background.js',
       ...Object.values(manifest.icons), ...(usesScripts ? manifest.background.scripts : ['worker.js'])
     ]) assert.ok(files.has(file), `missing ${file}`);

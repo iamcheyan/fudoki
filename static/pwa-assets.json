@@ -1,5 +1,5 @@
 {
-  "version": "v12",
+  "version": "v13",
   "assets": [
     "index.html",
     "manifest.json",
@@ -11,6 +11,7 @@
     "extension/dictionary.html",
     "extension/dictionary.css",
     "extension/dictionary-page.mjs",
+    "extension/verb-grammar.mjs",
     "static/segmenter.js",
     "static/js/reading-tokens.js",
     "static/js/romaji.js",
