@@ -154,7 +154,7 @@ async function run() {
   await card.waitFor({ state:'visible' });
   shadow = await snapshot();
   assert.match(toText(shadow), /The quick brown fox jumps over the lazy dog/);
-  assert.match(toText(shadow), /日本語に翻訳.*英語の単語を辞書で調べる/s);
+  assert.match(toText(shadow), /英語の辞書.*調べています.*日本語に翻訳/s);
   assert.equal(await worker.evaluate(() => globalThis.fudokiTestReadingRequests), 1,
     'English selections should not invoke the Japanese tokenizer');
   await page.keyboard.press('Escape');

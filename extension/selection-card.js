@@ -30,6 +30,18 @@
       white-space:normal;overflow-wrap:anywhere;line-break:strict}
     .section-label{margin:0;padding:6px 10px 0;color:var(--muted);font-size:.78em;font-weight:600}
     .translation-section{border-top:1px solid var(--rule)}
+    .lookup-section{border-top:1px solid var(--rule);padding:8px 10px}
+    .lookup-heading{display:flex;align-items:baseline;justify-content:space-between;gap:8px;font-size:.82em;font-weight:650;color:var(--muted)}
+    .lookup-status{margin:4px 0;color:var(--muted);font-size:.82em}
+    .lookup-results{list-style:none;margin:0;padding:0}
+    .lookup-entry{padding:8px 0;border-top:1px solid var(--rule)}
+    .lookup-entry:first-child{border-top:0}
+    .lookup-entry h3{display:inline;margin:0;font-size:1.15em}
+    .lookup-reading,.lookup-gloss{margin:3px 0;white-space:pre-wrap}
+    .lookup-reading,.lookup-source{color:var(--muted);font-size:.82em}
+    .lookup-source{margin-top:5px;font-weight:600}
+    .lookup-pos{display:flex;gap:4px;flex-wrap:wrap;margin:4px 0}
+    .lookup-pos span{font-size:.72em;border-radius:999px;padding:1px 6px;background:var(--button);color:var(--muted)}
     .translation{padding:6px 10px 10px;white-space:pre-wrap;overflow-wrap:anywhere}
     .translation:empty{display:none}.translation a{color:inherit;text-decoration:underline}.translate-actions{display:flex;gap:6px;padding:6px 10px 8px;flex-wrap:wrap}
     .translate-actions button{width:auto;height:auto;min-height:34px;padding:3px 9px;border:1px solid var(--rule);font:inherit;font-size:.88em}
@@ -46,6 +58,10 @@
     button.word.pos-card{background:var(--pos-color);color:#fff;font-weight:600}
     button.word.pos-card:hover{background:var(--pos-color);filter:brightness(1.12);text-decoration:none}
     button.word.pos-card[aria-expanded=true]{filter:brightness(1.2)}
+    button.favorite[aria-pressed=true] svg{fill:#f2c94c;stroke:#d99b16}
+    button.favorite.favorite-pop svg{animation:favorite-pop .48s cubic-bezier(.2,.8,.25,1.3)}
+    @keyframes favorite-pop{0%{transform:scale(1) rotate(0)}35%{transform:scale(1.55) rotate(-14deg)}70%{transform:scale(.88) rotate(8deg)}100%{transform:scale(1) rotate(0)}}
+    @media(prefers-reduced-motion:reduce){button.favorite.favorite-pop svg{animation:none}}
     .token-detail{padding:3px 0}
     .token-detail-heading{justify-content:space-between;align-items:start;padding:0;gap:8px;margin-bottom:5px}
     .token-detail h2{font-size:1.1em;line-height:1.45;margin:0}
@@ -266,6 +282,7 @@
     const header = element('header');
     const notebook = iconButton('記事一覧を開く','M6 3h13a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM8 3v18M11 8h5m-5 4h5');
     const save = iconButton('お気に入りに保存して開く','m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-2.9-5.6 2.9 1.1-6.2L3 9.6l6.2-.9L12 3Z');
+    save.classList.add('favorite'); save.setAttribute('aria-pressed','false');
     const dismiss = iconButton('閉じる','m6 6 12 12M18 6 6 18');
     const reading = element('div');
     reading.className = 'reading'; reading.tabIndex = 0;
@@ -304,6 +321,11 @@
       button.addEventListener('click', event => { if (event.isTrusted && !button.disabled) void translateSelection(target); });
       translateButtons.push(button); translateActions.append(button);
     }
+    const lookupSection = element('section'); lookupSection.className = 'lookup-section'; lookupSection.hidden = language !== 'en';
+    const lookupHeading = element('div'); lookupHeading.className = 'lookup-heading'; lookupHeading.append(element('span', '英語の辞書'), element('span', 'offline'));
+    const lookupStatus = element('p'); lookupStatus.className = 'lookup-status'; lookupStatus.textContent = '調べています…';
+    const lookupResults = element('ol'); lookupResults.className = 'lookup-results';
+    lookupSection.append(lookupHeading, lookupStatus, lookupResults);
     const dictionaryButton = element('button', language === 'en' ? '英語の単語を辞書で調べる' : '日本語の単語を辞書で調べる'); dictionaryButton.type = 'button';
     dictionaryButton.addEventListener('click', async event => {
       if (!event.isTrusted) return;
@@ -314,9 +336,41 @@
         if (!result?.ok) throw new Error();
       } catch { status.textContent = '辞書を開けませんでした。'; }
     });
-    if (!isMixed) translateActions.append(dictionaryButton);
+    if (!isMixed && language !== 'en') translateActions.append(dictionaryButton);
     translationSection.append(translationLabel, translateActions, translated);
+    const renderLookup = (data) => {
+      lookupResults.replaceChildren();
+      if (!data?.entries?.length) { lookupStatus.textContent = '一致する英語の単語が見つかりませんでした。'; return; }
+      lookupStatus.textContent = `${data.query} · ${data.total.toLocaleString('ja-JP')} 件`;
+      for (const entry of data.entries) {
+        const item = element('li'); item.className = 'lookup-entry';
+        item.append(element('h3', entry.title));
+        if (entry.readings.length) item.append(element('p', entry.readings.join(' ・ '), 'lookup-reading'));
+        for (const sense of entry.english) {
+          const pos = element('div'); pos.className = 'lookup-pos';
+          for (const code of new Set(sense.pos)) pos.append(element('span', code));
+          if (pos.childElementCount) item.append(pos);
+          item.append(element('p', sense.glosses.join('; '), 'lookup-gloss'));
+        }
+        lookupResults.append(item);
+      }
+      placeCard?.();
+    };
+    const lookupEnglish = async () => {
+      try {
+        const response = await api.runtime.sendMessage({ type:'fudoki:dictionary-search', query:text });
+        if (!response?.ok) throw new Error();
+        renderLookup(response);
+      } catch { lookupStatus.textContent = '辞書データを読み込めませんでした。'; }
+      placeCard?.();
+    };
     const status = element('small'); status.className = 'status'; status.setAttribute('role','status');
+    if (language === 'en') void lookupEnglish();
+    void api.runtime.sendMessage({ type:'fudoki:favorite-status', text }).then(result => {
+      if (host !== card || !result?.ok) return;
+      savedId = result.id;
+      save.setAttribute('aria-pressed', String(result.favorite));
+    }).catch(() => {});
     const analysisError = element('small'); analysisError.className = 'status'; analysisError.setAttribute('role','status');
     dismiss.addEventListener('click',close);
     let savedId, busy = false;
@@ -344,9 +398,13 @@
         if (!result?.ok) throw new Error(result?.error || '記事を保存できませんでした。');
         savedId = result.id;
       }
+      save.setAttribute('aria-pressed', 'true');
+      save.classList.remove('favorite-pop');
+      void save.offsetWidth;
+      save.classList.add('favorite-pop');
       status.textContent = 'お気に入りに保存しました';
     }, 'お気に入りを保存できませんでした。', { closeAfter: false });
-    header.append(notebook,save,dismiss); article.append(header,sourceLabel,reading,translationSection,analysisError,status); shadow.append(article);
+    header.append(notebook,save,dismiss); article.append(header,sourceLabel,reading,lookupSection,translationSection,analysisError,status); shadow.append(article);
     document.documentElement.append(card);
     placeCard = () => {
       const rect = range.getBoundingClientRect();
