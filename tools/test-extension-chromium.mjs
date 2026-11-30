@@ -158,8 +158,12 @@ async function run() {
   await card.waitFor({ state:'detached' });
   await selectFrom('#mixed');
   await card.waitFor({ state:'visible' });
-  shadow = await snapshot();
-  assert.match(toText(shadow), /英語に翻訳.*日本語に翻訳.*辞書で調べる/s);
+  shadow = await waitForKana();
+  assert.match(toText(shadow), /原文・ふりがな.*日本語（にほんご）.*learning.*文全体の翻訳.*全文を英語に翻訳/s);
+  assert.doesNotMatch(toText(shadow), /learning（/);
+  for (const label of ['原文・ふりがな', '文全体の翻訳']) {
+    assert.ok(findNode(shadow, (node) => node.nodeName === 'P' && node.attributes?.some((attr, i) => attr === 'class' && node.attributes[i + 1] === 'section-label') && toText(node) === label), `${label} section heading`);
+  }
   await page.keyboard.press('Escape');
   await card.waitFor({ state:'detached' });
   await select();
@@ -222,6 +226,22 @@ async function run() {
     }
     assert.fail('card did not update after the display setting changed');
   }
+  const detailedSwitch = options.getByRole('switch', { name:'詳しい分かち書き' });
+  await detailedSwitch.click();
+  await waitForReading((node) => findNode(node, (item) => item.nodeName === 'BUTTON' && hasClass(item, 'word')));
+  await page.keyboard.press('Escape');
+  await card.waitFor({ state:'detached' });
+  await selectFrom('#mixed');
+  await card.waitFor({ state:'visible' });
+  shadow = await waitForReading((node) => findNode(node, (item) => item.nodeName === 'BUTTON' && hasClass(item, 'word') && toText(item).startsWith('日本語')));
+  assert.ok(findNode(shadow, (node) => node.nodeName === 'BUTTON' && hasClass(node, 'word') && toText(node).startsWith('日本語')), 'mixed selection retains Japanese POS word controls');
+  assert.equal(findNode(shadow, (node) => node.nodeName === 'BUTTON' && hasClass(node, 'word') && toText(node).includes('learning')), undefined, 'English remains unsegmented');
+  assert.match(toText(shadow), /全文を英語に翻訳/);
+  await page.keyboard.press('Escape');
+  await card.waitFor({ state:'detached' });
+  await detailedSwitch.click();
+  await select();
+  await card.waitFor({ state:'visible' });
   const iconMode = options.getByRole('button', { name: 'アイコンを表示' });
   const directMode = options.getByRole('button', { name: '直接ポップアップ' });
   const offMode = options.getByRole('button', { name: '表示しない' });
@@ -268,6 +288,7 @@ async function run() {
   assert.equal(await card.count(), 0, 'off mode leaves the page selection alone');
   assert.equal(await page.locator('#fudoki-selection-toolbar').count(), 0, 'off mode hides the selection icon');
   await directMode.click();
+  await options.waitForFunction(() => document.querySelector('[data-selection-mode="direct"]')?.getAttribute('aria-pressed') === 'true');
   await select();
   await card.waitFor({ state: 'visible' });
   const detailed = options.getByRole('switch', { name: '詳しい分かち書き' });
@@ -275,6 +296,7 @@ async function run() {
   assert.equal(findNode(await snapshot(), (n) => n.nodeName === 'BUTTON' && hasClass(n, 'word')), undefined);
   // The master switch exposes grammar even when the simple POS preference is off.
   await options.getByRole('switch', { name: '品詞' }).click();
+  const readingRequestsBeforeDetails = await worker.evaluate(() => globalThis.fudokiTestReadingRequests);
   await detailed.click();
   const rich = await waitForReading((n) => findNode(n, (item) => item.nodeName === 'BUTTON' && hasClass(item, 'word') && toText(item).includes('行った')));
   const verb = findNode(rich, (n) => n.nodeName === 'BUTTON' && hasClass(n, 'word') && toText(n).includes('行った'));
@@ -307,7 +329,7 @@ async function run() {
   assert.equal(new URL(dictionaryTab.url()).searchParams.get('q'), '行く');
   await dictionaryTab.close();
   await context.setOffline(false);
-  assert.equal(await worker.evaluate(() => globalThis.fudokiTestReadingRequests), 1, 'detailed view reuses the existing tokenization');
+  assert.equal(await worker.evaluate(() => globalThis.fudokiTestReadingRequests), readingRequestsBeforeDetails, 'detailed view reuses the existing tokenization');
   await options.reload();
   await options.getByRole('switch', { name: '詳しい分かち書き', checked: true }).waitFor();
   await detailed.click();

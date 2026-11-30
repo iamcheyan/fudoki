@@ -28,8 +28,10 @@
       stroke-linecap:round;stroke-linejoin:round}
     .reading{min-height:0;overflow:auto;overscroll-behavior:contain;padding:8px 10px;
       white-space:normal;overflow-wrap:anywhere;line-break:strict}
-    .translation{border-top:1px solid var(--rule);padding:8px 10px;white-space:pre-wrap;overflow-wrap:anywhere}
-    .translation:empty{display:none}.translation a{color:inherit;text-decoration:underline}.translate-actions{display:flex;gap:6px;padding:0 10px 8px;flex-wrap:wrap}
+    .section-label{margin:0;padding:6px 10px 0;color:var(--muted);font-size:.78em;font-weight:600}
+    .translation-section{border-top:1px solid var(--rule)}
+    .translation{padding:6px 10px 10px;white-space:pre-wrap;overflow-wrap:anywhere}
+    .translation:empty{display:none}.translation a{color:inherit;text-decoration:underline}.translate-actions{display:flex;gap:6px;padding:6px 10px 8px;flex-wrap:wrap}
     .translate-actions button{width:auto;height:auto;min-height:34px;padding:3px 9px;border:1px solid var(--rule);font:inherit;font-size:.88em}
     .word{display:inline-block;max-width:100%;vertical-align:baseline}
     .annotation{color:var(--muted);font:inherit}
@@ -187,7 +189,7 @@
       const { surface, start, reading: kana, pos, romaji } = token;
       if (!surface || start < cursor || !text.startsWith(surface, start)) continue;
       appendPlain(text.slice(cursor, start)); cursor = start + surface.length;
-      if (/\s/u.test(surface) || /^[\p{P}\p{S}]+$/u.test(surface)) { appendPlain(surface); continue; }
+      if (/\s/u.test(surface) || /^[\p{P}\p{S}]+$/u.test(surface) || !/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(surface)) { appendPlain(surface); continue; }
       const word = element(display.detailed ? 'button' : 'span'); word.className = 'word';
       if (display.detailed) {
         word.type = 'button';
@@ -258,8 +260,9 @@
     const kanaCount = (text.match(/[\p{Script=Hiragana}\p{Script=Katakana}]/gu) || []).length;
     const kanjiCount = (text.match(/[\p{Script=Han}]/gu) || []).length;
     const latinCount = (text.match(/[\p{Script=Latin}]/gu) || []).length;
+    const hasJapanese = kanaCount + kanjiCount > 0;
     const language = kanaCount || kanjiCount >= latinCount ? 'ja' : 'en';
-    const isMixed = kanaCount + kanjiCount > 0 && latinCount > 0;
+    const isMixed = hasJapanese && latinCount > 0;
     host?.remove(); host = null; toolbarHost?.remove(); toolbarHost = null; placeCard = null; placeToolbar = null; renderReading = null;
     const range = selection.getRangeAt(0).cloneRange();
     const card = host = element('div'); card.id = 'fudoki-selection-card';
@@ -283,9 +286,12 @@
     const words = element('div'); words.setAttribute('aria-live','polite');
     const tokenDetail = element('section'); tokenDetail.className = 'token-detail'; tokenDetail.id = 'fudoki-token-detail'; tokenDetail.hidden = true;
     reading.append(words, tokenDetail);
-    const translated = element('div'); translated.className = 'translation'; translated.lang = language === 'ja' ? 'en' : 'ja';
+    const sourceLabel = element('p', '原文・ふりがな'); sourceLabel.className = 'section-label'; sourceLabel.hidden = !isMixed;
+    const translationSection = element('section'); translationSection.className = 'translation-section';
+    const translationLabel = element('p', isMixed ? '文全体の翻訳' : '翻訳'); translationLabel.className = 'section-label'; translationLabel.hidden = !isMixed;
+    const translateTargets = [hasJapanese ? 'en' : 'ja'];
+    const translated = element('div'); translated.className = 'translation'; translated.lang = translateTargets[0];
     const translateActions = element('div'); translateActions.className = 'translate-actions';
-    const translateTargets = isMixed ? ['en','ja'] : [language === 'ja' ? 'en' : 'ja'];
     for (const target of translateTargets) {
       const button = element('button', target === 'en' ? '英語に翻訳' : '日本語に翻訳'); button.type = 'button';
       button.addEventListener('click', async event => {
@@ -299,7 +305,7 @@
           translated.replaceChildren();
           status.textContent = error?.message || 'オンライン翻訳に失敗しました。';
           const fallback = element('a', 'Google 翻訳で開く');
-          fallback.href = `https://translate.google.com/#${language === 'ja' ? 'ja/en' : 'en/ja'}/${encodeURIComponent(text)}`;
+          fallback.href = `https://translate.google.com/#${isMixed ? 'auto' : language}/${target}/${encodeURIComponent(text)}`;
           fallback.target = '_blank'; fallback.rel = 'noopener noreferrer';
           translated.append(fallback);
         } finally { button.disabled = false; placeCard?.(); }
@@ -316,7 +322,8 @@
         if (!result?.ok) throw new Error();
       } catch { status.textContent = '辞書を開けませんでした。'; }
     });
-    translateActions.append(dictionaryButton);
+    if (!isMixed) translateActions.append(dictionaryButton);
+    translationSection.append(translationLabel, translateActions, translated);
     const status = element('small'); status.className = 'status'; status.setAttribute('role','status');
     const analysisError = element('small'); analysisError.className = 'status'; analysisError.setAttribute('role','status');
     dismiss.addEventListener('click',close);
@@ -347,7 +354,7 @@
       }
       status.textContent = 'お気に入りに保存しました';
     }, 'お気に入りを保存できませんでした。', { closeAfter: false });
-    header.append(notebook,save,dismiss); article.append(header,reading,translateActions,translated,analysisError,status); shadow.append(article);
+    header.append(notebook,save,dismiss); article.append(header,sourceLabel,reading,translationSection,analysisError,status); shadow.append(article);
     document.documentElement.append(card);
     placeCard = () => {
       const rect = range.getBoundingClientRect();
@@ -421,7 +428,11 @@
       analysisError.textContent = message;
       placeCard?.();
     }
-    if (language !== 'ja') { dictionaryButton.textContent = '英語の単語を辞書で調べる'; placeCard(); return; }
+    if (!hasJapanese) { dictionaryButton.textContent = '英語の単語を辞書で調べる'; placeCard(); return; }
+    if (isMixed) {
+      const target = translateTargets[0];
+      translateActions.firstElementChild.textContent = target === 'en' ? '全文を英語に翻訳' : '全文を日本語に翻訳';
+    }
     getReading(text).then((result) => {
       if (host !== card) return;
       if (!result?.ok) { showAnalysisError(result?.error || 'テキストを解析できませんでした。'); return; }
