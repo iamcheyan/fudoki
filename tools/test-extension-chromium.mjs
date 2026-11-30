@@ -384,6 +384,9 @@ async function run() {
   await page.reload();
   await select();
   assert.equal(await card.count(), 0, 'must not auto-open after disabling site');
+  const shortcut = await popup.evaluate(() => chrome.commands.getAll());
+  assert.ok(shortcut.some(command => command.name === 'open-wordbook' && command.shortcut === 'Ctrl+Shift+Y'));
+  assert.equal(await worker.evaluate(() => chrome.commands.onCommand.hasListeners()), true);
   assert.deepEqual(errors, []);
-  console.log(`${flavor} PASS: offline kana and settings → close → open list → favorite and open article → disabled site`);
+  console.log(`${flavor} PASS: offline kana/settings, in-place favorite, and registered Ctrl+Shift+Y wordbook shortcut`);
 }

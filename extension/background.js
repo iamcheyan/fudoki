@@ -99,6 +99,12 @@
   api.runtime.onInstalled.addListener(() => { installMenu(); queueSites().catch(console.warn); });
   api.runtime.onStartup.addListener(() => queueSites().catch(console.warn));
   api.permissions.onRemoved.addListener(() => queueSites().catch(console.warn));
+  api.commands?.onCommand.addListener((command) => {
+    if (command !== 'open-wordbook') return;
+    const url = new URL(api.runtime.getURL('extension/dictionary.html'));
+    url.hash = 'wordbook';
+    api.tabs.create({ url: url.href }).catch(error => console.warn('単語帳を開けませんでした。', error));
+  });
   api.contextMenus.onClicked.addListener(async (info, tab) => {
     if (info.menuItemId !== MENU || info.frameId || !tab?.id) return;
     try {

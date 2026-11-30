@@ -7,7 +7,7 @@ import { gunzipSync, gzipSync } from 'node:zlib';
 const root = fileURLToPath(new URL('../', import.meta.url));
 const dist = join(root, 'dist');
 const zip = process.argv.includes('--zip');
-const version = process.env.EXTENSION_VERSION ?? '0.1.4';
+const version = process.env.EXTENSION_VERSION ?? '0.1.5';
 if (!/^(?:0|[1-9]\d*)(?:\.(?:0|[1-9]\d*)){2}$/.test(version) ||
     version.split('.').some((part) => Number(part) > 65535) || version === '0.0.0') {
   throw new Error(`Invalid extension version: ${version}`);
@@ -75,6 +75,12 @@ for (const browser of ['chrome', 'edge', 'firefox', 'safari']) {
     version,
     icons: { 128: 'static/icons/icon-192x192.png' },
     action: { default_title: 'Fudoki', default_popup: 'extension/popup.html' },
+    commands: {
+      'open-wordbook': {
+        suggested_key: { default: 'Ctrl+Shift+Y' },
+        description: 'Open the Fudoki wordbook'
+      }
+    },
     options_ui: { page: 'extension/options.html', open_in_tab: true },
     permissions: ['activeTab', 'alarms', 'contextMenus', 'scripting', 'storage'],
     content_security_policy: {
