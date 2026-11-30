@@ -1,6 +1,7 @@
 /* Shared visual language for the article workspace and dictionary surfaces. */
 :root {
   color-scheme: light;
+  --fd-font-ui: Inter, "Hiragino Sans", "Noto Sans JP", system-ui, sans-serif;
   --fd-page: #f4f2e8;
   --fd-panel: #fffefa;
   --fd-float: #ffffff;
@@ -16,7 +17,7 @@
   --fd-text-3: #69736b;
   --fd-text-4: #8b938a;
   --fd-brand-bar: #26795e;
-  --fd-accent: #2e9b79;
+  --fd-accent: #23775b;
   --fd-accent-hover: #278565;
   --fd-accent-press: #216f55;
   --fd-accent-soft: rgba(46, 155, 121, .13);

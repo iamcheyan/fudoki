@@ -1,0 +1,45 @@
+/* Shared controls and masthead for the extension's utility pages. */
+:root {
+  --ui-link: var(--fd-accent);
+  --ui-primary-hover: color-mix(in srgb, var(--fd-accent-hover) 85%, var(--fd-text-1));
+  font: 16px/1.55 var(--fd-font-ui, system-ui, sans-serif);
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; background: var(--fd-page); color: var(--fd-text-1); }
+h1, h2, p { margin: 0; }
+p { color: var(--fd-text-3); }
+a { color: var(--ui-link); text-underline-offset: .18em; }
+a:hover { color: var(--fd-text-1); }
+[hidden] { display: none !important; }
+
+.masthead { background: var(--fd-brand-bar); color: #fff; }
+.masthead-inner { display: flex; align-items: center; gap: 10px; padding: 12px 16px; }
+.masthead img { flex: none; width: 32px; height: 32px; border-radius: var(--fd-radius-control); }
+.masthead p { color: inherit; }
+.masthead-brand { font-size: 1.08rem; font-weight: 750; }
+
+button, input, select {
+  min-height: 40px;
+  max-width: 100%;
+  padding: 7px 12px;
+  border: 1px solid var(--fd-border-strong);
+  border-radius: var(--fd-radius-control);
+  color: inherit;
+  font: inherit;
+}
+input, select { background: var(--fd-input); }
+button { background: var(--fd-button); }
+button, select { cursor: pointer; }
+button:hover:not(:disabled) { background: var(--fd-button-hover); }
+button:active:not(:disabled) { background: var(--fd-active); }
+button:disabled, select:disabled { opacity: .62; cursor: default; }
+button.primary {
+  background: var(--fd-accent);
+  border-color: transparent;
+  color: var(--fd-accent-on);
+  font-weight: 650;
+}
+button.primary:hover:not(:disabled) { background: var(--ui-primary-hover); }
+button.primary:active:not(:disabled) { background: var(--fd-accent-press); }
+:focus-visible { outline: 2px solid var(--ui-link); outline-offset: 2px; }

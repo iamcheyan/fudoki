@@ -1,1 +1,20 @@
-<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Fudoki · GitHub バックアップ</title><link rel="stylesheet" href="backup.css"></head><body><main><a href="../index.html">記事一覧に戻る</a><h1>GitHub バックアップと復元</h1><p>初期化済みの非公開リポジトリのみ利用できます。記事と出典 URL は暗号化されず、JSON として保存されます。Fudoki はトークンを保存しません。</p><label>リポジトリ（所有者/名前）<input id="repo" placeholder="owner/repository" autocomplete="off"></label><label>GitHub のきめ細かいアクセストークン<input id="token" type="password" autocomplete="off"></label><p>トークンには対象リポジトリの Contents の読み取り・書き込み権限だけを付与してください。復元だけなら読み取り権限で十分です。</p><div class="actions"><button id="upload">バックアップ内容を確認</button><button id="download">復元内容を確認</button></div><p id="status" role="status" aria-live="polite"></p><section id="preview" hidden><p id="details"></p><div class="actions"><button id="confirm">実行</button><button id="cancel">キャンセル</button></div></section></main><script type="module" src="backup.js"></script></body></html>
+<!doctype html>
+<html lang="ja">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Fudoki · GitHub バックアップ</title><script src="../static/theme-bootstrap.js"></script><link rel="stylesheet" href="../static/design-tokens.css"><link rel="stylesheet" href="extension-ui.css"><link rel="stylesheet" href="backup.css"></head>
+<body>
+  <header class="masthead"><div class="masthead-inner"><span class="masthead-brand">Fudoki</span><a href="../index.html">記事一覧に戻る</a></div></header>
+  <main>
+    <h1>GitHub バックアップと復元</h1>
+    <p>初期化済みの非公開リポジトリのみ利用できます。記事と出典 URL は暗号化されず、JSON として保存されます。Fudoki はトークンを保存しません。</p>
+    <div class="credentials">
+      <label>リポジトリ（所有者/名前）<input id="repo" placeholder="owner/repository" autocomplete="off"></label>
+      <label>GitHub のきめ細かいアクセストークン<input id="token" type="password" autocomplete="off"></label>
+      <p>トークンには対象リポジトリの Contents の読み取り・書き込み権限だけを付与してください。復元だけなら読み取り権限で十分です。</p>
+      <div class="actions"><button id="upload" class="primary">バックアップ内容を確認</button><button id="download">復元内容を確認</button></div>
+    </div>
+    <p id="status" role="status" aria-live="polite"></p>
+    <section id="preview" hidden><p id="details"></p><div class="actions"><button id="confirm" class="primary">実行</button><button id="cancel">キャンセル</button></div></section>
+  </main>
+  <script type="module" src="backup.js"></script>
+</body>
+</html>

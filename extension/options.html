@@ -1,8 +1,11 @@
 <!doctype html>
 <html lang="ja">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Fudoki — 表示設定</title><link rel="stylesheet" href="popup.css"><link rel="stylesheet" href="options.css"></head>
-<body class="options">
-  <header><img src="../static/icons/icon-192x192.png" alt=""><div><h1>表示設定</h1><p>Fudoki の選択テキストカード</p></div></header>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Fudoki — 表示設定</title><script src="../static/theme-bootstrap.js"></script><link rel="stylesheet" href="../static/design-tokens.css"><link rel="stylesheet" href="extension-ui.css"><link rel="stylesheet" href="options.css"></head>
+<body>
+  <header class="masthead"><div class="masthead-inner"><img src="../static/icons/icon-192x192.png" alt=""><p class="masthead-brand">Fudoki</p></div></header>
+  <main>
+  <h1>表示設定</h1>
+  <p>Fudoki の選択テキストカード</p>
   <section aria-labelledby="selection-mode-heading" class="selection-mode-section">
     <h2 id="selection-mode-heading">選択後の動作</h2>
     <p>使い方に合わせて、ひとつ選んでください。</p>
@@ -41,6 +44,7 @@
     <div class="option-row"><button type="button" role="switch" aria-checked="true" data-option="kana" disabled>ふりがな（単語の上）</button></div>
     <div class="option-row"><button type="button" role="switch" aria-checked="false" data-option="romaji" disabled>ローマ字（単語の上）</button></div>
   </section>
+  </main>
   <script src="card-preferences.js"></script><script src="options.js"></script>
 </body>
 </html>

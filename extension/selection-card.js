@@ -8,23 +8,38 @@
   let enabled = false, changed = false, blockedChanged = false, sitePatterns = [], blockedSites = [], host, toolbarHost, timer, placeCard, placeToolbar, lastReading;
   function close() { host?.remove(); toolbarHost?.remove(); host = null; toolbarHost = null; placeCard = null; placeToolbar = null; renderReading = null; }
   const gap = 10;
+  // Mirror the relevant design tokens inside each closed shadow root. Host-page
+  // styles and CSP must not determine the palette or require a stylesheet fetch.
+  const shadowPalette = (root) => `
+    ${root}{color-scheme:light;--surface:#fffefa;--ink:#252a25;--muted:#69736b;
+      --rule:rgba(42,54,46,.12);--button:rgba(34,54,43,.07);--brand:#26795e;
+      --brand-ink:#fff;--focus:#23775b;
+      --shadow:0 8px 28px rgba(35,48,39,.12),0 1px 4px rgba(35,48,39,.08)}
+    @media(prefers-color-scheme:dark){${root}{color-scheme:dark;--surface:#1c231e;--ink:#f2f5f0;
+      --muted:#9ca99f;--rule:rgba(223,237,226,.09);--button:rgba(255,255,255,.075);
+      --brand:#285e4b;--focus:#61c49e;
+      --shadow:0 8px 32px rgba(0,0,0,.44),0 1px 4px rgba(0,0,0,.34)}}
+  `;
   const panelCss = `
+    ${shadowPalette('article')}
     article{box-sizing:border-box;display:flex;flex-direction:column;max-height:var(--available);
-      --bg:#faf9f6;--ink:#272522;--muted:#625e57;--rule:#dedbd4;--button:#eeece6;
-      background:var(--bg);color:var(--ink);color-scheme:light dark;border:1px solid var(--rule);
-      border-radius:8px;box-shadow:0 6px 24px #0003;overflow:hidden;
+      background:var(--surface);color:var(--ink);border:1px solid var(--rule);
+      border-radius:12px;box-shadow:var(--shadow);overflow:hidden;
       font:var(--card-size, 12pt)/1.55 system-ui,sans-serif;text-align:start;
       letter-spacing:normal;word-spacing:normal;text-indent:0;text-transform:none;
       direction:ltr;writing-mode:horizontal-tb;font-variant:normal;font-feature-settings:normal}
-    @media(prefers-color-scheme:dark){article{--bg:#171716;--ink:#f4f0e9;--muted:#c1bbb0;--rule:#41403d;--button:#2b2a27}}
-    header{display:flex;flex:0 0 auto;align-items:center;justify-content:flex-end;gap:2px;padding:4px 6px 0}
+    header{display:flex;flex:0 0 auto;align-items:center;justify-content:flex-end;gap:2px;padding:4px 6px}
+    article>header{background:var(--brand);color:var(--brand-ink)}
+    article>header button:hover:not(:disabled){background:rgba(255,255,255,.16)}
+    article>header button:focus-visible{outline-color:currentColor}
     .status{color:var(--muted);font:inherit;padding:0 10px 6px}
     .status:empty{display:none}
     header button{width:28px;height:28px}
     button{display:grid;place-items:center;width:32px;height:32px;padding:0;cursor:pointer;
       color:inherit;background:transparent;border:0;border-radius:4px}
-    button:hover{background:var(--button)} button:disabled{cursor:default;opacity:.55}
-    button:focus-visible{outline:2px solid currentColor;outline-offset:-2px}
+    button:hover:not(:disabled){background:var(--button)} button:disabled{cursor:default;opacity:.55}
+    :focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
+    button.word.pos-card:focus-visible{outline-color:currentColor}
     button svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.7;
       stroke-linecap:round;stroke-linejoin:round}
     .reading{min-height:0;overflow:auto;overscroll-behavior:contain;padding:8px 10px;
@@ -248,7 +263,13 @@
     host.id = 'fudoki-selection-toolbar';
     Object.assign(host.style, { all:'initial', position:'fixed', zIndex:'2147483647', display:'block' });
     const shadow = host.attachShadow({mode:'closed'});
-    const css = `button{display:grid;place-items:center;width:100%;height:100%;padding:0;border:1px solid #d7d4cc;border-radius:50%;background:#faf9f6;color:#272522;box-shadow:0 2px 6px #0002;cursor:pointer}button:hover{background:#eeece6}button:focus-visible{outline:2px solid #5e6ad2;outline-offset:2px}svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}@media(prefers-color-scheme:dark){button{background:#171716;color:#f4f0e9;border-color:#41403d}button:hover{background:#2b2a27}}`;
+    const css = `
+      ${shadowPalette('button')}
+      button{display:grid;place-items:center;width:100%;height:100%;padding:0;border:1px solid var(--rule);border-radius:50%;background:var(--brand);color:var(--brand-ink);box-shadow:var(--shadow);cursor:pointer}
+      button:hover{background:color-mix(in srgb,var(--brand) 88%,var(--brand-ink))}
+      button:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+      svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+    `;
     shadow.append(element('style', css));
     const button = iconButton('Fudoki で選択テキストを解析','M4 5h16v14H4zM8 9h8M8 12h5M8 15h3');
     shadow.append(button);

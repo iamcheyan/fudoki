@@ -10,20 +10,50 @@ const server = createServer(async (request, response) => {
   try {
     const path = resolve(root, `.${decodeURIComponent(new URL(request.url, 'http://localhost').pathname)}`);
     if (path !== root && !path.startsWith(root + sep)) throw new Error('outside root');
+    // Always exercise a plain checkout, even if generated data is present locally.
+    if (path.startsWith(resolve(root, 'extension/dictionary-data') + sep)) throw new Error('not shipped on the static site');
     const info = await stat(path), file = info.isDirectory() ? resolve(path, 'index.html') : path;
-    response.writeHead(200, { 'Content-Type': types[extname(file)] || 'application/octet-stream' });
-    response.end(await readFile(file));
+    const body = await readFile(file);
+    response.writeHead(200, { 'Content-Type': types[extname(file)] || 'application/octet-stream', 'Content-Length': body.length });
+    response.end(body);
   } catch { response.writeHead(404); response.end(); }
 });
 await new Promise(resolveListen => server.listen(0, '127.0.0.1', resolveListen));
 const browser = await chromium.launch({ executablePath: process.argv[2] || '/usr/bin/google-chrome', args: ['--no-sandbox', '--disable-dev-shm-usage'] });
 try {
   const context = await browser.newContext({ viewport: { width:390, height:844 } });
+  const origin = `http://127.0.0.1:${server.address().port}`;
+  const errors = [], external = [];
+  context.on('page', tab => tab.on('pageerror', error => errors.push(error.message)));
+  context.on('request', request => {
+    if (/^https?:/.test(request.url()) && new URL(request.url()).origin !== origin) external.push(request.url());
+  });
   const page = await context.newPage();
-  const errors = [];
-  page.on('pageerror', error => errors.push(error.message));
-  page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
-  await page.goto(`http://127.0.0.1:${server.address().port}/index.html`);
+  await page.goto(`${origin}/index.html`);
+  const [dictionary] = await Promise.all([
+    context.waitForEvent('page'), page.locator('a[data-i18n="navDictionary"]').first().click()
+  ]);
+  dictionary.setDefaultTimeout(10000);
+  await dictionary.locator('#coverage').getByText(/完全一致/).waitFor();
+  const query = dictionary.getByRole('searchbox');
+  const results = dictionary.locator('#results');
+  await query.fill('食べる');
+  await results.getByRole('heading', { name: '食べる', exact: true }).waitFor();
+  await results.getByText('to eat', { exact: true }).waitFor();
+  assert.equal(await dictionary.locator('[data-mode="en"]').isVisible(), false);
+  assert.equal(await dictionary.locator('[data-mode="zh"]').isVisible(), false);
+  await query.fill('ﾀﾍﾞﾙ');
+  await query.press('Enter');
+  await results.getByRole('heading', { name: '食べる', exact: true }).waitFor();
+  await query.fill('ちゃーはん');
+  await results.getByText('Chinese-style fried rice', { exact: true }).waitFor();
+  await results.getByRole('heading', { name: '中文词源 · JMdict', exact: true }).waitFor();
+  await results.getByText('chǎofàn', { exact: true }).waitFor();
+  await query.fill('美し');
+  await dictionary.locator('#status').getByText(/見つかりませんでした/).waitFor();
+  assert.equal(await results.locator('li.result').count(), 0);
+  assert.equal(await dictionary.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+  await dictionary.close();
   await page.locator('#modeEditBtn').click({ force: true });
   const editor = page.locator('.CodeMirror');
   await editor.waitFor({ state: 'visible' });
@@ -39,13 +69,46 @@ try {
   const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('fudoki:wordbook')));
   assert.equal(stored.words.length, 1);
   assert.ok(stored.words[0].entry[1].includes('猫'));
+  // Download via the real settings UI, then visit a query and reading shard
+  // not used online. This must work from the precache, not just HTTP or IDB.
+  await page.locator('#settingsButton').click({ force: true });
+  await page.evaluate(() => {
+    window.offlinePack = new Promise(resolve => {
+      navigator.serviceWorker.addEventListener('message', function done(event) {
+        if (event.data?.type !== 'CACHE_COMPLETE') return;
+        navigator.serviceWorker.removeEventListener('message', done);
+        resolve(event.data);
+      });
+    });
+  });
+  await page.locator('#pwaInstallBtn').click();
+  await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller), null, { timeout: 15000 });
+  const pack = await page.evaluate(() => Promise.race([
+    window.offlinePack, new Promise((_, reject) => setTimeout(() => reject(new Error('Offline pack timed out')), 45000))
+  ]));
+  assert.equal(pack.completed, pack.total);
+  await new Promise(resolveClose => server.close(resolveClose));
+  await context.setOffline(true);
+  const offline = await context.newPage();
+  const offlineRoute = new URL(`${origin}/extension/dictionary.html`);
+  offlineRoute.searchParams.set('q', '泳ぐ');
+  offlineRoute.searchParams.set('lang', 'en');
+  const response = await offline.goto(offlineRoute.href);
+  assert.equal(response.fromServiceWorker(), true);
+  assert.equal(await offline.evaluate(() => navigator.onLine), false);
+  const row = offline.locator('#results .result').filter({ has: offline.getByRole('heading', { name: '泳ぐ', exact: true }) });
+  await row.getByText('to swim', { exact: true }).waitFor();
+  await row.locator('[data-action="save"]').click();
+  await row.getByText('登録済み', { exact: true }).waitFor();
   const book = await context.newPage();
   await book.goto(new URL('extension/dictionary.html#wordbook', page.url()).href);
   await book.getByRole('heading', { name:'単語帳', exact:true }).waitFor();
   await book.getByRole('heading', { name:'猫', exact:true }).waitFor();
+  await book.getByRole('heading', { name:'泳ぐ', exact:true }).waitFor();
   assert.equal(await book.locator('#wordbook-view').isVisible(), true);
   assert.deepEqual(errors, []);
-  console.log('PWA PASS: token detail → save offline wordbook → open the same local wordbook on mobile');
+  assert.deepEqual(external, []);
+  console.log('PWA PASS: static-site dictionary, uncached query offline, and shared article/dictionary wordbook on mobile');
 } finally {
   await browser.close();
   server.close();

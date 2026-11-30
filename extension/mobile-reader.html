@@ -1,8 +1,30 @@
 <!doctype html>
-<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src https://raw.githubusercontent.com; frame-src 'self'; form-action 'none'; base-uri 'none'"><title>Fudoki · 記事一覧</title>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src https://raw.githubusercontent.com; frame-src 'self'; form-action 'none'; base-uri 'none'"><title>Fudoki · 記事一覧</title>
+<!-- The mobile build already bundles the tokens for the embedded reader. -->
+<link rel="stylesheet" href="reader/static/design-tokens.css">
 <style>
-:root{color-scheme:light dark;font:16px/1.6 system-ui;color:#191922;background:#f7f8fa}body{margin:0}main{max-width:48rem;margin:auto;padding:clamp(16px,5vw,36px)}header{margin-bottom:1.5rem}h1,h2,p{margin:.25em 0 .65em}h1{font-size:clamp(1.8rem,5vw,2.5rem)}form,.entry{border:1px solid #8885;border-radius:12px;padding:1rem;background:#fff}input,button{box-sizing:border-box;font:inherit;padding:.5rem .7rem;border:1px solid #8888;border-radius:8px}input{width:100%;margin:.45rem 0 .7rem}button{cursor:pointer}button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid #6474ec;outline-offset:2px}.bar{display:flex;gap:.5rem;flex-wrap:wrap}body.open main{max-width:none;padding:8px}body.open header{display:none}#reader iframe{width:100%;height:calc(100dvh - 96px);border:0;border-radius:8px;margin-top:8px}.entry{margin:.65rem 0;overflow-wrap:anywhere}summary{cursor:pointer;font-weight:600}.body{white-space:pre-wrap;font-size:1.12rem;margin-top:.85rem}a{color:#404dbb}[hidden]{display:none!important}@media(prefers-color-scheme:dark){:root{color:#eee;background:#101116}form,.entry{background:#191a22}a{color:#aeb8ff}}
-</style></head><body><main><header><p>Fudoki</p><h1>日本語の記事一覧</h1><p>パソコンで保存した記事を、スマートフォンで読み続けられます。</p></header>
+:root{font:16px/1.6 var(--fd-font-ui,system-ui,sans-serif);color:var(--fd-text-1);background:var(--fd-page)}
+*{box-sizing:border-box}body{margin:0}
+.masthead{background:var(--fd-brand-bar);color:#fff}
+.masthead p{max-width:38rem;margin:0 auto;padding:14px 16px;color:inherit;font-size:1.08rem;font-weight:750}
+main{max-width:38rem;margin:auto;padding:clamp(16px,4vw,28px) 16px}
+h1{margin:0 0 .3em;font-size:clamp(1.6rem,5vw,2rem);line-height:1.35}
+p{margin:0;color:var(--fd-text-3)}
+form{margin-top:18px;padding:clamp(14px,4vw,20px);border:1px solid var(--fd-border);border-radius:var(--fd-radius-surface);background:var(--fd-panel)}
+label{font-size:.9rem;font-weight:650}
+input,button{min-height:42px;max-width:100%;padding:.5rem .75rem;border:1px solid var(--fd-border-strong);border-radius:var(--fd-radius-control);color:inherit;font:inherit}
+input{display:block;width:100%;margin:.35rem 0 .75rem;background:var(--fd-input)}
+button{cursor:pointer;background:var(--fd-button)}button:hover{background:var(--fd-button-hover)}
+button[type=submit]{background:var(--fd-accent);border-color:transparent;color:var(--fd-accent-on);font-weight:650}
+button[type=submit]:hover{background:color-mix(in srgb,var(--fd-accent-hover) 85%,var(--fd-text-1))}
+:focus-visible{outline:2px solid var(--fd-accent);outline-offset:2px}
+form p,#status{font-size:.875rem;overflow-wrap:anywhere}
+form p,#status:not(:empty){margin-top:.65rem}
+.bar{display:flex;gap:.5rem;flex-wrap:wrap}
+body.open main{max-width:none;padding:8px}body.open header{display:none}
+#reader iframe{display:block;width:100%;height:calc(100dvh - 96px);border:0;border-radius:var(--fd-radius-control);margin-top:8px}
+[hidden]{display:none!important}
+</style></head><body><header class="masthead"><p>Fudoki</p></header><main><header><h1>日本語の記事一覧</h1><p>パソコンで保存した記事を、スマートフォンで読み続けられます。</p></header>
 <form id="unlock"><label for="pass">同期用パスフレーズ</label><input id="pass" type="password" required autocomplete="off"><button type="submit">記事一覧のロックを解除</button><p>GitHub へのログインは不要です。記事はこのブラウザー内でのみ復号されます。</p></form><p id="status" role="status" aria-live="polite"></p>
 <section id="library" hidden><div class="bar"><button id="refresh">記事を更新</button><button id="lock">ロックする</button></div><div id="reader"></div></section></main>
 <script type="module">

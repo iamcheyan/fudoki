@@ -1,1 +1,23 @@
-:root{color-scheme:light dark;font:16px/1.55 system-ui,sans-serif}body{margin:0;padding:24px}main{max-width:42rem;margin:3vh auto}label{display:grid;gap:5px;margin:14px 0}input,button{font:inherit;padding:7px 10px;border-radius:6px;border:1px solid GrayText}button{cursor:pointer}.actions{display:flex;gap:10px;flex-wrap:wrap}#preview{padding:12px;border:1px solid GrayText;border-radius:8px}#details{white-space:pre-line;overflow-wrap:anywhere}
+.masthead-inner, main { max-width: 44rem; margin-inline: auto; }
+.masthead-inner { justify-content: space-between; flex-wrap: wrap; gap: 4px 16px; min-height: 56px; }
+.masthead a { color: inherit; font-size: .875rem; }
+.masthead :focus-visible { outline-color: currentColor; }
+main { padding: clamp(16px, 4vw, 28px) 16px 40px; }
+h1 { margin-bottom: 10px; font-size: clamp(1.45rem, 4.5vw, 1.9rem); line-height: 1.35; }
+p { font-size: .9375rem; overflow-wrap: anywhere; }
+.credentials, #preview {
+  margin-top: 18px;
+  padding: clamp(12px, 3vw, 20px);
+  border: 1px solid var(--fd-border);
+  border-radius: var(--fd-radius-surface);
+  background: var(--fd-panel);
+}
+label { display: grid; gap: 5px; margin-bottom: 14px; font-size: .9rem; font-weight: 650; }
+input { width: 100%; min-width: 0; font-size: 1rem; font-weight: 400; }
+.actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.credentials .actions, #preview .actions { margin-top: 14px; }
+#status:not(:empty), #auto-status { margin-top: 10px; }
+#details { white-space: pre-line; color: var(--fd-text-1); }
+.auto-upload, .related { margin-top: 22px; padding-top: 16px; border-top: 1px solid var(--fd-border); }
+.auto-upload button { margin-top: 8px; }
+.related { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: .875rem; }

@@ -1,3 +1,59 @@
-:root{color-scheme:light dark;--bg:#f7f8f8;--surface:#fff;--text:#171821;--dim:#545764;--border:#dcdde4;--accent:#4550b2}
-@media(prefers-color-scheme:dark){:root{--bg:#08090a;--surface:#14151a;--text:#f1f2f7;--dim:#a5a7b3;--border:#2b2e38;--accent:#a4adff}}
-*{box-sizing:border-box}body{width:340px;margin:0;padding:16px;background:var(--bg);color:var(--text);font:14px/1.45 system-ui,sans-serif}header,.bar{display:flex;align-items:center;gap:10px}.bar{justify-content:space-between}header img{width:36px;height:36px;border-radius:8px}h1,h2,p{margin:0}h1{font-size:20px}h2{font-size:14px}p{font-size:13px;color:var(--dim)}section{background:var(--surface);border:1px solid var(--border);border-radius:8px;margin:12px 0;padding:12px}section p{margin-top:5px}button,select{margin-top:10px;background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:6px 9px;font:inherit;cursor:pointer}button:disabled,select:disabled{cursor:default;opacity:.6}a{color:var(--accent);text-underline-offset:2px}ul{list-style:none;margin:6px 0 0;padding:0}ul:empty{display:none}li a{display:block;border-top:1px solid var(--border);padding:6px 0;overflow-wrap:anywhere}li:first-child a{border-top:0}footer{font-size:13px;padding:0 2px}.site-toggle{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px;padding:10px 0}.site-toggle>span,.global-auto>label{font-weight:600}.site-toggle button{position:relative;flex:none;width:48px;height:28px;min-height:28px;margin:0;padding:0;border-radius:999px;background:var(--border);transition:background .15s}.site-toggle button>span{position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:var(--surface);box-shadow:0 1px 3px #0004;transition:transform .15s}.site-toggle button[aria-checked=true]{background:var(--accent);border-color:var(--accent)}.site-toggle button[aria-checked=true]>span{transform:translateX(20px)}.global-auto{margin-top:4px;padding-top:10px;border-top:1px solid var(--border)}.global-auto>label{display:block;font-size:13px}.global-auto select{width:100%;margin-top:7px}.global-auto p{margin:5px 0 0;font-size:12px;min-height:0}.global-auto p:empty{display:none}#status:empty{display:none}
+body { width: min(360px, 100%); font-size: 14px; }
+.masthead h1 { font-size: 20px; line-height: 1.25; }
+.masthead p { font-size: 12px; }
+main { padding: 12px 14px; }
+h2 { font-size: 14px; }
+.bar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px 10px; }
+.dictionary-link { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+.dictionary-link a {
+  flex: 1;
+  padding: 7px 8px;
+  border-radius: var(--fd-radius-control);
+  background: var(--fd-accent-soft);
+  font-size: 13px;
+  font-weight: 650;
+  text-align: center;
+  text-decoration: none;
+}
+.dictionary-link a:hover { background: var(--fd-active); text-decoration: underline; }
+section {
+  padding: 12px;
+  border: 1px solid var(--fd-border);
+  border-radius: var(--fd-radius-surface);
+  background: var(--fd-panel);
+}
+section + section { margin-top: 10px; }
+section p { margin-top: 5px; font-size: 13px; overflow-wrap: anywhere; }
+section a, footer { font-size: 13px; }
+footer { padding: 10px 2px 0; }
+ul { list-style: none; margin: 5px 0 0; padding: 0; }
+li + li { border-top: 1px solid var(--fd-border); }
+li a { display: block; padding: 6px 0; overflow-wrap: anywhere; }
+ul:empty, #status:empty, #all-status:empty { display: none; }
+
+.site-toggle { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 8px; padding: 6px 0; }
+.site-toggle > span, .global-auto > label { font-weight: 650; }
+.site-toggle button {
+  position: relative;
+  flex: none;
+  width: 48px;
+  min-height: 32px;
+  padding: 0;
+  border-radius: 999px;
+  background: var(--fd-button-hover);
+}
+.site-toggle button > span {
+  position: absolute;
+  top: 5px;
+  left: 4px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--fd-text-3);
+}
+.site-toggle button[aria-checked="true"] { background: var(--fd-accent); border-color: transparent; }
+.site-toggle button[aria-checked="true"] > span { transform: translateX(18px); background: var(--fd-accent-on); }
+.site-toggle button:hover:not(:disabled) { border-color: var(--ui-link); }
+.global-auto { margin-top: 4px; padding-top: 10px; border-top: 1px solid var(--fd-border); }
+.global-auto > label { display: block; font-size: 13px; }
+.global-auto select { width: 100%; margin-top: 6px; padding-inline: 7px; font-size: 13px; }

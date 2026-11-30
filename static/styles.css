@@ -7,9 +7,7 @@
 /* ---------- 设计令牌 ---------- */
 :root {
   /* 字体 */
-  --font-ui: Inter, "Hiragino Sans", "Noto Sans JP", "Yu Gothic UI",
-    -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC",
-    "Microsoft YaHei", sans-serif;
+  --font-ui: var(--fd-font-ui);
   --font-mono: "JetBrains Mono", "SFMono-Regular", Menlo, Consolas,
     "Courier New", monospace;
   --font-content: var(--font-ui); /* 正文默认跟随 UI，可在设置中覆盖 */
@@ -214,11 +212,13 @@ input, textarea, select {
 .icon-btn-sm { width: 22px; height: 22px; }
 
 /* ---------- 应用壳 ---------- */
+.product-workspace { display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
+.product-workspace > .product-bar { flex: none; }
 .app {
   display: grid;
-  grid-template-columns: var(--docbar-w) 1fr;
-  height: 100dvh;
-  height: 100vh;
+  grid-template-columns: var(--docbar-w) minmax(0, 1fr);
+  flex: 1;
+  min-height: 0;
 }
 
 /* ---------- 文档栏 ---------- */
@@ -230,43 +230,8 @@ input, textarea, select {
   border-right: 1px solid var(--border);
 }
 
-.docbar-head {
-  height: var(--topbar-h);
-  flex: 0 0 var(--topbar-h);
-  padding: 0 12px;
-  background: var(--fd-brand-bar);
-  color: #fff;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  background: var(--fd-brand-bar);
-  color: #fff;
-}
-.docbar-head .workspace-label { color: rgba(255,255,255,.78); font-size: 10px; white-space: nowrap; }
-.docbar-tools { padding: 0 10px 6px; background: var(--fd-brand-bar); }
-.docbar-tools .docbar-search { border-color: rgba(255,255,255,.3); background: rgba(255,255,255,.12); color: rgba(255,255,255,.8); }
-.docbar-tools .docbar-search:focus-within { border-color: rgba(255,255,255,.85); }
-.docbar-tools .docbar-search input { color: #fff; }
-.docbar-tools .docbar-search input::placeholder { color: rgba(255,255,255,.72); }
-.workspace-nav { display: flex; gap: 4px; margin-top: 4px; }
-.workspace-nav-link { display: inline-flex; align-items: center; justify-content: center; flex: 1; min-width: 0; min-height: 32px; padding: 4px 6px; border-radius: var(--r-md); color: rgba(255,255,255,.82); text-decoration: none; font-size: 11.5px; font-weight: 550; white-space: nowrap; }
-.workspace-nav-link:hover { background: rgba(255,255,255,.14); color: #fff; }
-.workspace-nav-link.active { background: #fff; color: var(--fd-brand-bar); font-weight: 700; }
-
-.docbar-brand {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: #fff;
-  text-decoration: none;
-  font-weight: 600;
-  font-size: 13px;
-  letter-spacing: 0.02em;
-  padding: 2px 4px;
-}
-.docbar-brand-mark { color: #fff; }
-.docbar-brand:hover { color: #fff; opacity: .9; }
+.docbar-head { margin-top: 14px; }
+.docbar-tools { padding: 8px 12px 6px; }
 
 .docbar-search {
   display: flex;

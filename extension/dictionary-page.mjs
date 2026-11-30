@@ -2,11 +2,30 @@ import { normalizeBook, reviewWord, validateImport } from '../static/js/wordbook
 import { conjugateEntry } from './verb-grammar.mjs';
 
 const $ = id => document.getElementById(id);
+const themeToggle = $('dictionary-theme-toggle');
+function currentTheme() {
+  const saved = localStorage.getItem('fudoki:theme');
+  return saved === 'dark' || saved === 'light' ? saved : matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+}
+function applyDictionaryTheme(theme = currentTheme()) {
+  document.documentElement.dataset.theme = theme;
+  if (themeToggle) themeToggle.setAttribute('aria-label', theme === 'dark' ? 'ライトテーマに切り替える' : 'ダークテーマに切り替える');
+}
+applyDictionaryTheme();
+themeToggle?.addEventListener('click', () => {
+  const next = currentTheme() === 'dark' ? 'light' : 'dark';
+  localStorage.setItem('fudoki:theme', next);
+  applyDictionaryTheme(next);
+});
+window.addEventListener('storage', event => { if (event.key === 'fudoki:theme') applyDictionaryTheme(); });
 const form = $('lookup'), input = $('query'), status = $('status'), list = $('results'), more = $('more');
 const modes = [...form.querySelectorAll('[data-mode]')];
 const params = new URLSearchParams(location.search);
 let mode = modes.some(b => b.dataset.mode === params.get('lang')) ? params.get('lang') : 'auto';
-let generation = 0, offset = 0, timer, requestId = 0, worker, failed, labels = {};
+const isWeb = /^https?:$/.test(location.protocol);
+const promptFull = '日本語の表記・読み、または中国語・英語の意味を入力してください。';
+const promptWeb = '日本語の表記・読みを入力してください。';
+let generation = 0, offset = 0, timer, requestId = 0, worker, failed, metadata, labels = {};
 const BOOK_KEY = 'fudoki:wordbook';
 let book = { schema: 1, words: [] }, bookFilter = 'all', reviewQueue = [], reviewIndex = 0;
 const jobs = new Map();
@@ -60,9 +79,10 @@ function tag(code) {
 }
 function senses(title, lang, items, chinese = false) {
   const block = element('section', '', 'senses');
-  block.append(element('h3', title));
+  const source = chinese && items.every(item => item[3] === 'source');
+  block.append(element('h3', source ? '中文词源 · JMdict' : title));
   const rows = element('ol');
-  rows.lang = lang;
+  rows.lang = source ? 'zh-Latn' : lang;
   for (const [pos, glosses, extra, notes, kanji, kana] of items) {
     const li = element('li');
     const tags = element('div', '', 'tags');
@@ -133,9 +153,30 @@ function result(entry) {
   return li;
 }
 
+function applyMetadata(meta) {
+  if (metadata && metadata.exactJapaneseOnly === meta.exactJapaneseOnly) return;
+  metadata = meta;
+  labels = meta.tags || {};
+  const coverage = $('coverage');
+  if (meta.exactJapaneseOnly) {
+    mode = 'ja';
+    modes[0]?.closest('[role="group"]')?.setAttribute('hidden', '');
+    updateMode();
+    input.placeholder = '例：食べる、たべる、チャーハン';
+    input.setAttribute('aria-describedby', 'coverage');
+    const intro = document.querySelector('#search-view .intro > p:last-child');
+    if (intro) intro.textContent = '输入日语单词或假名，查看读音、词性、英语释义及可用的中文词源。';
+    coverage.textContent = 'ウェブ版 · 日本語の表記・読みの完全一致。前方一致と中国語・英語からの検索は拡張機能版で利用できます。';
+  } else {
+    const fmt = n => n.toLocaleString('ja-JP');
+    coverage.textContent = `${fmt(meta.entries)} 語収録 · 中文 ${fmt(meta.zh)} 語 · English ${fmt(meta.en)} 語`;
+  }
+  if (!input.value.trim()) status.textContent = meta.exactJapaneseOnly ? promptWeb : promptFull;
+}
+
 function clearResults() {
   list.replaceChildren(); offset = 0; more.hidden = true;
-  status.textContent = '日本語の表記・読み、または中国語・英語の意味を入力してください。';
+  status.textContent = metadata?.exactJapaneseOnly ? promptWeb : promptFull;
 }
 async function lookup(append = false) {
   clearTimeout(timer);
@@ -147,15 +188,21 @@ async function lookup(append = false) {
   status.textContent = '検索中…';
   list.setAttribute('aria-busy', 'true');
   try {
-    const { entries, total } = await call('search', { query, mode, offset });
+    const { entries, total, meta, resetResults } = await call('search', { query, mode, offset });
     if (current !== generation) return;
+    applyMetadata(meta);
+    if (resetResults) { list.replaceChildren(); offset = 0; }
     list.append(...entries.map(entry => { const row = result(entry); addSaveButton(row); return row; }));
     refreshSavedButtons();
     offset += entries.length;
-    status.textContent = total ? `${total.toLocaleString('ja-JP')} 件 · ${offset.toLocaleString('ja-JP')} 件を表示` : '見つかりませんでした。短い語や別の言語でお試しください。';
+    status.textContent = total ? `${total.toLocaleString('ja-JP')} 件 · ${offset.toLocaleString('ja-JP')} 件を表示` : meta.exactJapaneseOnly
+      ? '見つかりませんでした。日本語の表記や読みを最後まで入力してください。'
+      : '見つかりませんでした。短い語や別の言語でお試しください。';
     more.hidden = offset >= total;
   } catch {
-    if (current === generation) status.textContent = '辞書データを読み込めませんでした。拡張機能を再読み込みしてください。';
+    if (current === generation) status.textContent = isWeb
+      ? '辞書データを読み込めませんでした。接続を確認するか、記事の設定からオフライン用データをダウンロードしてください。'
+      : '辞書データを読み込めませんでした。拡張機能を再読み込みしてください。';
   } finally { if (current === generation) list.removeAttribute('aria-busy'); }
 }
 const dictionaryNav = [...document.querySelectorAll('[data-view]')];
@@ -222,15 +269,32 @@ function renderBook() {
   else bookStatus.textContent = `${words.length} 語を表示中`;
   refreshSavedButtons();
 }
+const reviewView = $('review-view'), reviewStatus = $('review-status');
 function showView(name) {
-  const wordbook = name === 'wordbook';
-  searchView.hidden = wordbook; wordbookView.hidden = !wordbook;
+  searchView.hidden = name !== 'search';
+  wordbookView.hidden = name !== 'wordbook';
+  reviewView.hidden = name !== 'review';
   dictionaryNav.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.view === name)));
-  if (wordbook) renderBook();
-  const footer = document.querySelector('footer');
-  if (footer) footer.hidden = wordbook;
+  if (name === 'wordbook') renderBook();
+  document.querySelector('footer').hidden = name !== 'search';
 }
-dictionaryNav.forEach(button => button.addEventListener('click', () => showView(button.dataset.view)));
+function viewFromHash() {
+  return location.hash === '#wordbook' ? 'wordbook' : location.hash === '#review' ? 'review' : 'search';
+}
+function navigate(name) {
+  const hash = name === 'search' ? '' : `#${name}`;
+  if (location.hash !== hash) history.pushState(null, '', hash || location.pathname + location.search);
+  showView(name);
+  if (name === 'review') void startReview();
+  window.scrollTo(0, 0);
+}
+dictionaryNav.forEach(button => button.addEventListener('click', () => navigate(button.dataset.view)));
+window.addEventListener('hashchange', () => {
+  const name = viewFromHash();
+  showView(name);
+  if (name === 'review' && !activeReview) void startReview();
+  window.scrollTo(0, 0);
+});
 list.addEventListener('click', async event => {
   const button = event.target.closest('[data-action="save"]');
   if (!button || button.disabled) return;
@@ -290,7 +354,7 @@ function renderReview() {
   const section = $('review'), word = reviewQueue[reviewIndex];
   if (!word) {
     section.hidden = true; reviewQueue = []; activeReview = null;
-    bookStatus.textContent = '今日の復習が終わりました。'; renderBook(); return;
+    reviewStatus.textContent = '今日の復習が終わりました。'; return;
   }
   activeReview = word;
   $('review-progress').textContent = `${reviewIndex + 1} / ${reviewQueue.length}`;
@@ -298,15 +362,30 @@ function renderReview() {
   $('review-reading').textContent = word.entry[2].join(' ・ ');
   $('review-answer').replaceChildren(); $('review-answer').hidden = true;
   $('review-ratings').hidden = true; $('show-answer').hidden = false;
-  section.hidden = false; section.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  reviewStatus.textContent = '';
+  section.hidden = false;
+  $('show-answer').focus({ preventScroll: true });
 }
-$('start-review').addEventListener('click', () => {
+async function startReview() {
+  if (activeReview) return;
+  book = await readBook();
+  if (reviewView.hidden || activeReview) return;
+  updateBookSummary();
   reviewQueue = book.words.filter(word => word.dueAt <= Date.now()).sort((a, b) => a.dueAt - b.dueAt);
   reviewIndex = 0;
-  if (!reviewQueue.length) { bookStatus.textContent = '今日の復習はありません。'; return; }
+  if (!reviewQueue.length) {
+    $('review').hidden = true;
+    reviewStatus.textContent = '今日の復習はありません。';
+    return;
+  }
   renderReview();
+}
+$('start-review').addEventListener('click', () => navigate('review'));
+$('end-review').addEventListener('click', () => {
+  reviewQueue = []; activeReview = null; $('review').hidden = true;
+  navigate('wordbook');
+  $('start-review').focus({ preventScroll: true });
 });
-$('end-review').addEventListener('click', () => { reviewQueue = []; $('review').hidden = true; });
 $('show-answer').addEventListener('click', () => {
   const word = activeReview; if (!word) return;
   const answer = $('review-answer'); answer.replaceChildren();
@@ -341,11 +420,9 @@ input.addEventListener('input', event => {
 input.addEventListener('compositionend', () => { clearTimeout(timer); timer = setTimeout(() => lookup(), 160); });
 modes.forEach(button => button.addEventListener('click', () => { mode = button.dataset.mode; updateMode(); lookup(); }));
 more.addEventListener('click', () => lookup(true));
-if (location.hash !== '#wordbook') call('meta').then(meta => {
-  labels = meta.tags;
-  const fmt = n => n.toLocaleString('ja-JP');
-  $('coverage').textContent = `${fmt(meta.entries)} 語収録 · 中文 ${fmt(meta.zh)} 語 · English ${fmt(meta.en)} 語`;
-}).catch(() => {});
+call('meta').then(applyMetadata).catch(() => {});
 input.value = (params.get('q') || '').slice(0, 80);
-if (location.hash === '#wordbook') showView('wordbook');
-else lookup();
+const initialView = viewFromHash();
+showView(initialView);
+if (initialView === 'review') void startReview();
+lookup();
