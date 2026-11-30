@@ -4,7 +4,7 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 const dist = fileURLToPath(new URL('../dist/', import.meta.url));
-const version = process.env.EXTENSION_VERSION ?? '0.1.19';
+const version = process.env.EXTENSION_VERSION ?? '0.1.20';
 
 for (const browser of ['chrome', 'edge', 'firefox', 'safari']) {
   test(`${browser}: installable ZIP layout and platform manifest`, () => {
@@ -31,7 +31,7 @@ for (const browser of ['chrome', 'edge', 'firefox', 'safari']) {
       assert.equal(manifest.browser_specific_settings?.gecko, undefined);
     }
     for (const file of [
-      'index.html', 'static/design-tokens.css', 'static/theme-bootstrap.js', 'extension/background.js', 'extension/library-bridge.js', 'extension/selection-card.js',
+      'index.html', 'static/design-tokens.css', 'static/theme-bootstrap.js', 'static/product-nav.css', 'static/brand-mark.svg', 'extension/extension-ui.css', 'extension/background.js', 'extension/library-bridge.js', 'extension/selection-card.js',
       'static/libs/dict/base.dat.gz', manifest.action.default_popup, manifest.options_ui.page,
       'extension/dictionary.html', 'extension/dictionary.css', 'extension/dictionary-sources.html',
       'extension/dictionary-page.mjs', 'extension/dictionary-engine.mjs', 'extension/dictionary-worker.mjs',

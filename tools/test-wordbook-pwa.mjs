@@ -106,6 +106,16 @@ try {
   await book.getByRole('heading', { name:'猫', exact:true }).waitFor();
   await book.getByRole('heading', { name:'泳ぐ', exact:true }).waitFor();
   assert.equal(await book.locator('#wordbook-view').isVisible(), true);
+  await book.locator('[data-view="review"]').click();
+  await book.waitForURL(/#review$/);
+  await book.locator('#show-answer').click();
+  await book.locator('#review-answer').waitFor();
+  await book.locator('[data-rating="good"]').click();
+  await book.locator('#review-progress').getByText('2 / 2', { exact: true }).waitFor();
+  await book.locator('#end-review').click();
+  await book.waitForURL(/#wordbook$/);
+  assert.equal(await book.locator('#due-words').textContent(), '1');
+  assert.equal(await book.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
   assert.deepEqual(errors, []);
   assert.deepEqual(external, []);
   console.log('PWA PASS: static-site dictionary, uncached query offline, and shared article/dictionary wordbook on mobile');
