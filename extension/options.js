@@ -10,7 +10,27 @@
   const size = document.querySelector('#size');
   const smaller = document.querySelector('#smaller'), larger = document.querySelector('#larger');
   const status = document.querySelector('#status');
-  let state = defaults, busy = true, revision = 0;
+  const translationPermission = document.querySelector('#translation-permission');
+  const translationStatus = document.querySelector('#translation-status');
+  const translateOrigin = 'https://translate.googleapis.com/*';
+  let state = defaults, busy = true, revision = 0, translationEnabled = false;
+  async function updateTranslationPermission() {
+    translationEnabled = await api.permissions.contains({ origins:[translateOrigin] }).catch(() => false);
+    translationPermission.textContent = translationEnabled ? 'オンライン翻訳を無効にする' : '翻訳を有効にする';
+    translationStatus.textContent = translationEnabled ? '有効です。翻訳を実行したときだけ選択テキストを送信します。' : '無効です。日英の辞書検索はオフラインで使えます。';
+  }
+  translationPermission.addEventListener('click', async () => {
+    translationPermission.disabled = true;
+    try {
+      if (translationEnabled) await api.permissions.remove({ origins:[translateOrigin] });
+      else if (!await api.permissions.request({ origins:[translateOrigin] })) translationStatus.textContent = '権限が許可されませんでした。';
+      await updateTranslationPermission();
+    } catch { translationStatus.textContent = '権限を変更できませんでした。'; }
+    finally { translationPermission.disabled = false; }
+  });
+  api.permissions.onAdded.addListener(updateTranslationPermission);
+  api.permissions.onRemoved.addListener(updateTranslationPermission);
+  void updateTranslationPermission();
   function render() {
     size.textContent = `${state.fontSize} pt`;
     smaller.disabled = busy || state.fontSize <= min;

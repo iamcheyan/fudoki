@@ -11,7 +11,7 @@
         <span class="selection-mode-title">アイコンを表示</span><span class="selection-mode-description">選んだ文字の近くにアイコンを表示。押すと解析します。</span>
       </button>
       <button type="button" class="selection-mode-choice" data-selection-mode="direct" aria-pressed="true" disabled>
-        <span class="selection-mode-title">直接ポップアップ</span><span class="selection-mode-description">日本語を選ぶと、そのまま解析カードを開きます。</span>
+        <span class="selection-mode-title">直接ポップアップ</span><span class="selection-mode-description">日本語・英語を選ぶと、言語に合わせたカードを開きます。</span>
       </button>
       <button type="button" class="selection-mode-choice" data-selection-mode="off" aria-pressed="false" disabled>
         <span class="selection-mode-title">表示しない</span><span class="selection-mode-description">自動表示を止めます。必要なときは右クリックから解析できます。</span>
@@ -19,6 +19,12 @@
     </div>
     <p class="option-help">自動表示には拡張ポップアップでのサイト許可が必要です。</p>
     <p id="status" role="status"></p>
+  </section>
+  <section aria-labelledby="translation-heading">
+    <h2 id="translation-heading">オンライン翻訳</h2>
+    <p>選択した文章を Google 翻訳へ送って翻訳します。単語の辞書検索はオフラインでも使えます。</p>
+    <button type="button" id="translation-permission">翻訳を有効にする</button>
+    <p id="translation-status" role="status"></p>
   </section>
   <section aria-labelledby="font-heading">
     <div class="bar"><h2 id="font-heading">文字サイズ</h2><div class="stepper" role="group" aria-labelledby="font-heading">

@@ -8,9 +8,10 @@
   const ALL_SITES = '*://*/*';
   const ALL_SITE_ORIGINS = ['http://*/*', 'https://*/*'];
   const MAX_LENGTH = 12000;
-  const LENGTH_ERROR = '日本語のテキストを12,000文字以内で選択してください。';
+  const LENGTH_ERROR = '選択テキストは12,000文字以内にしてください。';
+  const TRANSLATE_ORIGIN = 'https://translate.googleapis.com/*';
   const CARD_SCRIPTS = ['extension/card-preferences.js', 'extension/selection-card.js'];
-  const allowedText = (text) => typeof text === 'string' && text.length <= MAX_LENGTH && /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(text);
+  const allowedText = (text) => typeof text === 'string' && text.length > 0 && text.length <= MAX_LENGTH && /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Latin}]/u.test(text);
   const httpUrl = (value) => {
     try {
       const url = new URL(value);
@@ -93,7 +94,7 @@
   }
   function installMenu() {
     api.contextMenus.removeAll().then(() => api.contextMenus.create({
-      id: MENU, title: 'Fudoki：選択した日本語を解析', contexts: ['selection'],
+      id: MENU, title: 'Fudoki：選択テキストを調べる', contexts: ['selection'],
       documentUrlPatterns: ['http://*/*', 'https://*/*']
     })).catch(console.warn);
   }
@@ -121,9 +122,22 @@
         if (!fromPopup(sender) && (!httpUrl(sender.url) || sender.frameId !== 0)) break;
         await openLibrary(message.id);
         return { ok: true };
+      case 'fudoki:translate': {
+        if (!httpUrl(sender.url) || sender.frameId !== 0 || !allowedText(message.text) || !['en', 'ja'].includes(message.target) || !['auto', 'en', 'ja'].includes(message.source)) break;
+        if (!await api.permissions.contains({ origins: [TRANSLATE_ORIGIN] })) return { ok:false, error:'オンライン翻訳を使うには、Fudoki の設定で翻訳を有効にしてください。' };
+        const source = message.source === 'auto' ? 'auto' : message.source;
+        const url = new URL('https://translate.googleapis.com/translate_a/single');
+        for (const [key, value] of Object.entries({ client:'gtx', sl:source, tl:message.target, dt:'t', q:message.text.slice(0, 5000) })) url.searchParams.set(key, value);
+        const response = await fetch(url, { signal:AbortSignal.timeout(12000) });
+        if (!response.ok) throw new Error('翻訳サービスに接続できませんでした。');
+        const data = await response.json();
+        const translation = Array.isArray(data?.[0]) ? data[0].map(row => row?.[0] || '').join('') : '';
+        if (!translation) throw new Error('翻訳結果を取得できませんでした。');
+        return { ok:true, translation, source, target:message.target };
+      }
       case 'fudoki:reading': {
         if (!httpUrl(sender.url) || sender.frameId !== 0) break;
-        if (!allowedText(message.text)) return { ok: false, error: LENGTH_ERROR };
+        if (!allowedText(message.text) || !/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(message.text)) return { ok: false, error: LENGTH_ERROR };
         const instance = await getTokenizer();
         const segmenter = new globalThis.JapaneseSegmenter(instance);
         // Analyze each line separately, preserving the selected text's line boundaries.
@@ -166,7 +180,8 @@
         if (!httpUrl(sender.url) || sender.frameId !== 0 || !allowedWord(message.query)) break;
         const url = new URL(api.runtime.getURL('extension/dictionary.html'));
         url.searchParams.set('q', message.query);
-        url.searchParams.set('lang', 'ja');
+        const language = message.language === 'en' ? 'en' : 'ja';
+        url.searchParams.set('lang', language);
         await api.tabs.create({ url: url.href });
         return { ok: true };
       }
@@ -215,7 +230,7 @@
     if (typeof message?.type !== 'string' || !message.type.startsWith('fudoki:')) return false;
     dispatch(message, sender).then(respond, (error) => {
       console.warn('Fudoki extension action failed:', error);
-      respond({ ok: false, error: message.type === 'fudoki:reading' ? '辞書を読み込めませんでした。もう一度お試しください。' : '操作を完了できませんでした。もう一度お試しください。' });
+      respond({ ok: false, error: message.type === 'fudoki:reading' ? '辞書を読み込めませんでした。もう一度お試しください。' : message.type === 'fudoki:translate' ? 'オンライン翻訳に失敗しました。ネットワークを確認してください。' : '操作を完了できませんでした。もう一度お試しください。' });
     });
     return true;
   });

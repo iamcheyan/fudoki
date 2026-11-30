@@ -28,6 +28,9 @@
       stroke-linecap:round;stroke-linejoin:round}
     .reading{min-height:0;overflow:auto;overscroll-behavior:contain;padding:8px 10px;
       white-space:normal;overflow-wrap:anywhere;line-break:strict}
+    .translation{border-top:1px solid var(--rule);padding:8px 10px;white-space:pre-wrap;overflow-wrap:anywhere}
+    .translation:empty{display:none}.translation a{color:inherit;text-decoration:underline}.translate-actions{display:flex;gap:6px;padding:0 10px 8px;flex-wrap:wrap}
+    .translate-actions button{width:auto;height:auto;min-height:34px;padding:3px 9px;border:1px solid var(--rule);font:inherit;font-size:.88em}
     .word{display:inline-block;max-width:100%;vertical-align:baseline}
     .annotation{color:var(--muted);font:inherit}
     .romaji-label{color:var(--muted);font-size:.72em;white-space:nowrap;line-height:1.1;display:block}
@@ -222,7 +225,7 @@
     const selection = getSelection();
     if (!selection?.rangeCount || selection.isCollapsed) return;
     const text = selection.toString().trim();
-    if (!/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(text)) return;
+    if (!/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Latin}]/u.test(text)) return;
     toolbarHost?.remove();
     const range = selection.getRangeAt(0).cloneRange();
     const host = toolbarHost = element('div');
@@ -251,7 +254,12 @@
     const selection = getSelection();
     if (!selection?.rangeCount || selection.isCollapsed || editable(document.activeElement) || editable(selection.anchorNode) || editable(selection.focusNode)) return;
     const text = selection.toString().trim();
-    if (!/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(text)) return;
+    if (!/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Latin}]/u.test(text)) return;
+    const kanaCount = (text.match(/[\p{Script=Hiragana}\p{Script=Katakana}]/gu) || []).length;
+    const kanjiCount = (text.match(/[\p{Script=Han}]/gu) || []).length;
+    const latinCount = (text.match(/[\p{Script=Latin}]/gu) || []).length;
+    const language = kanaCount || kanjiCount >= latinCount ? 'ja' : 'en';
+    const isMixed = kanaCount + kanjiCount > 0 && latinCount > 0;
     host?.remove(); host = null; toolbarHost?.remove(); toolbarHost = null; placeCard = null; placeToolbar = null; renderReading = null;
     const range = selection.getRangeAt(0).cloneRange();
     const card = host = element('div'); card.id = 'fudoki-selection-card';
@@ -264,7 +272,7 @@
     }
     // Keep pointer interaction with controls from clearing the page's native selection.
     shadow.addEventListener('mousedown', (event) => { if (event.target.closest('button')) event.preventDefault(); });
-    const article = element('article'); article.lang = 'ja'; article.setAttribute('aria-label','Fudoki の選択テキスト解析');
+    const article = element('article'); article.lang = language === 'ja' ? 'ja' : 'en'; article.setAttribute('aria-label','Fudoki の選択テキスト解析');
     const header = element('header');
     const notebook = iconButton('記事一覧を開く','M6 3h13a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM8 3v18M11 8h5m-5 4h5');
     const save = iconButton('お気に入りに保存して開く','m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-2.9-5.6 2.9 1.1-6.2L3 9.6l6.2-.9L12 3Z');
@@ -275,6 +283,40 @@
     const words = element('div'); words.setAttribute('aria-live','polite');
     const tokenDetail = element('section'); tokenDetail.className = 'token-detail'; tokenDetail.id = 'fudoki-token-detail'; tokenDetail.hidden = true;
     reading.append(words, tokenDetail);
+    const translated = element('div'); translated.className = 'translation'; translated.lang = language === 'ja' ? 'en' : 'ja';
+    const translateActions = element('div'); translateActions.className = 'translate-actions';
+    const translateTargets = isMixed ? ['en','ja'] : [language === 'ja' ? 'en' : 'ja'];
+    for (const target of translateTargets) {
+      const button = element('button', target === 'en' ? '英語に翻訳' : '日本語に翻訳'); button.type = 'button';
+      button.addEventListener('click', async event => {
+        if (!event.isTrusted || button.disabled) return;
+        button.disabled = true; translated.textContent = '翻訳しています…'; status.textContent = '';
+        try {
+          const result = await api.runtime.sendMessage({ type:'fudoki:translate', text, source:isMixed ? 'auto' : language, target });
+          if (!result?.ok) throw new Error(result?.error || '翻訳に失敗しました。');
+          translated.lang = target; translated.textContent = result.translation;
+        } catch (error) {
+          translated.replaceChildren();
+          status.textContent = error?.message || 'オンライン翻訳に失敗しました。';
+          const fallback = element('a', 'Google 翻訳で開く');
+          fallback.href = `https://translate.google.com/#${language === 'ja' ? 'ja/en' : 'en/ja'}/${encodeURIComponent(text)}`;
+          fallback.target = '_blank'; fallback.rel = 'noopener noreferrer';
+          translated.append(fallback);
+        } finally { button.disabled = false; placeCard?.(); }
+      });
+      translateActions.append(button);
+    }
+    const dictionaryButton = element('button', language === 'en' ? '英語の単語を辞書で調べる' : '日本語の単語を辞書で調べる'); dictionaryButton.type = 'button';
+    dictionaryButton.addEventListener('click', async event => {
+      if (!event.isTrusted) return;
+      const query = text.trim().split(/\s+/u)[0].replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '').slice(0,80);
+      if (!query) return;
+      try {
+        const result = await api.runtime.sendMessage({ type:'fudoki:open-dictionary', query, language });
+        if (!result?.ok) throw new Error();
+      } catch { status.textContent = '辞書を開けませんでした。'; }
+    });
+    translateActions.append(dictionaryButton);
     const status = element('small'); status.className = 'status'; status.setAttribute('role','status');
     const analysisError = element('small'); analysisError.className = 'status'; analysisError.setAttribute('role','status');
     dismiss.addEventListener('click',close);
@@ -305,7 +347,7 @@
       }
       status.textContent = 'お気に入りに保存しました';
     }, 'お気に入りを保存できませんでした。', { closeAfter: false });
-    header.append(notebook,save,dismiss); article.append(header,reading,analysisError,status); shadow.append(article);
+    header.append(notebook,save,dismiss); article.append(header,reading,translateActions,translated,analysisError,status); shadow.append(article);
     document.documentElement.append(card);
     placeCard = () => {
       const rect = range.getBoundingClientRect();
@@ -334,7 +376,7 @@
       }
     };
     if (text.length > 12000) {
-      words.textContent = '日本語のテキストを12,000文字以内で選択してください。';
+      words.textContent = '選択テキストは12,000文字以内にしてください。';
       save.disabled = true;
       placeCard();
       return;
@@ -379,6 +421,7 @@
       analysisError.textContent = message;
       placeCard?.();
     }
+    if (language !== 'ja') { dictionaryButton.textContent = '英語の単語を辞書で調べる'; placeCard(); return; }
     getReading(text).then((result) => {
       if (host !== card) return;
       if (!result?.ok) { showAnalysisError(result?.error || 'テキストを解析できませんでした。'); return; }

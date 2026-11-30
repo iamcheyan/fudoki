@@ -7,7 +7,7 @@ import { gunzipSync, gzipSync } from 'node:zlib';
 const root = fileURLToPath(new URL('../', import.meta.url));
 const dist = join(root, 'dist');
 const zip = process.argv.includes('--zip');
-const version = process.env.EXTENSION_VERSION ?? '0.1.9';
+const version = process.env.EXTENSION_VERSION ?? '0.1.10';
 if (!/^(?:0|[1-9]\d*)(?:\.(?:0|[1-9]\d*)){2}$/.test(version) ||
     version.split('.').some((part) => Number(part) > 65535) || version === '0.0.0') {
   throw new Error(`Invalid extension version: ${version}`);
@@ -84,9 +84,9 @@ for (const browser of ['chrome', 'edge', 'firefox', 'safari']) {
     options_ui: { page: 'extension/options.html', open_in_tab: true },
     permissions: ['activeTab', 'alarms', 'contextMenus', 'scripting', 'storage'],
     content_security_policy: {
-      extension_pages: "script-src 'self'; object-src 'none'; img-src 'self' data: blob:; connect-src 'self' https://api.github.com; form-action 'none'; base-uri 'none'"
+      extension_pages: "script-src 'self'; object-src 'none'; img-src 'self' data: blob:; connect-src 'self' https://api.github.com https://translate.googleapis.com; form-action 'none'; base-uri 'none'"
     },
-    optional_host_permissions: ['http://*/*', 'https://*/*'],
+    optional_host_permissions: ['http://*/*', 'https://*/*', 'https://translate.googleapis.com/*'],
     background: usesBackgroundScripts ? { scripts: background } : { service_worker: 'worker.js' },
     ...(browser === 'firefox' ? { browser_specific_settings: { gecko: {
       id: 'fudoki@iamcheyan.com', strict_min_version: '140.0',

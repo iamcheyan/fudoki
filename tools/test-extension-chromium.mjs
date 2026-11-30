@@ -13,7 +13,7 @@ const root = process.env.FUDOKI_EXTENSION_DIR || fileURLToPath(new URL(`../dist/
 const fixture = '日本語を勉強します。4月20日（東京）へ行った。　\t  製品情報\n\n販売サイト一覧';
 const fixtureServer = createServer((req, res) => {
   res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-  res.end(`<title>Fudoki テスト</title><p id="jp" style="margin-top:220px;white-space:pre-wrap;letter-spacing:4px;word-spacing:6px;text-align:justify;font-size:32px">${fixture}</p><input id="private" value="秘密の文章です"><div style="height:1200px"></div>`);
+  res.end(`<title>Fudoki テスト</title><p id="jp" style="margin-top:220px;white-space:pre-wrap;letter-spacing:4px;word-spacing:6px;text-align:justify;font-size:32px">${fixture}</p><p id="en">The quick brown fox jumps over the lazy dog.</p><p id="mixed">日本語 learning is fun.</p><input id="private" value="秘密の文章です"><div style="height:1200px"></div>`);
 });
 const testDir = await mkdtemp(join(tmpdir(), 'fudoki-e2e-'));
 let context;
@@ -69,8 +69,8 @@ async function run() {
   await page.reload();
   await page.waitForTimeout(300);
   const card = page.locator('#fudoki-selection-card');
-  async function select() {
-    await page.locator('#jp').evaluate((node) => {
+  async function selectFrom(selector) {
+    await page.locator(selector).evaluate((node) => {
       const range = document.createRange();
       range.selectNodeContents(node);
       getSelection().removeAllRanges();
@@ -78,6 +78,7 @@ async function run() {
     });
     await page.keyboard.press('Shift');
   }
+  const select = () => selectFrom('#jp');
   let worker;
   if (!process.env.FUDOKI_BENCHMARK) {
     worker = context.serviceWorkers().find((item) => item.url() === `chrome-extension://${id}/worker.js`);
@@ -144,6 +145,25 @@ async function run() {
   shadow = await waitForKana();
   assert.equal(await worker.evaluate(() => globalThis.fudokiTestReadingRequests), 1,
     'reopening the same selection should not ask the background to tokenize it twice');
+  await page.keyboard.press('Escape');
+  await card.waitFor({ state:'detached' });
+  await selectFrom('#en');
+  await card.waitFor({ state:'visible' });
+  shadow = await snapshot();
+  assert.match(toText(shadow), /The quick brown fox jumps over the lazy dog/);
+  assert.match(toText(shadow), /日本語に翻訳.*英語の単語を辞書で調べる/s);
+  assert.equal(await worker.evaluate(() => globalThis.fudokiTestReadingRequests), 1,
+    'English selections should not invoke the Japanese tokenizer');
+  await page.keyboard.press('Escape');
+  await card.waitFor({ state:'detached' });
+  await selectFrom('#mixed');
+  await card.waitFor({ state:'visible' });
+  shadow = await snapshot();
+  assert.match(toText(shadow), /英語に翻訳.*日本語に翻訳.*辞書で調べる/s);
+  await page.keyboard.press('Escape');
+  await card.waitFor({ state:'detached' });
+  await select();
+  shadow = await waitForKana();
   const hasClass = (node, value) => node.attributes?.some((attr, i) => attr === 'class' && node.attributes[i + 1]?.split(' ').includes(value));
   for (const [surface, reading] of [['4月', 'しがつ'], ['20日', 'はつか'], ['東京', 'とうきょう'], ['行った', 'いった']]) {
     assert.ok(findNode(shadow, (node) => hasClass(node, 'word') && toText(node) === `${surface}（${reading}）`), `${surface} must be a single word with reading ${reading}`);
@@ -354,8 +374,10 @@ async function run() {
   shadow = await waitForReading(n => !findNode(n, (item) => item.nodeName === 'BUTTON' && hasClass(item, 'word')));
   const labels = ['記事一覧を開く', 'お気に入りに保存して開く', '閉じる'];
   const buttons = allButtons(shadow);
-  assert.deepEqual(buttons.map((button) => value(button, 'aria-label')), labels);
-  assert.ok(buttons.every((button) => toText(button) === '' && findNode(button, (node) => node.localName === 'svg')));
+  const iconButtons = buttons.filter((button) => value(button, 'aria-label'));
+  assert.deepEqual(iconButtons.map((button) => value(button, 'aria-label')), labels);
+  assert.ok(iconButtons.every((button) => toText(button) === '' && findNode(button, (node) => node.localName === 'svg')));
+  assert.match(toText(shadow), /英語に翻訳.*日本語の単語を辞書で調べる/s);
   assert.equal(toText(findNode(shadow, (node) => node.nodeName === 'HEADER')), '');
   assert.equal(findNode(shadow, (node) => node.nodeName === 'FOOTER'), undefined);
   async function clickCard(label) {

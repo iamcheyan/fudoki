@@ -4,7 +4,7 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 const dist = fileURLToPath(new URL('../dist/', import.meta.url));
-const version = process.env.EXTENSION_VERSION ?? '0.1.9';
+const version = process.env.EXTENSION_VERSION ?? '0.1.10';
 
 for (const browser of ['chrome', 'edge', 'firefox', 'safari']) {
   test(`${browser}: installable ZIP layout and platform manifest`, () => {
@@ -16,7 +16,7 @@ for (const browser of ['chrome', 'edge', 'firefox', 'safari']) {
     assert.equal(manifest.manifest_version, 3);
     assert.equal(manifest.version, version);
     assert.equal(manifest.host_permissions, undefined, 'no websites preauthorized');
-    assert.deepEqual(manifest.optional_host_permissions, ['http://*/*', 'https://*/*']);
+    assert.deepEqual(manifest.optional_host_permissions, ['http://*/*', 'https://*/*', 'https://translate.googleapis.com/*']);
     assert.equal(manifest.commands?.['open-wordbook']?.suggested_key?.default, 'Ctrl+Shift+Y');
     const usesScripts = browser === 'firefox' || browser === 'safari';
     if (usesScripts) {
