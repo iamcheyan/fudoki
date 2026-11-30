@@ -1,90 +1,42 @@
-:root{color-scheme:light dark;--paper:#fbfaf7;--ink:#222421;--muted:#575e57;--line:#d9ded5;--surface:#fff;--accent:#28634d;--accent-bg:#e8f1eb;--tag:#eef0eb;font:16px/1.55 system-ui,sans-serif}
-@media(prefers-color-scheme:dark){:root{--paper:#171b19;--ink:#eef0ea;--muted:#b3bdb4;--line:#3c4841;--surface:#212824;--accent:#9bd6bb;--accent-bg:#243c32;--tag:#303c35}}
+:root{color-scheme:light dark;--paper:#f7f5f0;--ink:#282521;--muted:#777168;--line:rgba(40,37,33,.14);--surface:#fffefa;--accent:#b04f3b;--accent-soft:#f7e9e4;--tag:#f0eee8;--shadow:0 8px 28px rgba(52,43,32,.08);font:16px/1.55 system-ui,-apple-system,"Hiragino Sans",sans-serif}
+@media(prefers-color-scheme:dark){:root{--paper:#171716;--ink:#ece8df;--muted:#aaa49a;--line:rgba(236,232,223,.15);--surface:#211f1c;--accent:#e08a72;--accent-soft:#382621;--tag:#302d29;--shadow:0 8px 28px rgba(0,0,0,.25)}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--paper);color:var(--ink)}
-button,input{font:inherit;color:inherit}
-button{cursor:pointer;background:var(--surface);border:1px solid var(--line);border-radius:5px;padding:7px 14px;min-height:40px}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:8px 14px;min-height:40px;transition:background .15s,border-color .15s,transform .15s}
 button:hover{border-color:var(--accent)}
+button:active{transform:translateY(1px)}
 a{color:var(--accent);text-underline-offset:3px}
 :focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 [hidden]{display:none!important}
-.masthead{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:56px;border-bottom:1px solid var(--line);padding:10px max(18px,calc((100% - 860px)/2));font-size:.875rem}
-.masthead>a{color:var(--ink);font-weight:650;text-decoration:none}
-.masthead a>span,.offline,.muted{color:var(--muted)}
-.offline{white-space:nowrap}
-main{max-width:904px;margin:auto;padding:clamp(28px,6vw,65px) 22px 48px}
-.intro{margin-bottom:22px}
-.intro h1{font:650 clamp(2rem,5vw,3rem)/1.2 "Hiragino Mincho ProN","Yu Mincho","Noto Serif CJK JP",serif;margin:8px 0 12px}
-.intro p{margin:0;color:var(--muted)}
-.eyebrow{font-size:.73rem;font-weight:700;letter-spacing:.12em}
-.search{display:flex;gap:8px}
-.search input{min-width:0;width:100%;background:var(--surface);border:1px solid var(--line);border-radius:5px;padding:11px 12px}
-.search button{flex:none;color:var(--paper);background:var(--accent);border-color:var(--accent);font-weight:650}
-.modes{display:flex;flex-wrap:wrap;gap:5px;margin:10px 0}
-.modes button{font-size:.875rem;background:transparent}
-.modes button[aria-pressed=true]{background:var(--accent-bg);color:var(--accent);border-color:var(--accent);font-weight:650}
-#status,#coverage{font-size:.875rem;color:var(--muted);overflow-wrap:anywhere}
-#status{min-height:1.4em}
-#results{list-style:none;padding:0;margin:0}
-.result{border-top:1px solid var(--line);padding:20px 0 23px;overflow-wrap:anywhere}
-.verb-lesson{margin-top:14px;border-top:1px solid var(--line);padding-top:10px}
-.verb-lesson>summary{cursor:pointer;font-weight:650}
-.lesson-intro{color:var(--muted);font-size:.9rem}
-.lesson-guide{padding:9px 12px;border-inline-start:3px solid var(--accent);background:var(--accent-bg);font-size:.9rem}
-.verb-forms{display:grid;grid-template-columns:minmax(6rem,.32fr) minmax(0,1fr);gap:0 14px;margin:12px 0}
-.verb-forms dt,.verb-forms dd{margin:0;padding:10px 0;border-top:1px solid var(--line)}
-.verb-forms dt{font-weight:650}
-.verb-form strong{font-size:1.08rem;color:var(--accent)}
-.verb-form p{margin:5px 0;font-size:.9rem}
-.lesson-example{color:var(--muted)}
-.result header h2{display:inline;font:650 1.85rem/1.25 "Hiragino Mincho ProN","Yu Mincho","Noto Serif CJK JP",serif}
-.result header p{margin:5px 0 0}
-.common{display:inline-block;margin-inline-start:8px;color:var(--accent);font-size:.78rem}
-.reading{font-size:1rem;color:var(--muted)}
-.variants{font-size:.85rem}
-.definitions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:28px;margin-top:14px}
-.senses h3{margin:0 0 6px;font-size:.8rem;color:var(--muted)}
-.senses ol{margin:0;padding-inline-start:1.5rem}
-.senses li{padding:5px 0;font-size:.95rem}
-.senses p{margin:4px 0;white-space:pre-line}
-.tags{display:flex;flex-wrap:wrap;gap:4px}
-.tag{padding:1px 5px;background:var(--tag);border-radius:4px;font-size:.75rem;color:var(--muted)}
-.restrictions,.example{font-size:.85rem}
-.example summary{cursor:pointer;color:var(--accent);padding-block:3px}
-footer{margin-top:24px;padding-top:15px;border-top:1px solid var(--line);font-size:.875rem}
-.visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-@media(max-width:620px){main{padding-inline:18px}.definitions{grid-template-columns:1fr;row-gap:12px}.modes button{padding-inline:11px}}
-
-.dictionary-nav{display:flex;gap:4px;max-width:904px;margin:18px auto 0;padding:0 22px}
-.dictionary-nav button,.book-filters button{background:transparent;font-size:.88rem}
-.dictionary-nav button[aria-pressed=true],.book-filters button[aria-pressed=true]{background:var(--accent-bg);color:var(--accent);border-color:var(--accent);font-weight:650}
+.masthead{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:58px;border-bottom:1px solid var(--line);padding:10px max(20px,calc((100% - 1060px)/2));font-size:.88rem;background:var(--surface)}
+.masthead>a{color:var(--ink);font-weight:700;text-decoration:none}.masthead a>span,.offline,.muted{color:var(--muted)}.offline{white-space:nowrap;font-size:.82rem}
+.dictionary-nav{display:flex;gap:7px;max-width:1060px;margin:18px auto 0;padding:0 24px}
+.dictionary-nav button,.book-filters button{background:transparent;border-color:transparent;font-size:.88rem}
+.dictionary-nav button[aria-pressed=true],.book-filters button[aria-pressed=true]{background:var(--accent-soft);color:var(--accent);border-color:transparent;font-weight:650}
 #book-count{display:inline-grid;place-items:center;min-width:1.6em;height:1.6em;margin-inline-start:3px;border-radius:1em;background:var(--tag);font-size:.78em}
-.book-heading{display:flex;justify-content:space-between;align-items:end;gap:16px;margin-bottom:20px}
-.book-heading h1{font:650 clamp(2rem,5vw,3rem)/1.2 "Hiragino Mincho ProN","Yu Mincho","Noto Serif CJK JP",serif;margin:8px 0}
-.book-heading p{margin:0}
-.book-actions{display:flex;flex-wrap:wrap;gap:6px;justify-content:end}
-.book-actions #start-review{color:var(--paper);background:var(--accent);border-color:var(--accent)}
-.book-stats{display:flex;flex-wrap:wrap;gap:18px;padding:12px 0;border-block:1px solid var(--line);font-size:.9rem;color:var(--muted)}
-.book-stats strong{margin-inline-start:4px;color:var(--ink);font-variant-numeric:tabular-nums}
-.book-toolbar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:18px 0 6px}
-.book-toolbar>input{min-width:0;flex:1;background:var(--surface);border:1px solid var(--line);border-radius:5px;padding:9px 11px}
-.book-filters{display:flex;gap:5px}
-#book-status{min-height:1.4em;font-size:.86rem}
-#wordbook{list-style:none;margin:0;padding:0}
-.wordbook-meta{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto auto;align-items:start;gap:6px;margin-top:12px}
-.wordbook-meta textarea,.wordbook-meta input{width:100%;min-width:0;background:var(--surface);border:1px solid var(--line);border-radius:4px;padding:7px 9px;font:inherit;font-size:.86rem}
-.word-action{min-height:34px;padding:4px 9px;font-size:.82rem}
-.result>header{position:relative;padding-inline-end:130px}
-.result>header .save-word{position:absolute;inset-inline-end:0;top:0}
-.word-meta{font-size:.8rem;margin:10px 0 0}
-.review{margin:18px 0 26px;padding:18px;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
-.review-top{display:flex;justify-content:space-between;align-items:center;color:var(--muted);font-size:.85rem}
-.review h2{margin:6px 0 0;font:650 2rem/1.25 "Hiragino Mincho ProN","Yu Mincho","Noto Serif CJK JP",serif}
-.review .reading{margin:3px 0 14px}
-.review .senses{margin:14px 0}
-.rating-row{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}
-.rating-row button[data-rating="again"]{border-color:#a95550}
-.rating-row button[data-rating="easy"]{border-color:var(--accent)}
-@media(max-width:620px){.dictionary-nav{padding-inline:18px}.book-heading{align-items:start;flex-direction:column}.book-actions{justify-content:start}.book-toolbar{align-items:stretch;flex-direction:column}.book-filters button{flex:1}.wordbook-meta{grid-template-columns:1fr 1fr}.wordbook-meta textarea,.wordbook-meta input{grid-column:1/-1}.result>header{padding-inline-end:0}.result>header .save-word{position:static;margin-top:10px}.verb-forms{grid-template-columns:minmax(5rem,.32fr) minmax(0,1fr);gap:0 9px}}
-
-.speak-word{min-height:30px;padding:3px 8px;font-size:.78rem}.speak-word:disabled{opacity:.45;cursor:default}
+main{max-width:1060px;margin:auto;padding:28px 24px 52px}
+.intro{margin:0 0 20px}.intro h1,.book-heading h1{font:650 clamp(1.65rem,4vw,2.25rem)/1.25 "Hiragino Mincho ProN","Yu Mincho","Noto Serif CJK JP",serif;margin:4px 0 5px}.intro p{margin:0;color:var(--muted)}.eyebrow{font-size:.7rem;font-weight:700;letter-spacing:.12em;color:var(--muted);margin:0}
+#lookup{padding:16px;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow)}
+.search{display:flex;gap:9px}.search input{min-width:0;width:100%;background:var(--paper);border:1px solid var(--line);border-radius:9px;padding:12px 14px;font-size:1.05rem}.search input:focus{outline:2px solid color-mix(in srgb,var(--accent) 45%,transparent);border-color:var(--accent)}
+.search button{flex:none;color:#fff;background:var(--accent);border-color:var(--accent);font-weight:650;padding-inline:20px}.search button:hover{filter:brightness(1.06)}
+.modes{display:flex;flex-wrap:wrap;gap:4px;margin:12px 0 0}.modes button{font-size:.84rem;background:transparent;border-color:transparent;border-radius:999px;padding:6px 13px;min-height:34px;color:var(--muted)}.modes button[aria-pressed=true]{background:var(--accent-soft);color:var(--accent);font-weight:650}
+#coverage{margin:12px 2px 2px;font-size:.78rem;color:var(--muted)}#status{margin:14px 2px 10px;font-size:.9rem;color:var(--muted);overflow-wrap:anywhere;min-height:1.4em}#results[aria-busy=true]{opacity:.68;transition:opacity .15s}
+#results{list-style:none;padding:0;margin:14px 0 0;display:grid;gap:14px}
+.result{position:relative;overflow-wrap:anywhere;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:20px 22px 22px;box-shadow:var(--shadow)}
+.result>header{position:relative;display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;padding-inline-end:132px}
+.result header h2{font:650 clamp(1.85rem,5vw,2.55rem)/1.2 "Hiragino Mincho ProN","Yu Mincho","Noto Serif CJK JP",serif;margin:0;letter-spacing:.015em}
+.result header p{flex-basis:100%;margin:0}.result header p.reading{font-size:1rem;color:var(--muted);letter-spacing:.04em}.variants{font-size:.82rem;color:var(--muted)}
+.common{display:inline-flex;align-items:center;min-height:24px;padding:2px 8px;border-radius:999px;background:var(--accent-soft);color:var(--accent);font-size:.73rem;font-weight:650;white-space:nowrap}
+.speak-word{min-height:32px;padding:4px 10px;font-size:.78rem;border-radius:999px}.speak-word:disabled{opacity:.45;cursor:default}
+.result>header .save-word{position:absolute;inset-inline-end:0;top:1px;min-height:34px;padding:5px 11px;border-radius:999px;font-size:.78rem;color:var(--accent);background:var(--accent-soft);border-color:transparent}.result>header .save-word:disabled{opacity:.75;cursor:default}
+.definitions{display:grid;grid-template-columns:minmax(0,1fr);gap:0;margin-top:18px;border-top:1px solid var(--line)}
+.senses{padding:14px 0 12px}.senses+.senses{border-top:1px solid var(--line)}.senses h3{margin:0 0 8px;font-size:.78rem;letter-spacing:.02em;color:var(--muted);font-weight:650}.senses ol{margin:0;padding-inline-start:1.8rem}.senses li{padding:3px 0 8px 3px;font-size:.96rem}.senses li::marker{font-weight:650;color:var(--accent);font-variant-numeric:tabular-nums}.senses p{margin:5px 0;white-space:pre-line;line-height:1.65}.tags{display:flex;flex-wrap:wrap;gap:4px;margin:0 0 4px}.tag{padding:2px 8px;background:var(--tag);border-radius:999px;font-size:.72rem;color:var(--muted)}.restrictions,.example{font-size:.82rem;color:var(--muted)}.example{margin-top:6px}.example summary{cursor:pointer;color:var(--accent);padding:5px 0;font-size:.82rem;font-weight:600}.example a{font-size:.77rem}
+.verb-lesson{margin-top:8px;border-top:1px solid var(--line);padding-top:12px}.verb-lesson>summary{cursor:pointer;font-weight:650;color:var(--accent)}.lesson-intro{color:var(--muted);font-size:.88rem}.lesson-guide{padding:10px 13px;border-radius:8px;background:var(--accent-soft);font-size:.88rem}.verb-forms{display:grid;grid-template-columns:minmax(7rem,.3fr) minmax(0,1fr);gap:0 16px;margin:12px 0}.verb-forms dt,.verb-forms dd{margin:0;padding:10px 0;border-top:1px solid var(--line)}.verb-forms dt{font-size:.88rem;font-weight:650;color:var(--muted)}.verb-form strong{font-size:1.08rem;color:var(--accent)}.verb-form p{margin:5px 0;font-size:.88rem}.lesson-example{color:var(--muted)}
+#more{display:block;margin:18px auto 0;color:var(--accent);background:transparent;border-color:var(--line);min-width:180px}
+footer{margin:28px auto 0;max-width:1060px;padding:18px 24px 32px;border-top:1px solid var(--line);font-size:.86rem;color:var(--muted)}footer details>summary{cursor:pointer;color:var(--ink);font-weight:600}.pos-guide{display:grid;grid-template-columns:minmax(9rem,.3fr) minmax(0,1fr);gap:6px 16px;margin:14px 0}.pos-guide dt{font-weight:650;color:var(--ink)}.pos-guide dd{margin:0}
+.visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.book-heading{display:flex;justify-content:space-between;align-items:end;gap:16px;margin-bottom:20px}.book-heading p{margin:0}.book-actions{display:flex;flex-wrap:wrap;gap:6px;justify-content:end}.book-actions #start-review{color:#fff;background:var(--accent);border-color:var(--accent)}.book-stats{display:flex;flex-wrap:wrap;gap:18px;padding:12px 0;border-block:1px solid var(--line);font-size:.9rem;color:var(--muted)}.book-stats strong{margin-inline-start:4px;color:var(--ink);font-variant-numeric:tabular-nums}.book-toolbar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:18px 0 6px}.book-toolbar>input{min-width:0;flex:1;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:10px 12px}.book-filters{display:flex;gap:5px}#book-status{min-height:1.4em;font-size:.86rem}#wordbook{list-style:none;margin:0;padding:0}.wordbook-meta{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto auto;align-items:start;gap:6px;margin-top:12px}.wordbook-meta textarea,.wordbook-meta input{width:100%;min-width:0;background:var(--paper);border:1px solid var(--line);border-radius:7px;padding:8px 9px;font:inherit;font-size:.86rem}.word-action{min-height:34px;padding:5px 10px;font-size:.82rem}.word-meta{font-size:.8rem;margin:10px 0 0}
+.review{margin:18px 0 26px;padding:22px;border:1px solid var(--line);border-radius:12px;background:var(--surface);box-shadow:var(--shadow)}.review-top{display:flex;justify-content:space-between;align-items:center;color:var(--muted);font-size:.85rem}.review h2{margin:8px 0 0;font:650 2rem/1.25 "Hiragino Mincho ProN","Yu Mincho","Noto Serif CJK JP",serif}.review .reading{margin:3px 0 14px;color:var(--muted)}.review .senses{margin:14px 0}.rating-row{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}.rating-row button[data-rating="again"]{border-color:#a95550}.rating-row button[data-rating="easy"]{border-color:var(--accent)}
+@media(max-width:700px){.dictionary-nav{padding-inline:18px}main{padding:22px 16px 38px}#lookup{padding:12px;border-radius:10px}.search{gap:6px}.search input{padding:11px 10px;font-size:1rem}.search button{padding-inline:14px}.modes{gap:2px}.modes button{padding-inline:10px}.result{padding:17px 15px 18px;border-radius:10px}.result>header{padding-inline-end:0}.result>header .save-word{position:static;margin-inline-start:auto}.result header h2{font-size:2rem}.definitions{margin-top:14px}.senses{padding-block:12px 9px}.verb-forms{grid-template-columns:minmax(5.2rem,.34fr) minmax(0,1fr);gap:0 10px}.book-heading{align-items:start;flex-direction:column}.book-actions{justify-content:start}.book-toolbar{align-items:stretch;flex-direction:column}.book-filters button{flex:1}.wordbook-meta{grid-template-columns:1fr 1fr}.wordbook-meta textarea,.wordbook-meta input{grid-column:1/-1}footer{padding-inline:18px}.pos-guide{grid-template-columns:minmax(6rem,.35fr) minmax(0,1fr);gap:6px 10px}}
+@media(max-width:390px){.masthead{padding-inline:14px}.offline{font-size:.76rem}.dictionary-nav{margin-top:12px;padding-inline:14px}main{padding-inline:12px}.result>header .save-word{width:100%;margin:8px 0 0}.search button{padding-inline:11px}.modes button{padding-inline:8px;font-size:.8rem}}
