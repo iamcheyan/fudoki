@@ -50,6 +50,9 @@ async function run() {
   const manifestReadback = await popup.evaluate(() => chrome.runtime.getManifest());
   assert.match(manifestReadback.name, /日本語のテキスト解析/);
   assert.equal(manifestReadback.options_ui.page, 'extension/options.html');
+  if (process.env.FUDOKI_POPUP_SCREENSHOT) await popup.screenshot({ path:process.env.FUDOKI_POPUP_SCREENSHOT });
+  assert.equal(await popup.locator('#site').getAttribute('role'), 'switch', 'single-site automatic display is a switch');
+  assert.deepEqual(await popup.locator('#all-sites-mode option').evaluateAll(nodes => nodes.map(node => node.value)), ['off', 'direct', 'icon']);
   const secondary = await context.newPage();
   for (const [path, heading] of [['sync.html', 'GitHub 双方向同期'], ['backup.html', 'GitHub バックアップと復元']]) {
     await secondary.goto(new URL(path, popup.url()).href);
@@ -459,9 +462,15 @@ async function run() {
   await select();
   assert.equal(await card.count(), 0, 'must not auto-open after disabling site');
   await iconMode.click();
-  await popup.locator('#all-sites').click();
-  await popup.locator('#all-sites[aria-pressed="true"]').waitFor();
+  assert.deepEqual(await popup.locator('#all-sites-mode option').evaluateAll(nodes => nodes.map(node => node.value)), ['off', 'direct', 'icon']);
+  await popup.locator('#all-sites-mode').selectOption('icon');
+  assert.equal(await popup.locator('#all-sites-mode').inputValue(), 'icon');
+  await setSite(false);
   await page.bringToFront();
+  await page.reload();
+  await select();
+  assert.equal(await card.count(), 0, 'the site switch excludes this site while all-sites mode is active');
+  await setSite(true);
   await page.reload();
   await select();
   const globalToolbar = page.locator('#fudoki-selection-toolbar');
@@ -470,6 +479,11 @@ async function run() {
   await page.mouse.click(iconBounds.x + iconBounds.width / 2, iconBounds.y + iconBounds.height / 2);
   await card.waitFor({ state: 'visible' });
   assert.match((await snapshot()).children.map(toText).join(''), /日本語.*勉強.*ます/);
+  await popup.locator('#all-sites-mode').selectOption('off');
+  await popup.locator('#all-status').getByText('全サイトでの自動表示をオフにしました。').waitFor();
+  await card.waitFor({ state:'detached' });
+  const savedSites = await popup.evaluate(async () => (await chrome.storage.local.get('fudoki:sites'))['fudoki:sites'] || []);
+  assert.equal(savedSites.includes('*://*/*'), false, 'Off removes the all-sites scope');
   const shortcut = await popup.evaluate(() => chrome.commands.getAll());
   assert.ok(shortcut.some(command => command.name === 'open-wordbook' && command.shortcut === 'Ctrl+Shift+Y'));
   assert.equal(await worker.evaluate(() => chrome.commands.onCommand.hasListeners()), true);

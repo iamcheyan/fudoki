@@ -7,8 +7,8 @@
   <section aria-labelledby="site-heading">
     <h2 id="site-heading">選択テキストの解析</h2>
     <p>日本語・英語を選ぶと、表示設定に応じてカードを開きます。手動で開くときは右クリックメニューの「Fudoki：選択テキストを調べる」を選びます。</p>
-    <button id="site" type="button" disabled>サイトを確認中…</button>
-    <div class="global-auto"><button id="all-sites" type="button" aria-pressed="false">すべてのサイトで選択時に表示</button><p id="all-status" role="status"></p></div>
+    <label class="site-toggle"><span>このサイトの自動表示</span><button id="site" type="button" role="switch" aria-label="このサイトの自動表示" aria-checked="false" disabled><span></span></button></label>
+    <div class="global-auto"><label for="all-sites-mode">すべてのサイトでの動作</label><select id="all-sites-mode" disabled><option value="off">表示しない</option><option value="direct">選択したら直接表示</option><option value="icon">選択したらアイコンを表示、クリックで開く</option></select><p id="all-status" role="status"></p></div>
     <p id="status" role="status"></p>
   </section>
   <section aria-labelledby="library-heading">

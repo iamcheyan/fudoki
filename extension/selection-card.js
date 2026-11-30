@@ -2,10 +2,10 @@
   if (globalThis.fudokiLoaded || window !== window.top) return;
   globalThis.fudokiLoaded = true;
   const api = globalThis.browser ?? globalThis.chrome;
-  const key = 'fudoki:sites', site = `${location.protocol}//${location.hostname}/*`;
+  const key = 'fudoki:sites', blockedKey = 'fudoki:blockedSites', site = `${location.protocol}//${location.hostname}/*`;
   const preferences = globalThis.FudokiCardPreferences;
   let display = preferences.defaults, preferencesChanged = false, renderReading;
-  let enabled = false, changed = false, host, toolbarHost, timer, placeCard, placeToolbar, lastReading;
+  let enabled = false, changed = false, blockedChanged = false, sitePatterns = [], blockedSites = [], host, toolbarHost, timer, placeCard, placeToolbar, lastReading;
   function close() { host?.remove(); toolbarHost?.remove(); host = null; toolbarHost = null; placeCard = null; placeToolbar = null; renderReading = null; }
   const gap = 10;
   const panelCss = `
@@ -58,9 +58,8 @@
   let panelStyles;
   try { panelStyles = new CSSStyleSheet(); panelStyles.replaceSync(panelCss); }
   catch { panelStyles = undefined; }
-  function update(sites) {
-    const patterns = Array.isArray(sites) ? sites : [];
-    enabled = patterns.includes(site) || patterns.includes('*://*/*');
+  function update() {
+    enabled = !blockedSites.includes(site) && (sitePatterns.includes(site) || sitePatterns.includes('*://*/*'));
     if (!enabled) { lastReading = undefined; close(); }
   }
   function updateDisplay(value) {
@@ -70,11 +69,14 @@
   }
   api.storage.onChanged.addListener((changes, area) => {
     if (area !== 'local') return;
-    if (changes[key]) { changed = true; update(changes[key].newValue); }
+    if (changes[key]) { changed = true; sitePatterns = Array.isArray(changes[key].newValue) ? changes[key].newValue : []; update(); }
+    if (changes[blockedKey]) { blockedChanged = true; blockedSites = Array.isArray(changes[blockedKey].newValue) ? changes[blockedKey].newValue : []; update(); }
     if (changes[preferences.key]) { preferencesChanged = true; updateDisplay(changes[preferences.key].newValue); }
   });
-  api.storage.local.get([key, preferences.key]).then((data) => {
-    if (!changed) update(data[key]);
+  api.storage.local.get([key, blockedKey, preferences.key]).then((data) => {
+    if (!changed) sitePatterns = Array.isArray(data[key]) ? data[key] : [];
+    if (!blockedChanged) blockedSites = Array.isArray(data[blockedKey]) ? data[blockedKey] : [];
+    update();
     if (!preferencesChanged) updateDisplay(data[preferences.key]);
   }).catch(() => {});
   const editable = (node) => (node?.nodeType === 1 ? node : node?.parentElement)?.closest('input,textarea,select,[contenteditable]:not([contenteditable="false"]),[role="textbox"]');

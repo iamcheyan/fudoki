@@ -5,6 +5,7 @@
   const MENU = 'fudoki-reading';
   const TEXTS = 'fudoki:texts';
   const SITES = 'fudoki:sites';
+  const BLOCKED_SITES = 'fudoki:blockedSites';
   const ALL_SITES = '*://*/*';
   const ALL_SITE_ORIGINS = ['http://*/*', 'https://*/*'];
   const MAX_LENGTH = 12000;
@@ -72,7 +73,7 @@
     if (sites.includes(ALL_SITES) && await api.permissions.contains({ origins: ALL_SITE_ORIGINS })) {
       matches.push(ALL_SITES);
     } else {
-      if (sites.includes(ALL_SITES)) await api.storage.local.set({ [SITES]: sites.filter(site => site !== ALL_SITES) });
+      if (sites.includes(ALL_SITES)) await api.storage.local.set({ [SITES]: sites.filter(site => site !== ALL_SITES), [BLOCKED_SITES]: [] });
       for (const pattern of sites) {
         if (validPattern(pattern) && await api.permissions.contains({ origins: [pattern] })) matches.push(pattern);
       }
@@ -195,7 +196,9 @@
             return { ok: false, error: 'すべてのサイトへのアクセスが許可されていません。' };
           }
           const sites = (await api.storage.local.get(SITES))[SITES] ?? [];
-          await api.storage.local.set({ [SITES]: message.enabled ? [...new Set([...sites, ALL_SITES])] : sites.filter(site => site !== ALL_SITES) });
+          const changes = { [SITES]: message.enabled ? [...new Set([...sites, ALL_SITES])] : sites.filter(site => site !== ALL_SITES) };
+          if (!message.enabled) changes[BLOCKED_SITES] = [];
+          await api.storage.local.set(changes);
           // Scope automatic behavior with the setting; don't remove grants used by site mode or sync.
           await syncSites();
           if (message.enabled && Number.isInteger(message.tabId)) {
@@ -210,7 +213,14 @@
           const tab = await api.tabs.get(message.tabId);
           const pattern = patternFor(httpUrl(tab.url));
           if (!validPattern(pattern) || pattern !== message.pattern) return { ok: false, error: 'ページが切り替わりました。Fudoki を開き直してください。' };
-          const sites = (await api.storage.local.get(SITES))[SITES] ?? [];
+          const stored = await api.storage.local.get([SITES, BLOCKED_SITES]);
+          const sites = Array.isArray(stored[SITES]) ? stored[SITES] : [];
+          const blocked = Array.isArray(stored[BLOCKED_SITES]) ? stored[BLOCKED_SITES] : [];
+          const allSitesEnabled = sites.includes(ALL_SITES) && await api.permissions.contains({ origins: ALL_SITE_ORIGINS });
+          if (allSitesEnabled) {
+            await api.storage.local.set({ [BLOCKED_SITES]: message.enabled ? blocked.filter(site => site !== pattern) : [...new Set([...blocked, pattern])] });
+            return { ok:true };
+          }
           if (message.enabled && !await api.permissions.contains({ origins: [pattern] })) return { ok: false, error: 'サイトへのアクセスが許可されていません。' };
           await api.storage.local.set({ [SITES]: message.enabled ? [...new Set([...sites, pattern])] : sites.filter((site) => site !== pattern) });
           await syncSites();

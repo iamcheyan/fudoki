@@ -2,11 +2,14 @@
   const api = globalThis.browser ?? globalThis.chrome;
   const button = document.querySelector('#site');
   const status = document.querySelector('#status');
-  const allButton = document.querySelector('#all-sites');
+  const allModeSelect = document.querySelector('#all-sites-mode');
   const allStatus = document.querySelector('#all-status');
   const siteKey = 'fudoki:sites';
+  const blockedSiteKey = 'fudoki:blockedSites';
+  const displayKey = 'fudoki:cardDisplay';
   const allSite = '*://*/*';
   const allSiteOrigins = ['http://*/*', 'https://*/*'];
+  let activeTab, activePattern, globalEnabled = false, siteEnabled = false, currentMode = 'direct';
   const textKey = 'fudoki:texts';
 
   function renderRecent(docs) {
@@ -36,54 +39,88 @@
     if (area === 'local' && changes[textKey]) renderRecent(changes[textKey].newValue);
   });
 
-  async function setupAllSites(tab) {
-    if (!allButton) return;
-    let enabled = ((await api.storage.local.get(siteKey))[siteKey] ?? []).includes(allSite) && await api.permissions.contains({ origins: allSiteOrigins });
-    const update = () => { allButton.textContent = enabled ? 'すべてのサイトでの表示をオフにする' : 'すべてのサイトで選択時に表示'; allButton.setAttribute('aria-pressed', String(enabled)); allButton.disabled = false; };
-    update();
-    allButton.addEventListener('click', async () => {
-      allButton.disabled = true; allStatus.textContent = '';
-      try {
-        if (!enabled && !await api.permissions.contains({ origins: allSiteOrigins }) && !await api.permissions.request({ origins: allSiteOrigins })) { allStatus.textContent = 'サイトへのアクセスが許可されていません。'; return; }
-        const result = await api.runtime.sendMessage({ type:'fudoki:set-all-sites', tabId:tab?.id, enabled:!enabled });
-        if (!result?.ok) throw new Error(result?.error || '自動表示を変更できませんでした。');
-        enabled = !enabled; allStatus.textContent = enabled ? 'すべてのサイトで選択時のカードをオンにしました。' : 'すべてのサイトでの自動表示をオフにしました。';
-      } catch (error) { allStatus.textContent = error.message || '自動表示を変更できませんでした。'; }
-      finally { update(); }
-    });
+  async function readDisplay() {
+    const stored = (await api.storage.local.get(displayKey))[displayKey] ?? {};
+    return { ...stored, selectionMode:['icon','direct','off'].includes(stored.selectionMode) ? stored.selectionMode : 'direct' };
   }
-  async function setupSite() {
-    const [tab] = await api.tabs.query({ active: true, currentWindow: true });
-    await setupAllSites(tab);
-    const url = tab?.url ? new URL(tab.url) : null;
-    if (!url || !/^https?:$/.test(url.protocol)) {
-      button.textContent = 'このページでは選択テキストを解析できません';
-      return;
-    }
-    const pattern = `${url.protocol}//${url.hostname}/*`;
-    const request = { origins: [pattern] };
-    let enabled = ((await api.storage.local.get(siteKey))[siteKey] ?? []).includes(pattern) && await api.permissions.contains(request);
-    const update = () => {
-      button.textContent = enabled ? 'このサイトの自動表示をオフにする' : 'このサイトの自動表示をオンにする';
-      button.setAttribute('aria-pressed', String(enabled));
-      button.disabled = false;
-    };
-    update();
-    button.addEventListener('click', async () => {
-      button.disabled = true;
-      status.textContent = '';
-      try {
-        if (!enabled && !await api.permissions.request(request)) {
-          status.textContent = 'サイトへのアクセスが許可されていません。右クリックメニューからは引き続き利用できます。';
-          return;
+  async function writeDisplayMode(mode) {
+    const display = await readDisplay();
+    await api.storage.local.set({ [displayKey]: { ...display, selectionMode:mode } });
+  }
+  async function refreshSiteState() {
+    if (!activePattern) return;
+    const [stored, globalPermission, sitePermission] = await Promise.all([
+      api.storage.local.get([siteKey, blockedSiteKey]),
+      api.permissions.contains({ origins:allSiteOrigins }),
+      api.permissions.contains({ origins:[activePattern] })
+    ]);
+    const sites = Array.isArray(stored[siteKey]) ? stored[siteKey] : [];
+    const blocked = Array.isArray(stored[blockedSiteKey]) ? stored[blockedSiteKey] : [];
+    globalEnabled = sites.includes(allSite) && globalPermission;
+    siteEnabled = globalEnabled ? !blocked.includes(activePattern) : sites.includes(activePattern) && sitePermission;
+    const display = await readDisplay(); currentMode = display.selectionMode;
+    button.setAttribute('aria-checked', String(siteEnabled));
+    button.disabled = currentMode === 'off';
+    button.title = currentMode === 'off' ? '表示設定で自動表示が無効です' : '';
+  }
+  async function setupAllSites() {
+    const stored = await api.storage.local.get(siteKey);
+    const sites = Array.isArray(stored[siteKey]) ? stored[siteKey] : [];
+    globalEnabled = sites.includes(allSite) && await api.permissions.contains({ origins:allSiteOrigins });
+    const display = await readDisplay(); currentMode = display.selectionMode;
+    allModeSelect.value = globalEnabled && currentMode !== 'off' ? currentMode : 'off';
+    allModeSelect.disabled = false;
+  }
+  allModeSelect.addEventListener('change', async () => {
+    const requestedMode = allModeSelect.value;
+    const permissionRequest = requestedMode === 'off' ? Promise.resolve(true) : api.permissions.request({ origins:allSiteOrigins });
+    allModeSelect.disabled = true; allStatus.textContent = '';
+    try {
+      if (requestedMode === 'off') {
+        if (globalEnabled) {
+          const result = await api.runtime.sendMessage({ type:'fudoki:set-all-sites', tabId:activeTab?.id, enabled:false });
+          if (!result?.ok) throw new Error(result?.error || '全サイトの自動表示を停止できませんでした。');
         }
-        const result = await api.runtime.sendMessage({ type: 'fudoki:set-site', tabId: tab.id, pattern, enabled: !enabled });
-        if (!result?.ok) { status.textContent = result?.error || 'サイトの設定を更新できませんでした。'; return; }
-        enabled = !enabled;
-        status.textContent = result.reload ? '自動表示をオンにしました。ページを再読み込みしてください。' : enabled ? `${url.hostname} で自動表示をオンにしました。` : '自動表示をオフにしました。右クリックメニューからは引き続き利用できます。';
-      } catch { status.textContent = 'サイトの設定を更新できませんでした。'; }
-      finally { update(); }
+        globalEnabled = false;
+        allStatus.textContent = '全サイトでの自動表示をオフにしました。';
+      } else {
+        if (!await permissionRequest) throw new Error('サイトへのアクセスが許可されていません。');
+        await writeDisplayMode(requestedMode);
+        const result = await api.runtime.sendMessage({ type:'fudoki:set-all-sites', tabId:activeTab?.id, enabled:true });
+        if (!result?.ok) throw new Error(result?.error || '全サイトの自動表示を変更できませんでした。');
+        globalEnabled = true; currentMode = requestedMode;
+        allStatus.textContent = requestedMode === 'direct' ? '全サイトで選択後にカードを表示します。' : '全サイトで選択後にアイコンを表示します。アイコンを押すとカードが開きます。';
+      }
+      await refreshSiteState();
+    } catch (error) {
+      allStatus.textContent = error.message || '自動表示を変更できませんでした。';
+      await setupAllSites();
+    } finally { allModeSelect.disabled = false; }
+  });
+  async function setupSite() {
+    [activeTab] = await api.tabs.query({ active:true, currentWindow:true });
+    const url = activeTab?.url ? new URL(activeTab.url) : null;
+    if (!url || !/^https?:$/.test(url.protocol)) {
+      button.setAttribute('aria-checked','false'); button.disabled = true;
+      status.textContent = 'このページでは選択テキストを解析できません。';
+      await setupAllSites(); return;
+    }
+    activePattern = `${url.protocol}//${url.hostname}/*`;
+    await Promise.all([setupAllSites(), refreshSiteState()]);
+    button.addEventListener('click', async () => {
+      const next = !siteEnabled;
+      const permissionRequest = !globalEnabled && next ? api.permissions.request({ origins:[activePattern] }) : Promise.resolve(true);
+      button.disabled = true; status.textContent = '';
+      try {
+        if (!await permissionRequest) throw new Error('サイトへのアクセスが許可されていません。右クリックメニューからは引き続き利用できます。');
+        await refreshSiteState();
+        const result = await api.runtime.sendMessage({ type:'fudoki:set-site', tabId:activeTab.id, pattern:activePattern, enabled:next });
+        if (!result?.ok) throw new Error(result?.error || 'このサイトの設定を更新できませんでした。');
+        await refreshSiteState();
+        status.textContent = siteEnabled ? `${url.hostname} で自動表示をオンにしました。` : 'このサイトの自動表示をオフにしました。右クリックメニューからは引き続き利用できます。';
+      } catch (error) { status.textContent = error.message || 'このサイトの設定を更新できませんでした。'; }
+      finally { await refreshSiteState(); }
     });
   }
-  setupSite().catch(() => { button.textContent = '現在のサイトを確認できませんでした'; });
+  setupSite().catch(() => { button.disabled = true; status.textContent = '現在のサイトを確認できませんでした。'; });
 })();
