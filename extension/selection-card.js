@@ -5,8 +5,8 @@
   const key = 'fudoki:sites', site = `${location.protocol}//${location.hostname}/*`;
   const preferences = globalThis.FudokiCardPreferences;
   let display = preferences.defaults, preferencesChanged = false, renderReading;
-  let enabled = false, changed = false, host, timer, placeCard, lastReading;
-  function close() { host?.remove(); host = null; placeCard = null; renderReading = null; }
+  let enabled = false, changed = false, host, toolbarHost, timer, placeCard, lastReading;
+  function close() { host?.remove(); toolbarHost?.remove(); host = null; toolbarHost = null; placeCard = null; renderReading = null; }
   const gap = 10;
   const panelCss = `
     article{box-sizing:border-box;display:flex;flex-direction:column;max-height:var(--available);
@@ -40,9 +40,9 @@
     .word[data-pos=名詞]{--pos-color:#4b9167}.word[data-pos=動詞]{--pos-color:#5681c7}
     .word[data-pos=形容詞]{--pos-color:#b87b3e}.word[data-pos=副詞]{--pos-color:#9b72b8}
     .word[data-pos=助詞],.word[data-pos=助動詞]{--pos-color:#ba6561}.word[data-pos=感動詞]{--pos-color:#a68943}
+    button.word{border:0;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--pos-color) 58%,transparent);border-radius:3px;padding:1px 4px}
     .word[aria-expanded=true]{background:var(--button)}
-    .pos-label{display:inline-block;margin-inline-start:.32em;white-space:nowrap;color:var(--muted);font-size:.78em}
-    .pos-dot{display:inline-block;width:.45em;height:.45em;border-radius:50%;background:var(--pos-color);vertical-align:.12em;margin-inline-end:.25em}
+    .pos-label,.pos-dot{display:none}
     .token-detail{padding:3px 0}
     .token-detail-heading{justify-content:space-between;align-items:start;padding:0;gap:8px;margin-bottom:5px}
     .token-detail h2{font-size:1.1em;line-height:1.45;margin:0}
@@ -209,22 +209,41 @@
           word.classList.add('romaji-right'); word.append(romajiLabel);
         }
       }
-      if (display.detailed) {
-        const label = element('span'); label.className = 'pos-label';
-        const dot = element('span'); dot.className = 'pos-dot'; dot.setAttribute('aria-hidden','true');
-        label.append(dot, pos || '未分類'); word.append(label);
-      }
       append(word);
     }
     appendPlain(text.slice(cursor));
     reading.replaceChildren(output);
+  }
+  function showToolbar() {
+    const selection = getSelection();
+    if (!selection?.rangeCount || selection.isCollapsed) return;
+    const text = selection.toString().trim();
+    if (!/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(text)) return;
+    toolbarHost?.remove();
+    const range = selection.getRangeAt(0).cloneRange();
+    const host = toolbarHost = element('div');
+    host.id = 'fudoki-selection-toolbar';
+    Object.assign(host.style, { all:'initial', position:'fixed', zIndex:'2147483647', display:'block' });
+    const shadow = host.attachShadow({mode:'closed'});
+    const css = `button{display:grid;place-items:center;width:36px;height:36px;padding:0;border:1px solid #d7d4cc;border-radius:8px;background:#faf9f6;color:#272522;box-shadow:0 3px 12px #0003;cursor:pointer}button:hover{background:#eeece6}button:focus-visible{outline:2px solid #5e6ad2;outline-offset:2px}svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}@media(prefers-color-scheme:dark){button{background:#171716;color:#f4f0e9;border-color:#41403d}button:hover{background:#2b2a27}}`;
+    shadow.append(element('style', css));
+    const button = iconButton('Fudoki で選択テキストを解析','M4 5h16v14H4zM8 9h8M8 12h5M8 15h3');
+    shadow.append(button);
+    button.addEventListener('pointerdown', event => { if (event.isTrusted) event.preventDefault(); });
+    button.addEventListener('click', event => { if (event.isTrusted && toolbarHost === host) show(); });
+    document.documentElement.append(host);
+    const rect = range.getBoundingClientRect();
+    const width = document.documentElement.clientWidth || innerWidth;
+    const x = Math.max(8, Math.min(width - 44, rect.left + rect.width / 2 - 18));
+    const y = rect.top >= 48 ? rect.top - 44 : Math.min(innerHeight - 44, rect.bottom + 8);
+    Object.assign(host.style, { left:`${x}px`, top:`${Math.max(8,y)}px`, width:'36px', height:'36px' });
   }
   function show() {
     const selection = getSelection();
     if (!selection?.rangeCount || selection.isCollapsed || editable(document.activeElement) || editable(selection.anchorNode) || editable(selection.focusNode)) return;
     const text = selection.toString().trim();
     if (!/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(text)) return;
-    close();
+    host?.remove(); host = null; toolbarHost?.remove(); toolbarHost = null; placeCard = null; renderReading = null;
     const range = selection.getRangeAt(0).cloneRange();
     const card = host = element('div'); card.id = 'fudoki-selection-card';
     Object.assign(card.style, { all:'initial', position:'fixed', zIndex:'2147483647', display:'block' });
@@ -359,16 +378,16 @@
     }).catch(() => showAnalysisError('テキストを解析できませんでした。ページを再読み込みしてください。'));
   }
   function schedule(event) {
-    if (!event.isTrusted || !enabled || event.composedPath().includes(host) || editable(event.target)) return;
+    if (!event.isTrusted || !enabled || event.composedPath().includes(host) || event.composedPath().includes(toolbarHost) || editable(event.target)) return;
     if (event.type === 'pointerup' ? event.button !== 0 : !event.shiftKey && event.key !== 'Shift') return;
     // Let the browser finish updating the selection, without a fixed delay.
-    clearTimeout(timer); timer = setTimeout(() => { if (enabled) show(); }, 0);
+    clearTimeout(timer); timer = setTimeout(() => { if (enabled) { if (display.selectionToolbar) showToolbar(); else show(); } }, 0);
   }
   window.addEventListener('resize', () => placeCard?.());
   window.addEventListener('scroll', (event) => { if (host && !event.composedPath().includes(host)) placeCard?.(); }, {capture:true, passive:true});
   document.addEventListener('pointerup',schedule,true);
   document.addEventListener('keyup',schedule,true);
   document.addEventListener('keydown',(event) => { if (event.isTrusted && event.key === 'Escape') { clearTimeout(timer); close(); } },true);
-  document.addEventListener('pointerdown',(event) => { if (event.isTrusted && host && event.button === 0 && !event.composedPath().includes(host)) close(); },true);
+  document.addEventListener('pointerdown',(event) => { if (event.isTrusted && (host || toolbarHost) && event.button === 0 && !event.composedPath().includes(host) && !event.composedPath().includes(toolbarHost)) close(); },true);
   api.runtime.onMessage.addListener((message) => { if (message?.type === 'fudoki:show-selection') show(); });
 })();

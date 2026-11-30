@@ -100,8 +100,11 @@ async function run() {
   // and physical clicks for the actual (trusted-event-only) save interaction.
   const cdp = await context.newCDPSession(page);
   await cdp.send('DOM.enable', { includeWhitespace: 'all' });
-  const findNode = (node, predicate) => predicate(node) ? node : [...(node.children ?? []), ...(node.shadowRoots ?? [])]
-    .map((child) => findNode(child, predicate)).find(Boolean);
+  const findNode = (node, predicate) => {
+    if (!node) return undefined;
+    if (predicate(node)) return node;
+    return [...(node.children ?? []), ...(node.shadowRoots ?? [])].map((child) => findNode(child, predicate)).find(Boolean);
+  };
   async function snapshot() {
     const tree = (await cdp.send('DOM.getDocument', { depth: -1, pierce: true })).root;
     const host = findNode(tree, (n) => n.attributes?.some((value, i) => value === 'id' && n.attributes[i + 1] === 'fudoki-selection-card'));
@@ -157,7 +160,7 @@ async function run() {
   const styleOf = async (node) => {
     const { object } = await cdp.send('DOM.resolveNode', { nodeId: node.nodeId });
     const { result } = await cdp.send('Runtime.callFunctionOn', { objectId: object.objectId,
-      functionDeclaration: `function () { const s = getComputedStyle(this); return { font: s.fontSize, letter: s.letterSpacing, word: s.wordSpacing, scroll: this.scrollWidth, width: this.clientWidth }; }`, returnByValue: true });
+      functionDeclaration: `function () { const s = getComputedStyle(this); return { font: s.fontSize, letter: s.letterSpacing, word: s.wordSpacing, boxShadow: s.boxShadow, scroll: this.scrollWidth, width: this.clientWidth }; }`, returnByValue: true });
     return result.value;
   };
   const defaultStyle = await styleOf(readingArea);
@@ -198,6 +201,24 @@ async function run() {
     }
     assert.fail('card did not update after the display setting changed');
   }
+  const toolbar = options.getByRole('switch', { name: '選択テキストにアイコンを表示' });
+  await toolbar.click();
+  await page.keyboard.press('Escape');
+  await card.waitFor({ state: 'detached' });
+  await select();
+  await page.locator('#fudoki-selection-toolbar').waitFor({ state: 'visible', timeout: 3000 });
+  const toolbarTree = (await cdp.send('DOM.getDocument', { depth: -1, pierce: true })).root;
+  const toolbarButton = findNode(toolbarTree, node => node.nodeName === 'BUTTON' && node.attributes?.some((attr, i) => attr === 'aria-label' && node.attributes[i + 1] === 'Fudoki で選択テキストを解析'));
+  assert.ok(toolbarButton, 'selection toolbar icon appears above selected text');
+  assert.equal(await card.count(), 0, 'toolbar mode waits for the icon click');
+  const { model: { border: toolbarBox } } = await cdp.send('DOM.getBoxModel', { nodeId: toolbarButton.nodeId });
+  await page.mouse.click((toolbarBox[0] + toolbarBox[4]) / 2, (toolbarBox[1] + toolbarBox[5]) / 2);
+  await card.waitFor({ state: 'visible' });
+  await page.keyboard.press('Escape');
+  await card.waitFor({ state: 'detached' });
+  await toolbar.click();
+  await select();
+  await card.waitFor({ state: 'visible' });
   const detailed = options.getByRole('switch', { name: '詳しい分かち書き' });
   assert.equal(await detailed.getAttribute('aria-checked', { timeout: 3000 }), 'false');
   assert.equal(findNode(await snapshot(), (n) => n.nodeName === 'BUTTON' && hasClass(n, 'word')), undefined);
@@ -206,7 +227,9 @@ async function run() {
   await detailed.click();
   const rich = await waitForReading((n) => findNode(n, (item) => item.nodeName === 'BUTTON' && hasClass(item, 'word') && toText(item).includes('行った')));
   const verb = findNode(rich, (n) => n.nodeName === 'BUTTON' && hasClass(n, 'word') && toText(n).includes('行った'));
-  assert.match(toText(verb), /動詞/);
+  assert.doesNotMatch(toText(verb), /名詞|動詞|形容詞|助詞/);
+  assert.equal(findNode(verb, (node) => hasClass(node, 'pos-label')), undefined);
+  assert.match((await styleOf(verb)).boxShadow, /inset/);
   const { model: { border: verbBox } } = await cdp.send('DOM.getBoxModel', { nodeId: verb.nodeId });
   await page.bringToFront();
   await context.setOffline(true);
@@ -244,18 +267,19 @@ async function run() {
   const rtNode = (node) => findNode(node, (n) => n.nodeName === 'RT' && toText(n) === 'にほんご');
   const rubyCard = await waitForReading((node) => rtNode(node) && toText(node).includes('（名詞 nihongo）'));
   const { object } = await cdp.send('DOM.resolveNode', { nodeId: rtNode(rubyCard).nodeId });
-  const { result: { value: { above, base } } } = await cdp.send('Runtime.callFunctionOn', {
+  const { result: { value: rubyGeometry } } = await cdp.send('Runtime.callFunctionOn', {
     objectId: object.objectId,
     functionDeclaration: `function () {
       const range = document.createRange();
-      range.selectNode(this.parentNode.firstChild);
-      return { above: this.getBoundingClientRect().bottom <= range.getBoundingClientRect().top + 2,
+      range.selectNode(this.parentNode.firstChild.firstChild);
+      return { above: this.getBoundingClientRect().top < range.getBoundingClientRect().top,
+        rt: this.getBoundingClientRect().toJSON(), baseRect: range.getBoundingClientRect().toJSON(),
         base: this.parentNode.firstChild.textContent };
     }`,
     returnByValue: true
   });
-  assert.ok(above, 'furigana renders above the base text');
-  assert.equal(base, '日本語');
+  assert.ok(rubyGeometry.above, `furigana renders above the base text: ${JSON.stringify(rubyGeometry)}`);
+  assert.equal(rubyGeometry.base, '日本語');
   const rubyStyle = await styleOf(findNode(rubyCard, (n) => hasClass(n, 'reading')));
   assert.equal(rubyStyle.scroll, rubyStyle.width);
   if (process.env.FUDOKI_RUBY_SCREENSHOT) await page.screenshot({ path: process.env.FUDOKI_RUBY_SCREENSHOT });

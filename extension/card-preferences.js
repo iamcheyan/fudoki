@@ -1,7 +1,7 @@
 (() => {
   const key = 'fudoki:cardDisplay';
   const min = 8, max = 24;
-  const defaults = Object.freeze({ fontSize: 12, kana: true, kanaPosition: 'inline', pos: false, romaji: false, romajiPosition: 'right', detailed: false });
+  const defaults = Object.freeze({ fontSize: 12, kana: true, kanaPosition: 'inline', pos: false, romaji: false, romajiPosition: 'right', detailed: false, selectionToolbar: false });
   function normalize(value) {
     const data = value || {};
     return {
@@ -11,7 +11,8 @@
       pos: typeof data.pos === 'boolean' ? data.pos : defaults.pos,
       romaji: typeof data.romaji === 'boolean' ? data.romaji : defaults.romaji,
       romajiPosition: data.romajiPosition === 'above' ? 'above' : defaults.romajiPosition,
-      detailed: data.detailed === true
+      detailed: data.detailed === true,
+      selectionToolbar: data.selectionToolbar === true
     };
   }
   globalThis.FudokiCardPreferences = { key, min, max, defaults, normalize };
