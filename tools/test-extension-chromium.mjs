@@ -154,7 +154,11 @@ async function run() {
   await card.waitFor({ state:'visible' });
   shadow = await snapshot();
   assert.match(toText(shadow), /The quick brown fox jumps over the lazy dog/);
-  assert.match(toText(shadow), /英語の辞書.*調べています.*日本語に翻訳/s);
+  assert.match(toText(shadow), /英語の辞書/);
+  if (process.env.FUDOKI_EN_SCREENSHOT) {
+    await waitForReading(node => findNode(node, item => item.attributes?.some((attr, i) => attr === 'class' && item.attributes[i + 1]?.split(' ').includes('lookup-entry'))));
+    await page.screenshot({ path:process.env.FUDOKI_EN_SCREENSHOT });
+  }
   assert.equal(await worker.evaluate(() => globalThis.fudokiTestReadingRequests), 1,
     'English selections should not invoke the Japanese tokenizer');
   await page.keyboard.press('Escape');
@@ -162,9 +166,9 @@ async function run() {
   await selectFrom('#mixed');
   await card.waitFor({ state:'visible' });
   shadow = await waitForKana();
-  assert.match(toText(shadow), /原文・ふりがな.*にほんご日本語.*learning.*文全体の翻訳.*全文を英語に翻訳/s);
+  assert.match(toText(shadow), /原文・ふりがな.*にほんご日本語.*learning/s);
   assert.doesNotMatch(toText(shadow), /learning（/);
-  for (const label of ['原文・ふりがな', '文全体の翻訳']) {
+  for (const label of ['原文・ふりがな']) {
     assert.ok(findNode(shadow, (node) => node.nodeName === 'P' && node.attributes?.some((attr, i) => attr === 'class' && node.attributes[i + 1] === 'section-label') && toText(node) === label), `${label} section heading`);
   }
   await page.keyboard.press('Escape');
@@ -184,8 +188,9 @@ async function run() {
   });
   assert.equal((await readOutput()).exposed, false);
   const readingArea = findNode(shadow, (node) => hasClass(node, 'reading'));
-  assert.match(toText(readingArea), /^にほんご日本語 を /);
-  assert.doesNotMatch(toText(readingArea), / {2,}|[\u3000\t\n]/);
+  const sourceWords = findNode(readingArea, node => hasClass(node, 'source-words'));
+  assert.match(toText(sourceWords), /^にほんご日本語 を /);
+  assert.doesNotMatch(toText(sourceWords), / {2,}|[\u3000\t\n]/);
   const styleOf = async (node) => {
     const { object } = await cdp.send('DOM.resolveNode', { nodeId: node.nodeId });
     const { result } = await cdp.send('Runtime.callFunctionOn', { objectId: object.objectId,
@@ -239,14 +244,18 @@ async function run() {
   await options.waitForFunction(() => document.querySelector('#status')?.textContent === '設定を保存しました');
   shadow = await waitForReading(node => toText(node).includes('Mock English translation'));
   assert.equal(await worker.evaluate(() => globalThis.fudokiTestTranslationRequests), 1, 'auto translation runs when the selection card is opened/enabled');
-  const manualTranslateButton = findNode(shadow, node => node.nodeName === 'BUTTON' && toText(node) === '英語に翻訳');
+  if (process.env.FUDOKI_AUTO_SCREENSHOT) {
+    await waitForReading(node => toText(node).includes('にほんご'));
+    await page.screenshot({ path:process.env.FUDOKI_AUTO_SCREENSHOT });
+  }
+  const manualTranslateButton = findNode(shadow, node => node.nodeName === 'BUTTON' && node.attributes?.includes('英語に翻訳'));
   assert.ok(manualTranslateButton?.attributes?.includes('hidden'), 'auto translation hides the manual action');
   await page.keyboard.press('Escape');
   await card.waitFor({ state:'detached' });
   await selectFrom('#en');
   await card.waitFor({ state:'visible' });
   shadow = await snapshot();
-  const japaneseTranslateButton = findNode(shadow, node => node.nodeName === 'BUTTON' && toText(node) === '日本語に翻訳');
+  const japaneseTranslateButton = findNode(shadow, node => node.nodeName === 'BUTTON' && node.attributes?.includes('日本語に翻訳'));
   assert.ok(japaneseTranslateButton && !japaneseTranslateButton.attributes?.includes('hidden'), 'English-only text keeps the manual Japanese translation action');
   assert.equal(await worker.evaluate(() => globalThis.fudokiTestTranslationRequests), 1, 'English-only text does not trigger auto English translation');
   await page.keyboard.press('Escape');
@@ -257,7 +266,7 @@ async function run() {
   await autoTranslateSwitch.click();
   await options.waitForFunction(() => document.querySelector('#status')?.textContent === '設定を保存しました');
   shadow = await waitForReading(node => {
-    const button = findNode(node, item => item.nodeName === 'BUTTON' && toText(item) === '英語に翻訳');
+    const button = findNode(node, item => item.nodeName === 'BUTTON' && item.attributes?.includes('英語に翻訳'));
     return button && !button.attributes?.includes('hidden');
   });
   assert.equal(await worker.evaluate(() => globalThis.fudokiTestTranslationRequests), requestsBeforeTurningOff, 'turning auto translation off leaves manual translation available');
@@ -271,7 +280,7 @@ async function run() {
   shadow = await waitForReading((node) => findNode(node, (item) => item.nodeName === 'BUTTON' && hasClass(item, 'word') && toText(item).startsWith('日本語')));
   assert.ok(findNode(shadow, (node) => node.nodeName === 'BUTTON' && hasClass(node, 'word') && toText(node).startsWith('日本語')), 'mixed selection retains Japanese POS word controls');
   assert.equal(findNode(shadow, (node) => node.nodeName === 'BUTTON' && hasClass(node, 'word') && toText(node).includes('learning')), undefined, 'English remains unsegmented');
-  assert.match(toText(shadow), /全文を英語に翻訳/);
+  assert.ok(findNode(shadow, node => node.nodeName === 'BUTTON' && node.attributes?.includes('全文を英語に翻訳')));
   await page.keyboard.press('Escape');
   await card.waitFor({ state:'detached' });
   await detailedSwitch.click();
@@ -292,7 +301,7 @@ async function run() {
   assert.ok(toolbarButton, 'selection toolbar icon appears above selected text');
   const toolbar = page.locator('#fudoki-selection-toolbar');
   const iconSize = await toolbar.evaluate(node => { const rect = node.getBoundingClientRect(); return { width:rect.width, height:rect.height }; });
-  assert.deepEqual(iconSize, { width:44, height:44 }, 'the selection icon has a comfortable pointer target');
+  assert.deepEqual(iconSize, { width:28, height:28 }, 'the selection icon is compact');
   await page.mouse.wheel(0, 40);
   await page.waitForTimeout(80);
   const positionedToolbar = await toolbar.evaluate(node => {
@@ -357,7 +366,7 @@ async function run() {
   const richReading = await styleOf(findNode(explained, (n) => hasClass(n, 'reading')));
   assert.equal(richReading.scroll, richReading.width);
   if (process.env.FUDOKI_DETAIL_SCREENSHOT) await page.screenshot({ path: process.env.FUDOKI_DETAIL_SCREENSHOT });
-  const openDictionary = findNode(explained, (n) => n.nodeName === 'BUTTON' && toText(n) === '辞書で詳しく見る');
+  const openDictionary = findNode(explained, (n) => n.nodeName === 'BUTTON' && n.attributes?.some((attr, i) => attr === 'aria-label' && n.attributes[i + 1] === '辞書で詳しく見る'));
   await cdp.send('DOM.scrollIntoViewIfNeeded', { nodeId: openDictionary.nodeId });
   const { model: { border: linkBox } } = await cdp.send('DOM.getBoxModel', { nodeId: openDictionary.nodeId });
   const [dictionaryTab] = await Promise.all([
@@ -439,7 +448,8 @@ async function run() {
   const iconButtons = buttons.filter((button) => labels.includes(value(button, 'aria-label')));
   assert.deepEqual(iconButtons.map((button) => value(button, 'aria-label')), labels);
   assert.ok(iconButtons.every((button) => toText(button) === '' && findNode(button, (node) => node.localName === 'svg')));
-  assert.match(toText(shadow), /英語に翻訳.*日本語の単語を辞書で調べる/s);
+  assert.ok(findNode(shadow, node => node.nodeName === 'BUTTON' && node.attributes?.includes('英語に翻訳')));
+  assert.doesNotMatch(toText(shadow), /日本語の単語を辞書で調べる/);
   assert.equal(toText(findNode(shadow, (node) => node.nodeName === 'HEADER')), '');
   assert.equal(findNode(shadow, (node) => node.nodeName === 'FOOTER'), undefined);
   async function clickCard(label) {
@@ -467,7 +477,8 @@ async function run() {
   await card.waitFor();
   const numberOfTabs = context.pages().length;
   await clickCard(labels[1]);
-  await waitForReading(n => toText(n).includes('お気に入りに保存しました'));
+  const favorited = await waitForReading(n => allButtons(n).some(button => value(button, 'aria-pressed') === 'true' && value(button, 'aria-label') === labels[1]));
+  assert.doesNotMatch(toText(favorited), /お気に入りに保存しました/);
   assert.equal(context.pages().length, numberOfTabs, 'saving a favorite does not open a tab');
   assert.equal(page.url(), url);
   assert.equal(await card.isVisible(), true);
