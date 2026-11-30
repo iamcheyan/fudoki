@@ -368,10 +368,21 @@ async function run() {
   assert.match(detailsText, /動詞/);
   assert.match(detailsText, /五段/);
   assert.match(detailsText, /ローマ字\s*itta/);
-  const richReading = await styleOf(findNode(explained, (n) => hasClass(n, 'reading')));
+  assert.equal(findNode(explained, item => hasClass(item, 'source-words')).attributes?.includes('hidden'), false);
+  await page.keyboard.press('Escape');
+  const closedDetail = await waitForReading(node => findNode(node, item => hasClass(item, 'token-detail'))?.attributes?.includes('hidden'));
+  assert.equal(await card.isVisible(), true, 'Escape closes only the word popup');
+  const anotherWord = findNode(closedDetail, item => hasClass(item, 'word') && toText(item) === '東京');
+  await cdp.send('DOM.scrollIntoViewIfNeeded', { nodeId:anotherWord.nodeId });
+  const { model:{ border:anotherBox } } = await cdp.send('DOM.getBoxModel', { nodeId:anotherWord.nodeId });
+  await page.mouse.click((anotherBox[0] + anotherBox[4]) / 2, (anotherBox[1] + anotherBox[5]) / 2);
+  await waitForReading(node => toText(findNode(node, item => hasClass(item, 'token-detail'))).includes('とうきょう'));
+  await page.mouse.click((verbBox[0] + verbBox[4]) / 2, (verbBox[1] + verbBox[5]) / 2);
+  const reopened = await waitForReading(node => toText(findNode(node, item => hasClass(item, 'token-detail'))).includes('to go'));
+  const richReading = await styleOf(findNode(reopened, (n) => hasClass(n, 'reading')));
   assert.equal(richReading.scroll, richReading.width);
   if (process.env.FUDOKI_DETAIL_SCREENSHOT) await page.screenshot({ path: process.env.FUDOKI_DETAIL_SCREENSHOT });
-  const openDictionary = findNode(explained, (n) => n.nodeName === 'BUTTON' && n.attributes?.some((attr, i) => attr === 'aria-label' && n.attributes[i + 1] === '辞書で詳しく見る'));
+  const openDictionary = findNode(reopened, (n) => n.nodeName === 'BUTTON' && n.attributes?.some((attr, i) => attr === 'aria-label' && n.attributes[i + 1] === '辞書で詳しく見る'));
   await cdp.send('DOM.scrollIntoViewIfNeeded', { nodeId: openDictionary.nodeId });
   const { model: { border: linkBox } } = await cdp.send('DOM.getBoxModel', { nodeId: openDictionary.nodeId });
   const [dictionaryTab] = await Promise.all([

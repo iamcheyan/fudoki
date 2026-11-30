@@ -4,9 +4,9 @@
   const api = globalThis.browser ?? globalThis.chrome;
   const key = 'fudoki:sites', blockedKey = 'fudoki:blockedSites', site = `${location.protocol}//${location.hostname}/*`;
   const preferences = globalThis.FudokiCardPreferences;
-  let display = preferences.defaults, preferencesChanged = false, renderReading;
+  let display = preferences.defaults, preferencesChanged = false, renderReading, closeDetails;
   let enabled = false, changed = false, blockedChanged = false, sitePatterns = [], blockedSites = [], host, toolbarHost, timer, placeCard, placeToolbar, lastReading;
-  function close() { host?.remove(); toolbarHost?.remove(); host = null; toolbarHost = null; placeCard = null; placeToolbar = null; renderReading = null; }
+  function close() { host?.remove(); toolbarHost?.remove(); host = null; toolbarHost = null; placeCard = null; placeToolbar = null; renderReading = null; closeDetails = null; }
   const gap = 10;
   const panelCss = `
     article{box-sizing:border-box;display:flex;flex-direction:column;max-height:var(--available);
@@ -73,7 +73,7 @@
     button.favorite.favorite-pop svg{animation:favorite-pop .48s cubic-bezier(.2,.8,.25,1.3)}
     @keyframes favorite-pop{0%{transform:scale(1) rotate(0)}35%{transform:scale(1.55) rotate(-14deg)}70%{transform:scale(.88) rotate(8deg)}100%{transform:scale(1) rotate(0)}}
     @media(prefers-reduced-motion:reduce){button.favorite.favorite-pop svg{animation:none}}
-    .token-detail{padding:3px 0}
+    .token-detail{position:fixed;z-index:1;display:block;padding:10px 12px;overflow:auto;overscroll-behavior:contain;overflow-wrap:anywhere}
     .token-detail-heading{justify-content:space-between;align-items:start;padding:0;gap:8px;margin-bottom:5px}
     .token-detail h2{font-size:1.1em;line-height:1.45;margin:0}
     .token-detail dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 10px;margin:0 0 8px;font-size:.9em}
@@ -278,7 +278,7 @@
     const hasJapanese = kanaCount + kanjiCount > 0;
     const language = kanaCount || kanjiCount >= latinCount ? 'ja' : 'en';
     const isMixed = hasJapanese && latinCount > 0;
-    host?.remove(); host = null; toolbarHost?.remove(); toolbarHost = null; placeCard = null; placeToolbar = null; renderReading = null;
+    close();
     const range = selection.getRangeAt(0).cloneRange();
     const card = host = element('div'); card.id = 'fudoki-selection-card';
     Object.assign(card.style, { all:'initial', position:'fixed', zIndex:'2147483647', display:'block' });
@@ -300,8 +300,10 @@
     reading.className = 'reading'; reading.tabIndex = 0;
     reading.setAttribute('aria-label','選択したテキストの解析結果');
     const words = element('div'); words.className = 'source-words'; words.setAttribute('aria-live','polite');
-    const tokenDetail = element('section'); tokenDetail.className = 'token-detail'; tokenDetail.id = 'fudoki-token-detail'; tokenDetail.hidden = true;
-    reading.append(words, tokenDetail);
+    const tokenDetail = element('article'); tokenDetail.className = 'token-detail'; tokenDetail.id = 'fudoki-token-detail'; tokenDetail.hidden = true;
+    tokenDetail.setAttribute('role','dialog'); tokenDetail.setAttribute('aria-label','単語の詳細');
+    tokenDetail.tabIndex = -1;
+    reading.append(words);
     const translationSection = element('section'); translationSection.className = 'translation-section';
     const translateTargets = [hasJapanese ? 'en' : 'ja'];
     const translated = element('div'); translated.className = 'translation'; translated.lang = translateTargets[0];
@@ -409,7 +411,7 @@
     header.className = 'card-header';
     header.append(translateActions,notebook,save,dismiss);
     reading.append(lookupSection,translationSection,analysisError,status);
-    article.append(header,reading); shadow.append(article);
+    article.append(header,reading); shadow.append(article,tokenDetail);
     document.documentElement.append(card);
     let drag, pinned;
     header.addEventListener('pointerdown', event => {
@@ -433,6 +435,10 @@
       header.classList.remove('is-dragging');
     });
     placeCard = () => {
+      placeMainCard();
+      if (host === card && !tokenDetail.hidden) placeDetails();
+    };
+    function placeMainCard() {
       const rect = range.getBoundingClientRect();
       // In quirks mode the root element's clientHeight can be just the page content height.
       const viewport = document.compatMode === 'BackCompat' ? document.body : document.documentElement;
@@ -462,7 +468,7 @@
         // An almost full-screen selection leaves no usable outside slot.
         card.style.top = `${useBelow ? height - gap - desired : gap}px`;
       }
-    };
+    }
     if (text.length > 12000) {
       words.textContent = '選択テキストは12,000文字以内にしてください。';
       save.disabled = true;
@@ -471,32 +477,46 @@
     }
     // Make the selection readable immediately, without a loading placeholder.
     words.textContent = text.replace(/\s+/gu, ' ');
-    let tokens, activeWord, wordListScroll = 0;
-    function clearWord() {
-      if (!activeWord) return;
-      activeWord.setAttribute('aria-expanded', 'false');
+    let tokens, activeWord;
+    function placeDetails() {
+      const main = card.getBoundingClientRect(), anchor = activeWord.getBoundingClientRect();
+      const width = Math.max(0, Math.min(420, innerWidth - 2 * gap));
+      const above = main.top - 2 * gap, below = innerHeight - main.bottom - 2 * gap;
+      const side = innerWidth - main.right - 2 * gap >= width;
+      const room = Math.max(above, below);
+      const separate = room >= 140;
+      const limit = Math.min(360, side || !separate ? innerHeight * .45 : room);
+      tokenDetail.style.width = `${width}px`;
+      tokenDetail.style.setProperty('--available', `${limit}px`);
+      const height = tokenDetail.getBoundingClientRect().height;
+      const top = side ? anchor.top : separate ? (below >= height ? main.bottom + gap : main.top - height - gap) : (anchor.top > innerHeight / 2 ? gap : innerHeight - height - gap);
+      tokenDetail.style.left = `${Math.max(gap, Math.min(side ? main.right + gap : anchor.left, innerWidth - width - gap))}px`;
+      tokenDetail.style.top = `${Math.max(gap, Math.min(top, innerHeight - height - gap))}px`;
+    }
+    function clearWord(restoreFocus = false) {
+      if (!activeWord) return false;
+      const word = activeWord;
+      word.setAttribute('aria-expanded', 'false');
       activeWord = undefined;
       tokenDetail.hidden = true;
       tokenDetail.replaceChildren();
-      words.hidden = false;
-      reading.scrollTop = wordListScroll;
+      if (restoreFocus) word.focus({ preventScroll:true });
+      return true;
     }
+    closeDetails = () => clearWord(true);
     function showWord(token, word) {
-      wordListScroll = reading.scrollTop;
+      clearWord();
       activeWord = word;
       word.setAttribute('aria-expanded', 'true');
-      words.hidden = true;
       tokenDetail.hidden = false;
-      showTokenDetails(tokenDetail, token, status, () => host === card && activeWord === word, () => placeCard?.(), () => {
-        clearWord();
-        placeCard?.();
-        word.focus({ preventScroll: true });
-      });
-      placeCard?.();
-      reading.scrollTop = 0;
-      if (shadow.activeElement === word || !shadow.activeElement) {
-        tokenDetail.querySelector('button')?.focus({ preventScroll: true });
-      }
+      tokenDetail.style.setProperty('--card-size', `${display.fontSize}pt`);
+      const detailStatus = element('small', '', 'status');
+      detailStatus.setAttribute('role','status');
+      showTokenDetails(tokenDetail, token, detailStatus, () => host === card && activeWord === word, placeDetails, () => clearWord(true));
+      tokenDetail.append(detailStatus);
+      placeDetails();
+      tokenDetail.scrollTop = 0;
+      tokenDetail.focus({ preventScroll:true });
     }
     renderReading = () => {
       article.style.setProperty('--card-size', `${display.fontSize}pt`);
@@ -537,7 +557,13 @@
   }, {capture:true, passive:true});
   document.addEventListener('pointerup',schedule,true);
   document.addEventListener('keyup',schedule,true);
-  document.addEventListener('keydown',(event) => { if (event.isTrusted && event.key === 'Escape') { clearTimeout(timer); close(); } },true);
+  document.addEventListener('keydown', event => {
+    if (!event.isTrusted || event.key !== 'Escape') return;
+    clearTimeout(timer);
+    if (closeDetails?.()) {
+      event.preventDefault(); event.stopPropagation();
+    } else close();
+  },true);
   document.addEventListener('pointerdown',(event) => { if (event.isTrusted && (host || toolbarHost) && event.button === 0 && !event.composedPath().includes(host) && !event.composedPath().includes(toolbarHost)) close(); },true);
   api.runtime.onMessage.addListener((message) => { if (message?.type === 'fudoki:show-selection') show(); });
 })();
