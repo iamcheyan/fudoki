@@ -6,6 +6,7 @@
   const allStatus = document.querySelector('#all-status');
   const siteKey = 'fudoki:sites';
   const allSite = '*://*/*';
+  const allSiteOrigins = ['http://*/*', 'https://*/*'];
   const textKey = 'fudoki:texts';
 
   function renderRecent(docs) {
@@ -37,13 +38,13 @@
 
   async function setupAllSites(tab) {
     if (!allButton) return;
-    let enabled = ((await api.storage.local.get(siteKey))[siteKey] ?? []).includes(allSite) && await api.permissions.contains({ origins: [allSite] });
+    let enabled = ((await api.storage.local.get(siteKey))[siteKey] ?? []).includes(allSite) && await api.permissions.contains({ origins: allSiteOrigins });
     const update = () => { allButton.textContent = enabled ? 'すべてのサイトでの表示をオフにする' : 'すべてのサイトで選択時に表示'; allButton.setAttribute('aria-pressed', String(enabled)); allButton.disabled = false; };
     update();
     allButton.addEventListener('click', async () => {
       allButton.disabled = true; allStatus.textContent = '';
       try {
-        if (!enabled && !await api.permissions.request({ origins: [allSite] })) { allStatus.textContent = 'サイトへのアクセスが許可されていません。'; return; }
+        if (!enabled && !await api.permissions.contains({ origins: allSiteOrigins }) && !await api.permissions.request({ origins: allSiteOrigins })) { allStatus.textContent = 'サイトへのアクセスが許可されていません。'; return; }
         const result = await api.runtime.sendMessage({ type:'fudoki:set-all-sites', tabId:tab?.id, enabled:!enabled });
         if (!result?.ok) throw new Error(result?.error || '自動表示を変更できませんでした。');
         enabled = !enabled; allStatus.textContent = enabled ? 'すべてのサイトで選択時のカードをオンにしました。' : 'すべてのサイトでの自動表示をオフにしました。';

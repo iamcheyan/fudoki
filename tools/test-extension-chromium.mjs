@@ -33,7 +33,7 @@ async function run() {
   const manifest = JSON.parse(await readFile(join(root, 'manifest.json'), 'utf8'));
   assert.equal(manifest.host_permissions, undefined);
   for (const path of ['worker.js', 'index.html', 'static', 'extension']) await cp(join(root, path), join(testDir, path), { recursive: true });
-  await writeFile(join(testDir, 'manifest.json'), JSON.stringify({ ...manifest, host_permissions: ['http://127.0.0.1/*'] }));
+  await writeFile(join(testDir, 'manifest.json'), JSON.stringify({ ...manifest, host_permissions: ['http://*/*', 'https://*/*'] }));
   context = await chromium.launchPersistentContext('', {
     executablePath, args: ['--enable-unsafe-extension-debugging', '--disable-dev-shm-usage'], ignoreDefaultArgs: ['--disable-extensions'],
     ...(process.env.FUDOKI_NARROW ? { viewport: { width: 390, height: 844 }, colorScheme: 'dark' } : {})
@@ -384,6 +384,18 @@ async function run() {
   await page.reload();
   await select();
   assert.equal(await card.count(), 0, 'must not auto-open after disabling site');
+  await toolbar.click();
+  await popup.locator('#all-sites').click();
+  await popup.locator('#all-sites[aria-pressed="true"]').waitFor();
+  await page.bringToFront();
+  await page.reload();
+  await select();
+  const globalToolbar = page.locator('#fudoki-selection-toolbar');
+  await globalToolbar.waitFor({ state: 'visible', timeout: 3000 });
+  const iconBounds = await globalToolbar.boundingBox();
+  await page.mouse.click(iconBounds.x + iconBounds.width / 2, iconBounds.y + iconBounds.height / 2);
+  await card.waitFor({ state: 'visible' });
+  assert.match((await snapshot()).children.map(toText).join(''), /日本語.*勉強.*ます/);
   const shortcut = await popup.evaluate(() => chrome.commands.getAll());
   assert.ok(shortcut.some(command => command.name === 'open-wordbook' && command.shortcut === 'Ctrl+Shift+Y'));
   assert.equal(await worker.evaluate(() => chrome.commands.onCommand.hasListeners()), true);

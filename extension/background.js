@@ -6,6 +6,7 @@
   const TEXTS = 'fudoki:texts';
   const SITES = 'fudoki:sites';
   const ALL_SITES = '*://*/*';
+  const ALL_SITE_ORIGINS = ['http://*/*', 'https://*/*'];
   const MAX_LENGTH = 12000;
   const LENGTH_ERROR = '日本語のテキストを12,000文字以内で選択してください。';
   const CARD_SCRIPTS = ['extension/card-preferences.js', 'extension/selection-card.js'];
@@ -67,7 +68,7 @@
   async function syncSites() {
     const sites = (await api.storage.local.get(SITES))[SITES] ?? [];
     const matches = [];
-    if (sites.includes(ALL_SITES) && await api.permissions.contains({ origins: [ALL_SITES] })) {
+    if (sites.includes(ALL_SITES) && await api.permissions.contains({ origins: ALL_SITE_ORIGINS })) {
       matches.push(ALL_SITES);
     } else {
       if (sites.includes(ALL_SITES)) await api.storage.local.set({ [SITES]: sites.filter(site => site !== ALL_SITES) });
@@ -175,7 +176,7 @@
       case 'fudoki:set-all-sites':
         if (!fromPopup(sender) || typeof message.enabled !== 'boolean') break;
         return await queueSites(async () => {
-          if (message.enabled && !await api.permissions.contains({ origins: [ALL_SITES] })) {
+          if (message.enabled && !await api.permissions.contains({ origins: ALL_SITE_ORIGINS })) {
             return { ok: false, error: 'すべてのサイトへのアクセスが許可されていません。' };
           }
           const sites = (await api.storage.local.get(SITES))[SITES] ?? [];
