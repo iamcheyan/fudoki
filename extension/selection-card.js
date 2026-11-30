@@ -279,25 +279,30 @@
     const translateTargets = [hasJapanese ? 'en' : 'ja'];
     const translated = element('div'); translated.className = 'translation'; translated.lang = translateTargets[0];
     const translateActions = element('div'); translateActions.className = 'translate-actions';
+    let translationBusy = false, translatedKey = '';
+    async function translateSelection(target) {
+      const key = `${target}\u0000${text}`;
+      if (translationBusy || translatedKey === key) return;
+      translationBusy = true; translated.textContent = '翻訳しています…'; status.textContent = '';
+      placeCard?.();
+      try {
+        const result = await api.runtime.sendMessage({ type:'fudoki:translate', text, source:isMixed ? 'auto' : language, target });
+        if (!result?.ok) throw new Error(result?.error || '翻訳に失敗しました。');
+        translatedKey = key; translated.lang = target; translated.textContent = result.translation;
+      } catch (error) {
+        translated.replaceChildren();
+        status.textContent = error?.message || 'オンライン翻訳に失敗しました。';
+        const fallback = element('a', 'Google 翻訳で開く');
+        fallback.href = `https://translate.google.com/#${isMixed ? 'auto' : language}/${target}/${encodeURIComponent(text)}`;
+        fallback.target = '_blank'; fallback.rel = 'noopener noreferrer';
+        translated.append(fallback);
+      } finally { translationBusy = false; placeCard?.(); }
+    }
+    const translateButtons = [];
     for (const target of translateTargets) {
       const button = element('button', target === 'en' ? '英語に翻訳' : '日本語に翻訳'); button.type = 'button';
-      button.addEventListener('click', async event => {
-        if (!event.isTrusted || button.disabled) return;
-        button.disabled = true; translated.textContent = '翻訳しています…'; status.textContent = '';
-        try {
-          const result = await api.runtime.sendMessage({ type:'fudoki:translate', text, source:isMixed ? 'auto' : language, target });
-          if (!result?.ok) throw new Error(result?.error || '翻訳に失敗しました。');
-          translated.lang = target; translated.textContent = result.translation;
-        } catch (error) {
-          translated.replaceChildren();
-          status.textContent = error?.message || 'オンライン翻訳に失敗しました。';
-          const fallback = element('a', 'Google 翻訳で開く');
-          fallback.href = `https://translate.google.com/#${isMixed ? 'auto' : language}/${target}/${encodeURIComponent(text)}`;
-          fallback.target = '_blank'; fallback.rel = 'noopener noreferrer';
-          translated.append(fallback);
-        } finally { button.disabled = false; placeCard?.(); }
-      });
-      translateActions.append(button);
+      button.addEventListener('click', event => { if (event.isTrusted && !button.disabled) void translateSelection(target); });
+      translateButtons.push(button); translateActions.append(button);
     }
     const dictionaryButton = element('button', language === 'en' ? '英語の単語を辞書で調べる' : '日本語の単語を辞書で調べる'); dictionaryButton.type = 'button';
     dictionaryButton.addEventListener('click', async event => {
@@ -406,8 +411,11 @@
     }
     renderReading = () => {
       article.style.setProperty('--card-size', `${display.fontSize}pt`);
+      const translateAutomatically = display.autoTranslate && hasJapanese;
+      translateButtons.forEach(button => { button.hidden = translateAutomatically; });
       if (tokens) { clearWord(); populate(words, text, tokens, showWord); }
       placeCard?.();
+      if (translateAutomatically) void translateSelection(translateTargets[0]);
     };
     renderReading();
     function showAnalysisError(message) {

@@ -223,6 +223,44 @@ async function run() {
     }
     assert.fail('card did not update after the display setting changed');
   }
+  await worker.evaluate(() => {
+    const fetchOriginal = globalThis.fetch.bind(globalThis);
+    globalThis.fudokiTestTranslationRequests = 0;
+    globalThis.fetch = async (input, init) => {
+      if (String(input).startsWith('https://translate.googleapis.com/')) {
+        globalThis.fudokiTestTranslationRequests++;
+        return new Response(JSON.stringify([[['Mock English translation']]]), { headers:{'content-type':'application/json'} });
+      }
+      return fetchOriginal(input, init);
+    };
+  });
+  const autoTranslateSwitch = options.getByRole('switch', { name:'選択カードで英訳を自動表示' });
+  await autoTranslateSwitch.click();
+  await options.waitForFunction(() => document.querySelector('#status')?.textContent === '設定を保存しました');
+  shadow = await waitForReading(node => toText(node).includes('Mock English translation'));
+  assert.equal(await worker.evaluate(() => globalThis.fudokiTestTranslationRequests), 1, 'auto translation runs when the selection card is opened/enabled');
+  const manualTranslateButton = findNode(shadow, node => node.nodeName === 'BUTTON' && toText(node) === '英語に翻訳');
+  assert.ok(manualTranslateButton?.attributes?.includes('hidden'), 'auto translation hides the manual action');
+  await page.keyboard.press('Escape');
+  await card.waitFor({ state:'detached' });
+  await selectFrom('#en');
+  await card.waitFor({ state:'visible' });
+  shadow = await snapshot();
+  const japaneseTranslateButton = findNode(shadow, node => node.nodeName === 'BUTTON' && toText(node) === '日本語に翻訳');
+  assert.ok(japaneseTranslateButton && !japaneseTranslateButton.attributes?.includes('hidden'), 'English-only text keeps the manual Japanese translation action');
+  assert.equal(await worker.evaluate(() => globalThis.fudokiTestTranslationRequests), 1, 'English-only text does not trigger auto English translation');
+  await page.keyboard.press('Escape');
+  await card.waitFor({ state:'detached' });
+  await select();
+  await card.waitFor({ state:'visible' });
+  const requestsBeforeTurningOff = await worker.evaluate(() => globalThis.fudokiTestTranslationRequests);
+  await autoTranslateSwitch.click();
+  await options.waitForFunction(() => document.querySelector('#status')?.textContent === '設定を保存しました');
+  shadow = await waitForReading(node => {
+    const button = findNode(node, item => item.nodeName === 'BUTTON' && toText(item) === '英語に翻訳');
+    return button && !button.attributes?.includes('hidden');
+  });
+  assert.equal(await worker.evaluate(() => globalThis.fudokiTestTranslationRequests), requestsBeforeTurningOff, 'turning auto translation off leaves manual translation available');
   const detailedSwitch = options.getByRole('switch', { name:'詳しい分かち書き' });
   await detailedSwitch.click();
   await waitForReading((node) => findNode(node, (item) => item.nodeName === 'BUTTON' && hasClass(item, 'word')));

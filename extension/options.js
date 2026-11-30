@@ -13,7 +13,7 @@
   async function updateTranslationPermission() {
     translationEnabled = await api.permissions.contains({ origins:[translateOrigin] }).catch(() => false);
     translationPermission.textContent = translationEnabled ? 'オンライン翻訳を無効にする' : '翻訳を有効にする';
-    translationStatus.textContent = translationEnabled ? '有効です。翻訳を実行したときだけ選択テキストを送信します。' : '無効です。日英の辞書検索はオフラインで使えます。';
+    translationStatus.textContent = translationEnabled ? '有効です。設定に応じて選択テキストを翻訳します。' : '無効です。日英の辞書検索はオフラインで使えます。';
   }
   translationPermission.addEventListener('click', async () => {
     translationPermission.disabled = true;
@@ -72,7 +72,17 @@
   }
   smaller.addEventListener('click', () => save({ fontSize: state.fontSize - 1 }));
   larger.addEventListener('click', () => save({ fontSize: state.fontSize + 1 }));
-  for (const button of buttons) button.addEventListener('click', () => save({ [button.dataset.option]: !state[button.dataset.option] }));
+  for (const button of buttons) button.addEventListener('click', () => {
+    const option = button.dataset.option, enabled = !state[option];
+    if (option === 'autoTranslate' && enabled) {
+      button.disabled = true;
+      api.permissions.request({ origins:[translateOrigin] }).then(granted => {
+        if (!granted) { translationStatus.textContent = 'オンライン翻訳の権限が許可されませんでした。'; return; }
+        return save({ autoTranslate:true });
+      }).catch(() => { translationStatus.textContent = 'オンライン翻訳の権限を取得できませんでした。'; })
+        .finally(() => { if (!busy) render(); });
+    } else save({ [option]:enabled });
+  });
   for (const button of selectionModes) button.addEventListener('click', () => {
     if (button.dataset.selectionMode !== state.selectionMode) save({ selectionMode: button.dataset.selectionMode });
   });
