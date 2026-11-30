@@ -31,7 +31,7 @@ for (const browser of ['chrome', 'edge', 'firefox', 'safari']) {
       assert.equal(manifest.browser_specific_settings?.gecko, undefined);
     }
     for (const file of [
-      'index.html', 'extension/background.js', 'extension/library-bridge.js', 'extension/selection-card.js',
+      'index.html', 'static/design-tokens.css', 'static/theme-bootstrap.js', 'extension/background.js', 'extension/library-bridge.js', 'extension/selection-card.js',
       'static/libs/dict/base.dat.gz', manifest.action.default_popup, manifest.options_ui.page,
       'extension/dictionary.html', 'extension/dictionary.css', 'extension/dictionary-sources.html',
       'extension/dictionary-page.mjs', 'extension/dictionary-engine.mjs', 'extension/dictionary-worker.mjs',
