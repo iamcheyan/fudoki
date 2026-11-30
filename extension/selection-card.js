@@ -44,10 +44,11 @@
       stroke-linecap:round;stroke-linejoin:round}
     .reading{min-height:0;overflow:auto;overscroll-behavior:contain;padding:8px 10px;
       white-space:normal;overflow-wrap:anywhere;line-break:strict}
-    .section-label{margin:0;padding:6px 10px 0;color:var(--muted);font-size:.78em;font-weight:600}
+    .card-header{cursor:grab;touch-action:none;user-select:none}
+    .card-header.is-dragging{cursor:grabbing}
     [hidden]{display:none!important}
     .translation:not(:empty){border-top:1px solid color-mix(in srgb,var(--rule) 65%,transparent);margin-top:8px;padding:8px 0 0}
-    .auto-translation .section-label,.auto-translation .translate-actions{display:none}
+    .auto-translation .translate-actions{display:none}
     .lookup-section{border-top:1px solid var(--rule);margin-top:8px;padding:6px 0 0}
     .lookup-heading{display:flex;align-items:baseline;gap:8px;font-size:.82em;font-weight:650;color:var(--muted)}
     .lookup-heading .lookup-status{flex:1;min-width:0;margin:0;font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -322,7 +323,6 @@
     const words = element('div'); words.className = 'source-words'; words.setAttribute('aria-live','polite');
     const tokenDetail = element('section'); tokenDetail.className = 'token-detail'; tokenDetail.id = 'fudoki-token-detail'; tokenDetail.hidden = true;
     reading.append(words, tokenDetail);
-    const sourceLabel = element('p', '原文・ふりがな'); sourceLabel.className = 'section-label'; sourceLabel.hidden = !isMixed;
     const translationSection = element('section'); translationSection.className = 'translation-section';
     const translateTargets = [hasJapanese ? 'en' : 'ja'];
     const translated = element('div'); translated.className = 'translation'; translated.lang = translateTargets[0];
@@ -427,18 +427,39 @@
       save.classList.add('favorite-pop');
       save.title = 'お気に入りに保存済み';
     }, 'お気に入りを保存できませんでした。', { closeAfter: false });
+    header.className = 'card-header';
     header.append(translateActions,notebook,save,dismiss);
-    reading.prepend(sourceLabel);
     reading.append(lookupSection,translationSection,analysisError,status);
     article.append(header,reading); shadow.append(article);
     document.documentElement.append(card);
+    let drag, pinned;
+    header.addEventListener('pointerdown', event => {
+      if (!event.isTrusted || !event.isPrimary || event.button !== 0 || event.target.closest('button')) return;
+      const { left, top } = card.getBoundingClientRect();
+      drag = { id:event.pointerId, x:event.clientX, y:event.clientY, left, top };
+      header.setPointerCapture(event.pointerId);
+      event.preventDefault();
+    });
+    header.addEventListener('pointermove', event => {
+      if (drag?.id !== event.pointerId || host !== card) return;
+      const dx = event.clientX - drag.x, dy = event.clientY - drag.y;
+      if (!header.classList.contains('is-dragging') && Math.hypot(dx, dy) < 3) return;
+      header.classList.add('is-dragging');
+      pinned = { left:drag.left + dx, top:drag.top + dy };
+      placeCard?.();
+    });
+    header.addEventListener('lostpointercapture', event => {
+      if (drag?.id !== event.pointerId) return;
+      drag = undefined;
+      header.classList.remove('is-dragging');
+    });
     placeCard = () => {
       const rect = range.getBoundingClientRect();
       // In quirks mode the root element's clientHeight can be just the page content height.
       const viewport = document.compatMode === 'BackCompat' ? document.body : document.documentElement;
       const width = viewport.clientWidth || window.innerWidth;
       const height = viewport.clientHeight || window.innerHeight;
-      if (!range.startContainer.isConnected || rect.bottom <= 0 || rect.top >= height) { close(); return; }
+      if (!range.startContainer.isConnected || (!pinned && (rect.bottom <= 0 || rect.top >= height))) { close(); return; }
       const below = height - rect.bottom - 2 * gap;
       const above = rect.top - 2 * gap;
       const cardWidth = Math.min(width - 2 * gap, 760, Math.max(540, rect.width));
@@ -448,6 +469,11 @@
       card.style.left = `${left}px`;
       card.style.setProperty('--available', `${limit}px`);
       const desired = card.getBoundingClientRect().height;
+      if (pinned) {
+        card.style.left = `${Math.max(gap, Math.min(pinned.left, width - cardWidth - gap))}px`;
+        card.style.top = `${Math.max(gap, Math.min(pinned.top, height - desired - gap))}px`;
+        return;
+      }
       const useBelow = below >= desired || below >= above;
       const room = useBelow ? below : above;
       if (room >= 100 || room >= desired) {

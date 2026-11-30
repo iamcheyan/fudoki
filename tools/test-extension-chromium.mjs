@@ -166,11 +166,16 @@ async function run() {
   await selectFrom('#mixed');
   await card.waitFor({ state:'visible' });
   shadow = await waitForKana();
-  assert.match(toText(shadow), /原文・ふりがな.*にほんご日本語.*learning/s);
-  assert.doesNotMatch(toText(shadow), /learning（/);
-  for (const label of ['原文・ふりがな']) {
-    assert.ok(findNode(shadow, (node) => node.nodeName === 'P' && node.attributes?.some((attr, i) => attr === 'class' && node.attributes[i + 1] === 'section-label') && toText(node) === label), `${label} section heading`);
-  }
+  assert.match(toText(shadow), /にほんご日本語.*learning/s);
+  assert.doesNotMatch(toText(shadow), /learning（|原文・ふりがな/);
+  const beforeDrag = await card.boundingBox();
+  const dragX = beforeDrag.x + beforeDrag.width / 2, dragY = beforeDrag.y + 16;
+  await page.mouse.move(dragX, dragY);
+  await page.mouse.down();
+  await page.mouse.move(dragX, dragY - 70, { steps:5 });
+  await page.mouse.up();
+  assert.ok((await card.boundingBox()).y < beforeDrag.y - 50, 'dragging the header moves the card');
+  assert.equal(await page.evaluate(() => getSelection().toString()), '日本語 learning is fun.');
   await page.keyboard.press('Escape');
   await card.waitFor({ state:'detached' });
   await select();
