@@ -3,6 +3,23 @@
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Fudoki — 表示設定</title><link rel="stylesheet" href="popup.css"><link rel="stylesheet" href="options.css"></head>
 <body class="options">
   <header><img src="../static/icons/icon-192x192.png" alt=""><div><h1>表示設定</h1><p>Fudoki の選択テキストカード</p></div></header>
+  <section aria-labelledby="selection-mode-heading" class="selection-mode-section">
+    <h2 id="selection-mode-heading">選択後の動作</h2>
+    <p>使い方に合わせて、ひとつ選んでください。</p>
+    <div class="selection-mode-options" role="group" aria-labelledby="selection-mode-heading">
+      <button type="button" class="selection-mode-choice" data-selection-mode="icon" aria-pressed="false" disabled>
+        <span class="selection-mode-title">アイコンを表示</span><span class="selection-mode-description">選んだ文字の近くにアイコンを表示。押すと解析します。</span>
+      </button>
+      <button type="button" class="selection-mode-choice" data-selection-mode="direct" aria-pressed="true" disabled>
+        <span class="selection-mode-title">直接ポップアップ</span><span class="selection-mode-description">日本語を選ぶと、そのまま解析カードを開きます。</span>
+      </button>
+      <button type="button" class="selection-mode-choice" data-selection-mode="off" aria-pressed="false" disabled>
+        <span class="selection-mode-title">表示しない</span><span class="selection-mode-description">自動表示を止めます。必要なときは右クリックから解析できます。</span>
+      </button>
+    </div>
+    <p class="option-help">自動表示には拡張ポップアップでのサイト許可が必要です。</p>
+    <p id="status" role="status"></p>
+  </section>
   <section aria-labelledby="font-heading">
     <div class="bar"><h2 id="font-heading">文字サイズ</h2><div class="stepper" role="group" aria-labelledby="font-heading">
       <button type="button" id="smaller" aria-label="文字を小さくする" disabled>−</button><output id="size">12 pt</output><button type="button" id="larger" aria-label="文字を大きくする" disabled>＋</button>
@@ -13,15 +30,6 @@
     <p>単語は半角スペースで区切ります。</p>
     <div class="option-row"><button type="button" role="switch" aria-checked="false" aria-describedby="detailed-help" data-option="detailed" disabled>詳しい分かち書き</button></div>
     <p id="detailed-help">品詞ごとに色付きの枠で表示します。単語を押すと、基本形・活用・オフライン辞書の意味を確認できます。</p>
-    <div class="selection-mode">
-      <span id="selection-mode-label">選択後の動作</span>
-      <div class="kana-choices" role="group" aria-labelledby="selection-mode-label">
-        <button type="button" data-selection-mode="icon" aria-pressed="false" disabled>アイコンを表示</button>
-        <button type="button" data-selection-mode="direct" aria-pressed="true" disabled>直接ポップアップ</button>
-        <button type="button" data-selection-mode="off" aria-pressed="false" disabled>表示しない</button>
-      </div>
-    </div>
-    <p class="option-help">アイコン表示・直接表示は、拡張ポップアップで自動表示を許可したサイトで使えます。「表示しない」にしても右クリックメニューから解析できます。</p>
     <div class="option-row"><button type="button" role="switch" aria-checked="true" data-option="kana" disabled>ふりがな</button></div>
     <div class="kana-position">
       <span id="kana-position-label">ふりがなの位置</span>
@@ -40,7 +48,6 @@
       </div>
     </div>
   </section>
-  <p id="status" role="status"></p>
   <script src="card-preferences.js"></script><script src="options.js"></script>
 </body>
 </html>

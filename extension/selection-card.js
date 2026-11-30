@@ -5,8 +5,8 @@
   const key = 'fudoki:sites', site = `${location.protocol}//${location.hostname}/*`;
   const preferences = globalThis.FudokiCardPreferences;
   let display = preferences.defaults, preferencesChanged = false, renderReading;
-  let enabled = false, changed = false, host, toolbarHost, timer, placeCard, lastReading;
-  function close() { host?.remove(); toolbarHost?.remove(); host = null; toolbarHost = null; placeCard = null; renderReading = null; }
+  let enabled = false, changed = false, host, toolbarHost, timer, placeCard, placeToolbar, lastReading;
+  function close() { host?.remove(); toolbarHost?.remove(); host = null; toolbarHost = null; placeCard = null; placeToolbar = null; renderReading = null; }
   const gap = 10;
   const panelCss = `
     article{box-sizing:border-box;display:flex;flex-direction:column;max-height:var(--available);
@@ -229,25 +229,30 @@
     host.id = 'fudoki-selection-toolbar';
     Object.assign(host.style, { all:'initial', position:'fixed', zIndex:'2147483647', display:'block' });
     const shadow = host.attachShadow({mode:'closed'});
-    const css = `button{display:grid;place-items:center;width:36px;height:36px;padding:0;border:1px solid #d7d4cc;border-radius:8px;background:#faf9f6;color:#272522;box-shadow:0 3px 12px #0003;cursor:pointer}button:hover{background:#eeece6}button:focus-visible{outline:2px solid #5e6ad2;outline-offset:2px}svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}@media(prefers-color-scheme:dark){button{background:#171716;color:#f4f0e9;border-color:#41403d}button:hover{background:#2b2a27}}`;
+    const css = `button{display:grid;place-items:center;width:44px;height:44px;padding:0;border:1px solid #d7d4cc;border-radius:10px;background:#faf9f6;color:#272522;box-shadow:0 3px 12px #0003;cursor:pointer}button:hover{background:#eeece6}button:focus-visible{outline:2px solid #5e6ad2;outline-offset:2px}svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}@media(prefers-color-scheme:dark){button{background:#171716;color:#f4f0e9;border-color:#41403d}button:hover{background:#2b2a27}}`;
     shadow.append(element('style', css));
     const button = iconButton('Fudoki で選択テキストを解析','M4 5h16v14H4zM8 9h8M8 12h5M8 15h3');
     shadow.append(button);
     button.addEventListener('pointerdown', event => { if (event.isTrusted) event.preventDefault(); });
     button.addEventListener('click', event => { if (event.isTrusted && toolbarHost === host) show(); });
     document.documentElement.append(host);
-    const rect = range.getBoundingClientRect();
-    const width = document.documentElement.clientWidth || innerWidth;
-    const x = Math.max(8, Math.min(width - 44, rect.left + rect.width / 2 - 18));
-    const y = rect.top >= 48 ? rect.top - 44 : Math.min(innerHeight - 44, rect.bottom + 8);
-    Object.assign(host.style, { left:`${x}px`, top:`${Math.max(8,y)}px`, width:'36px', height:'36px' });
+    placeToolbar = () => {
+      if (toolbarHost !== host || !range.startContainer.isConnected) return;
+      const rect = range.getBoundingClientRect();
+      if (!rect.height || rect.bottom <= 0 || rect.top >= innerHeight) { host.remove(); toolbarHost = null; placeToolbar = null; return; }
+      const size = 44, edge = 8;
+      const x = Math.max(edge, Math.min(innerWidth - size - edge, rect.left + rect.width / 2 - size / 2));
+      const y = rect.top >= size + 12 ? rect.top - size - 8 : Math.min(innerHeight - size - edge, rect.bottom + 8);
+      Object.assign(host.style, { left:`${x}px`, top:`${Math.max(edge,y)}px`, width:`${size}px`, height:`${size}px` });
+    };
+    placeToolbar();
   }
   function show() {
     const selection = getSelection();
     if (!selection?.rangeCount || selection.isCollapsed || editable(document.activeElement) || editable(selection.anchorNode) || editable(selection.focusNode)) return;
     const text = selection.toString().trim();
     if (!/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(text)) return;
-    host?.remove(); host = null; toolbarHost?.remove(); toolbarHost = null; placeCard = null; renderReading = null;
+    host?.remove(); host = null; toolbarHost?.remove(); toolbarHost = null; placeCard = null; placeToolbar = null; renderReading = null;
     const range = selection.getRangeAt(0).cloneRange();
     const card = host = element('div'); card.id = 'fudoki-selection-card';
     Object.assign(card.style, { all:'initial', position:'fixed', zIndex:'2147483647', display:'block' });
@@ -390,8 +395,11 @@
       if (display.selectionMode === 'icon') showToolbar(); else show();
     }, 0);
   }
-  window.addEventListener('resize', () => placeCard?.());
-  window.addEventListener('scroll', (event) => { if (host && !event.composedPath().includes(host)) placeCard?.(); }, {capture:true, passive:true});
+  window.addEventListener('resize', () => { placeCard?.(); placeToolbar?.(); });
+  document.addEventListener('scroll', (event) => {
+    if (host && !event.composedPath().includes(host)) placeCard?.();
+    if (toolbarHost) placeToolbar?.();
+  }, {capture:true, passive:true});
   document.addEventListener('pointerup',schedule,true);
   document.addEventListener('keyup',schedule,true);
   document.addEventListener('keydown',(event) => { if (event.isTrusted && event.key === 'Escape') { clearTimeout(timer); close(); } },true);

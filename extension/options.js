@@ -50,7 +50,10 @@
     try {
       await api.storage.local.set({ [key]: next });
       if (revision === before) state = next;
+      status.dataset.state = 'saved';
+      status.textContent = '設定を保存しました';
     } catch {
+      status.dataset.state = 'error';
       status.textContent = '設定を保存できませんでした。';
     } finally {
       busy = false;

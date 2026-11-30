@@ -13,7 +13,7 @@ const root = process.env.FUDOKI_EXTENSION_DIR || fileURLToPath(new URL(`../dist/
 const fixture = '日本語を勉強します。4月20日（東京）へ行った。　\t  製品情報\n\n販売サイト一覧';
 const fixtureServer = createServer((req, res) => {
   res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-  res.end(`<title>Fudoki テスト</title><p id="jp" style="white-space:pre-wrap;letter-spacing:4px;word-spacing:6px;text-align:justify;font-size:32px">${fixture}</p><input id="private" value="秘密の文章です">`);
+  res.end(`<title>Fudoki テスト</title><p id="jp" style="margin-top:220px;white-space:pre-wrap;letter-spacing:4px;word-spacing:6px;text-align:justify;font-size:32px">${fixture}</p><input id="private" value="秘密の文章です"><div style="height:1200px"></div>`);
 });
 const testDir = await mkdtemp(join(tmpdir(), 'fudoki-e2e-'));
 let context;
@@ -181,6 +181,7 @@ async function run() {
   const settingsUrl = await popup.getByRole('link', { name: '表示設定' }).getAttribute('href');
   await options.goto(new URL(settingsUrl, popup.url()).href);
   assert.equal(await options.locator('html').getAttribute('lang'), 'ja');
+  if (process.env.FUDOKI_OPTIONS_SCREENSHOT) await options.screenshot({ path: process.env.FUDOKI_OPTIONS_SCREENSHOT, fullPage:true });
   const inlineKana = options.getByRole('button', { name: 'かっこ内' });
   const aboveKana = options.getByRole('button', { name: '単語の上' });
   await options.getByRole('button', { name: 'かっこ内', pressed: true }).waitFor({ timeout: 3000 });
@@ -205,6 +206,8 @@ async function run() {
   const directMode = options.getByRole('button', { name: '直接ポップアップ' });
   const offMode = options.getByRole('button', { name: '表示しない' });
   await iconMode.click();
+  await options.waitForFunction(() => document.querySelector('#status')?.textContent === '設定を保存しました');
+  if (process.env.FUDOKI_OPTIONS_SAVED_SCREENSHOT) await options.screenshot({ path:process.env.FUDOKI_OPTIONS_SAVED_SCREENSHOT, fullPage:true });
   await page.keyboard.press('Escape');
   await card.waitFor({ state: 'detached' });
   await select();
@@ -212,6 +215,22 @@ async function run() {
   const toolbarTree = (await cdp.send('DOM.getDocument', { depth: -1, pierce: true })).root;
   const toolbarButton = findNode(toolbarTree, node => node.nodeName === 'BUTTON' && node.attributes?.some((attr, i) => attr === 'aria-label' && node.attributes[i + 1] === 'Fudoki で選択テキストを解析'));
   assert.ok(toolbarButton, 'selection toolbar icon appears above selected text');
+  const toolbar = page.locator('#fudoki-selection-toolbar');
+  const iconSize = await toolbar.evaluate(node => { const rect = node.getBoundingClientRect(); return { width:rect.width, height:rect.height }; });
+  assert.deepEqual(iconSize, { width:44, height:44 }, 'the selection icon has a comfortable pointer target');
+  await page.mouse.wheel(0, 40);
+  await page.waitForTimeout(80);
+  const positionedToolbar = await toolbar.evaluate(node => {
+    const icon = node.getBoundingClientRect(), selected = getSelection().getRangeAt(0).getBoundingClientRect();
+    return { x:icon.left + icon.width / 2, selectedX:selected.left + selected.width / 2,
+      top:icon.top, selectedTop:selected.top, bottom:icon.bottom, selectedBottom:selected.bottom,
+      viewport:innerHeight };
+  });
+  assert.ok(Math.abs(positionedToolbar.x - positionedToolbar.selectedX) <= 2, 'the icon stays horizontally anchored after scrolling');
+  assert.ok(positionedToolbar.bottom <= positionedToolbar.selectedTop || positionedToolbar.top >= positionedToolbar.selectedBottom,
+    `the icon stays beside, not over, the selected text after scrolling: ${JSON.stringify(positionedToolbar)}`);
+  assert.ok(positionedToolbar.top >= 0 && positionedToolbar.bottom <= positionedToolbar.viewport);
+  if (process.env.FUDOKI_TOOLBAR_SCREENSHOT) await page.screenshot({ path:process.env.FUDOKI_TOOLBAR_SCREENSHOT });
   assert.equal(await card.count(), 0, 'toolbar mode waits for the icon click');
   const { model: { border: toolbarBox } } = await cdp.send('DOM.getBoxModel', { nodeId: toolbarButton.nodeId });
   await page.mouse.click((toolbarBox[0] + toolbarBox[4]) / 2, (toolbarBox[1] + toolbarBox[5]) / 2);
