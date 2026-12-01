@@ -11,8 +11,10 @@
     <label>GitHub のきめ細かいアクセス トークン<input id="token" type="password" required></label>
     <label>同期用パスフレーズ<input id="password" type="password" required minlength="16"></label>
     <p>トークンには対象リポジトリの Contents の読み取り・書き込み権限だけを付与してください。パスワード管理ツールで長いランダムなパスフレーズを生成し、すべての端末で同じものを使ってください。紛失すると復元できません。トークンとパスフレーズは永続保存されません。</p>
-    <div class="actions"><button id="prepare" class="primary">同期内容を確認</button></div>
+    <div class="actions"><button id="prepare" class="primary" type="submit" disabled>同期内容を確認</button><button id="queue-save" type="button" disabled>後で同期する</button></div>
   </form>
+  <p id="queue-label" role="status"></p>
+  <button id="queue-discard" type="button" hidden>同期待ちを取り消す</button>
   <p id="status" role="status" aria-live="polite"></p>
   <section id="preview" hidden><p id="details"></p><div class="actions"><button id="confirm" class="primary" type="button">同期する</button><button id="cancel" type="button">キャンセル</button></div></section>
   <p>同期は確認ボタンを押したときだけ行います。自動アップロードは行いません。</p>

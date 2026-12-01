@@ -595,6 +595,23 @@ async function run() {
   const shortcut = await popup.evaluate(() => chrome.commands.getAll());
   assert.ok(shortcut.some(command => command.name === 'open-wordbook' && command.shortcut === 'Ctrl+Shift+Y'));
   assert.equal(await worker.evaluate(() => chrome.commands.onCommand.hasListeners()), true);
+  const sync = await context.newPage();
+  const syncRequests = [];
+  sync.on('request', request => { if (/^https?:/.test(request.url())) syncRequests.push(request.url()); });
+  await context.setOffline(true);
+  try {
+    await sync.goto(`chrome-extension://${id}/extension/sync.html`);
+    await sync.locator('#repo').fill('fixture/articles');
+    await sync.locator('#queue-save').click();
+    await sync.locator('#queue-label').getByText(/fixture\/articles/).waitFor();
+    await sync.reload();
+    await sync.locator('#queue-label').getByText(/fixture\/articles/).waitFor();
+    assert.equal(await sync.locator('#repo').inputValue(), 'fixture/articles');
+    await sync.locator('#queue-discard').click();
+    await sync.locator('#queue-discard').waitFor({ state:'hidden' });
+  } finally { await context.setOffline(false); await sync.close(); }
+  assert.deepEqual(syncRequests, []);
+  console.log(`${flavor} PASS: offline sync intent save/reload/discard without a network request`);
   assert.deepEqual(errors, []);
   console.log(`${flavor} PASS: offline kana/settings, in-place favorite, and registered Ctrl+Shift+Y wordbook shortcut`);
 }

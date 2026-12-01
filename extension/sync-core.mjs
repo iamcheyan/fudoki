@@ -89,9 +89,14 @@ export async function mergeStates(base, local, remote) {
   return { state:cleanState({ docs:[...docs.values()].sort((a,b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0), settings }), articleConflicts, preferenceConflicts };
 }
 
+export function normalizeSyncRepo(repository) {
+  const repo = typeof repository === 'string' ? repository.trim().toLowerCase() : '';
+  return /^[a-z\d][a-z\d-]*\/(?!\.{1,2}$)[\w.-]+$/i.test(repo) ? repo : '';
+}
+
 export async function connectSync(repository, token, fetcher = fetch) {
-  const repo = repository.trim().toLowerCase();
-  if (!/^[a-z\d][a-z\d-]*\/(?!\.{1,2}$)[\w.-]+$/i.test(repo) || !token) throw new Error('リポジトリ名と GitHub のトークンを入力してください。');
+  const repo = normalizeSyncRepo(repository);
+  if (!repo || !token) throw new Error('リポジトリ名と GitHub のトークンを入力してください。');
   const path = `${github}/repos/${repo}`;
   async function request(url, method = 'GET', body, missing = false) {
     const response = await fetcher(url, { method, redirect:'error', credentials:'omit', cache:'no-store', signal:AbortSignal.timeout(20000),
