@@ -9,11 +9,11 @@
     <h2 id="site-heading">選択テキストの解析</h2>
     <p>日本語・英語を選ぶと、表示設定に応じてカードを開きます。手動で開くときは右クリックメニューの「Fudoki：選択テキストを調べる」を選びます。</p>
     <label class="site-toggle"><span>このサイトの自動表示</span><button id="site" type="button" role="switch" aria-label="このサイトの自動表示" aria-checked="false" disabled><span></span></button></label>
-    <div class="global-auto"><label for="all-sites-mode">すべてのサイトでの動作</label><select id="all-sites-mode" disabled><option value="off">表示しない</option><option value="direct">選択したら直接表示</option><option value="icon">選択したらアイコンを表示、クリックで開く</option></select><p id="all-status" role="status"></p></div>
+    <div class="global-auto"><label for="all-sites-mode">すべてのサイトでの動作</label><select id="all-sites-mode" disabled><option value="off">表示しない</option><option value="direct">選択したら直接表示</option><option value="icon">選択したらアイコンを表示</option></select><p id="all-status" role="status"></p></div>
     <p id="status" role="status"></p>
   </section>
   <section aria-labelledby="library-heading">
-    <div class="bar"><h2 id="library-heading">最近保存した記事</h2><a href="../index.html" target="_blank" rel="noopener">記事一覧を開く</a></div>
+    <div class="bar"><h2 id="library-heading">最近保存した記事</h2><a href="../index.html?view=list" target="_blank" rel="noopener">記事一覧を開く</a></div>
     <ul id="recent"></ul><p id="empty" hidden>保存した記事はありません。ウェブページで日本語を選択して保存できます。</p>
   </section>
   <footer class="bar"><a href="options.html" target="_blank" rel="noopener">表示設定</a><a href="sync.html" target="_blank" rel="noopener">GitHub 双方向同期</a></footer>

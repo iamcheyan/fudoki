@@ -56,9 +56,11 @@ section p { margin-top: 5px; }
 }
 .selection-mode-title { font-weight: 650; }
 .selection-mode-description { font-size: 12px; color: var(--fd-text-3); }
-#translation-permission { margin-top: 10px; }
-#detailed-help, .option-help, #status, #translation-status { font-size: 12px; }
-#status:empty, #translation-status:empty { display: none; }
+@media (min-width: 480px) {
+  .translation-directions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 8px; }
+}
+#detailed-help, .option-help, #status { font-size: 12px; }
+#status:empty { display: none; }
 #status[data-state='error'] { color: #a2332d; }
 :root[data-theme='dark'] #status[data-state='error'] { color: #f0948b; }
 @media (prefers-color-scheme: dark) {

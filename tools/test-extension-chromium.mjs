@@ -13,7 +13,7 @@ const root = process.env.FUDOKI_EXTENSION_DIR || fileURLToPath(new URL(`../dist/
 const fixture = '日本語を勉強します。4月20日（東京）へ行った。　\t  製品情報\n\n販売サイト一覧';
 const fixtureServer = createServer((req, res) => {
   res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-  res.end(`<title>Fudoki テスト</title><p id="jp" style="margin-top:220px;white-space:pre-wrap;letter-spacing:4px;word-spacing:6px;text-align:justify;font-size:32px">${fixture}</p><p id="en">The quick brown fox jumps over the lazy dog.</p><p id="mixed">日本語 learning is fun.</p><input id="private" value="秘密の文章です"><div style="height:1200px"></div>`);
+  res.end(`<title>Fudoki テスト</title><p id="jp" style="margin-top:220px;white-space:pre-wrap;letter-spacing:4px;word-spacing:6px;text-align:justify;font-size:32px">${fixture}</p><p id="en">The quick brown fox jumps over the lazy dog.</p><p id="mixed">日本語 learning is fun.</p><p id="phrase-ja">こんにちは。</p><p id="phrase-en">Hello.</p><p id="phrase-zh">你好。</p><input id="private" value="秘密の文章です"><div style="height:1200px"></div>`);
 });
 const testDir = await mkdtemp(join(tmpdir(), 'fudoki-e2e-'));
 let context;
@@ -35,7 +35,8 @@ async function run() {
   for (const path of ['worker.js', 'index.html', 'static', 'extension']) await cp(join(root, path), join(testDir, path), { recursive: true });
   await writeFile(join(testDir, 'manifest.json'), JSON.stringify({ ...manifest, host_permissions: ['http://*/*', 'https://*/*'] }));
   context = await chromium.launchPersistentContext('', {
-    executablePath, args: ['--enable-unsafe-extension-debugging', '--disable-dev-shm-usage'], ignoreDefaultArgs: ['--disable-extensions'],
+    executablePath, args: ['--enable-unsafe-extension-debugging', '--disable-dev-shm-usage', '--no-proxy-server',
+      '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1'], ignoreDefaultArgs: ['--disable-extensions'],
     ...(process.env.FUDOKI_NARROW ? { viewport: { width: 390, height: 844 }, colorScheme: 'dark' } : {})
   });
   const session = await context.browser().newBrowserCDPSession();
@@ -216,6 +217,81 @@ async function run() {
     return { selection: selection.toString(), unchanged: document.querySelector('#jp').textContent, below: panel.top >= range.bottom, fits: panel.bottom <= innerHeight };
   });
   assert.deepEqual(geometry, { selection: fixture, unchanged: fixture, below: true, fits: true });
+  // Opening the disclosure must neither navigate nor contact any provider.
+  const sourcePageRequests = [];
+  context.on('request', request => {
+    if (/^https:\/\/(?:www\.bing\.com|dict\.youdao\.com|fanyi\.youdao\.com)\//.test(request.url())) {
+      sourcePageRequests.push(request.url());
+    }
+  });
+  // Fixture the navigation at the extension tab boundary; browser clicks still
+  // exercise the closed shadow UI and the real background message handler.
+  await worker.evaluate(() => {
+    const create = chrome.tabs.create.bind(chrome.tabs);
+    globalThis.fudokiExternalTestURLs = [];
+    globalThis.fudokiExternalTestMessages = [];
+    chrome.runtime.onMessage.addListener(message => {
+      if (message?.type === 'fudoki:open-external-source') globalThis.fudokiExternalTestMessages.push(message);
+    });
+    chrome.tabs.create = (options) => {
+      if (!/^https:\/\/(?:www\.bing\.com|dict\.youdao\.com|fanyi\.youdao\.com)\//.test(options.url)) return create(options);
+      globalThis.fudokiExternalTestURLs.push(options.url);
+      return create({ ...options, url:'about:blank' });
+    };
+  });
+  const clickCardNode = async (node) => {
+    assert.ok(node, 'card control is present');
+    await cdp.send('DOM.scrollIntoViewIfNeeded', { backendNodeId:node.backendNodeId });
+    const { model:{ border:box } } = await cdp.send('DOM.getBoxModel', { backendNodeId:node.backendNodeId });
+    await page.mouse.click((box[0] + box[4]) / 2, (box[1] + box[5]) / 2);
+  };
+  const initialTabs = context.pages().length;
+  await page.keyboard.press('Escape');
+  await selectFrom('#phrase-en');
+  await card.waitFor({ state:'visible' });
+  const panel = node => findNode(node, item => item.attributes?.includes('fudoki-external-sources') && item.nodeName === 'SECTION');
+  const externalToggle = node => findNode(node, item => item.nodeName === 'BUTTON' && item.attributes?.includes('外部辞書・翻訳'));
+  const selected = await snapshot();
+  assert.ok(panel(selected).attributes.includes('hidden'));
+  const noProviderActivity = async () => {
+    assert.equal(context.pages().length, initialTabs);
+    assert.deepEqual(sourcePageRequests, []);
+    assert.deepEqual(await worker.evaluate(() => globalThis.fudokiExternalTestURLs), []);
+    assert.deepEqual(await worker.evaluate(() => globalThis.fudokiExternalTestMessages), []);
+  };
+  await noProviderActivity();
+  await clickCardNode(externalToggle(selected));
+  const disclosed = await snapshot();
+  assert.ok(!panel(disclosed).attributes.includes('hidden'));
+  const headerActions = findNode(disclosed, node => hasClass(node, 'popup-controls'));
+  assert.deepEqual(headerActions.children.map(button => {
+    const attrs = button.attributes;
+    return attrs[attrs.indexOf('aria-label') + 1];
+  }), ['メニュー', 'お気に入り', '単語帳を開く', 'ピン留め', '閉じる']);
+  await noProviderActivity();
+  const controls = [['Bing 辞書', 'https://www.bing.com/dict/search?q=Hello.'],
+    ['有道詞典', 'https://dict.youdao.com/w/Hello./'],
+    ['Bing 翻訳', 'https://www.bing.com/translator?from=auto&to=zh-Hans&text=Hello.'],
+    ['有道翻訳', 'https://fanyi.youdao.com/']];
+  for (const [name, expected] of controls) {
+    await page.bringToFront();
+    const open = context.waitForEvent('page');
+    await clickCardNode(findNode(panel(await snapshot()), item => item.nodeName === 'BUTTON' && toText(item) === name));
+    const target = await open;
+    await target.waitForURL('about:blank');
+    assert.equal(await worker.evaluate(() => globalThis.fudokiExternalTestURLs.at(-1)), expected);
+    await target.close();
+  }
+  assert.deepEqual(await worker.evaluate(() => globalThis.fudokiExternalTestURLs), controls.map(([, url]) => url));
+  assert.deepEqual(await worker.evaluate(() => globalThis.fudokiExternalTestMessages.map(({ source, text }) => [source, text ?? null])), [
+    ['bing-dict', 'Hello.'], ['youdao-dict', 'Hello.'], ['bing-translate', 'Hello.'], ['youdao-translate', null]
+  ]);
+  assert.deepEqual(sourcePageRequests, []);
+  console.log(`${flavor}: four external website routes open only on explicit source clicks`);
+  await page.bringToFront();
+  await page.keyboard.press('Escape');
+  await select();
+  await waitForKana();
   const options = await context.newPage();
   const settingsUrl = await popup.getByRole('link', { name: '表示設定' }).getAttribute('href');
   await options.goto(new URL(settingsUrl, popup.url()).href);
@@ -233,48 +309,77 @@ async function run() {
     }
     assert.fail('card did not update after the display setting changed');
   }
-  await worker.evaluate(() => {
-    const fetchOriginal = globalThis.fetch.bind(globalThis);
-    globalThis.fudokiTestTranslationRequests = 0;
-    globalThis.fetch = async (input, init) => {
-      if (String(input).startsWith('https://translate.googleapis.com/')) {
-        globalThis.fudokiTestTranslationRequests++;
-        return new Response(JSON.stringify([[['Mock English translation']]]), { headers:{'content-type':'application/json'} });
-      }
-      return fetchOriginal(input, init);
-    };
+  const phrases = { ja:['日本語', 'こんにちは。'], en:['英語', 'Hello.'], zh:['中国語', '你好。'] };
+  const directions = options.getByRole('region', { name:'オフライン翻訳' }).getByRole('switch');
+  const translateSwitch = (from, to) => directions.and(options.getByRole('switch', { name:`${phrases[from][0]} → ${phrases[to][0]}`, exact:true }));
+  const translateButton = (node, target) => findNode(node, item => item.nodeName === 'BUTTON' &&
+    item.attributes?.includes(`オフラインで${phrases[target][0]}に翻訳`) && !item.attributes?.includes('hidden'));
+  const translation = node => findNode(node, item => hasClass(item, 'translation'));
+  const clickTranslate = async (node, target) => {
+    const button = translateButton(node, target);
+    assert.ok(button, `visible offline action for ${target}`);
+    const { model:{ border:box } } = await cdp.send('DOM.getBoxModel', { nodeId:button.nodeId });
+    await page.mouse.click((box[0] + box[4]) / 2, (box[1] + box[5]) / 2);
+  };
+  assert.equal(await directions.count(), 6, 'each translation direction has its own switch');
+  assert.equal(await directions.and(options.getByRole('switch', { checked:false })).count(), 6);
+  await options.evaluate(async () => {
+    const key = 'fudoki:cardDisplay';
+    await chrome.storage.local.set({ [key]:{ ...(await chrome.storage.local.get(key))[key], autoTranslate:true } });
   });
-  const autoTranslateSwitch = options.getByRole('switch', { name:'選択カードで英訳を自動表示' });
-  await autoTranslateSwitch.click();
-  await options.waitForFunction(() => document.querySelector('#status')?.textContent === '設定を保存しました');
-  shadow = await waitForReading(node => toText(node).includes('Mock English translation'));
-  assert.equal(await worker.evaluate(() => globalThis.fudokiTestTranslationRequests), 1, 'auto translation runs when the selection card is opened/enabled');
-  if (process.env.FUDOKI_AUTO_SCREENSHOT) {
-    await waitForReading(node => toText(node).includes('にほんご'));
-    await page.screenshot({ path:process.env.FUDOKI_AUTO_SCREENSHOT });
+  await options.reload();
+  await translateSwitch('ja', 'en').waitFor();
+  assert.equal(await directions.and(options.getByRole('switch', { checked:false })).count(), 6, 'legacy autoTranslate does not opt in');
+  assert.equal(await options.getByRole('heading', { name:'オンライン翻訳' }).count(), 0);
+  assert.equal(translateButton(await snapshot(), 'en'), undefined, 'disabled by default, even with legacy storage');
+  await translateSwitch('ja', 'en').click();
+  await waitForReading(node => translateButton(node, 'en'));
+  assert.equal(translateButton(await snapshot(), 'zh'), undefined, 'enabling one direction does not enable another');
+  const stored = await options.evaluate(async () => (await chrome.storage.local.get('fudoki:cardDisplay'))['fudoki:cardDisplay']);
+  assert.equal(Object.hasOwn(stored, 'autoTranslate'), false, 'saving preferences drops the legacy field');
+  for (const from of Object.keys(phrases)) {
+    for (const to of Object.keys(phrases)) {
+      if (from !== to && !(from === 'ja' && to === 'en')) await translateSwitch(from, to).click();
+    }
   }
-  const manualTranslateButton = findNode(shadow, node => node.nodeName === 'BUTTON' && node.attributes?.includes('英語に翻訳'));
-  assert.ok(manualTranslateButton?.attributes?.includes('hidden'), 'auto translation hides the manual action');
-  await page.keyboard.press('Escape');
-  await card.waitFor({ state:'detached' });
+  await options.reload();
+  await options.getByRole('switch', { name:'日本語 → 英語', checked:true }).waitFor();
+  assert.equal(await directions.and(options.getByRole('switch', { checked:true })).count(), 6, 'directions persist');
+  await page.bringToFront();
+  await context.setOffline(true);
+  for (const from of Object.keys(phrases)) {
+    await page.keyboard.press('Escape');
+    await card.waitFor({ state:'detached' });
+    await selectFrom(`#phrase-${from}`);
+    await card.waitFor({ state:'visible' });
+    shadow = await snapshot();
+    assert.equal(toText(translation(shadow)), '', 'the phrasebook is manual');
+    assert.equal(translateButton(shadow, from), undefined, 'no same-language direction');
+    for (const to of Object.keys(phrases)) {
+      if (from === to) continue;
+      await clickTranslate(shadow, to);
+      shadow = await waitForReading(node => toText(translation(node)?.children?.at(-1)) === phrases[to][1]);
+      if (from === 'ja' && to === 'en' && process.env.FUDOKI_TRANSLATION_SCREENSHOT) {
+        await page.screenshot({ path:process.env.FUDOKI_TRANSLATION_SCREENSHOT });
+      }
+    }
+  }
   await selectFrom('#en');
-  await card.waitFor({ state:'visible' });
-  shadow = await snapshot();
-  const japaneseTranslateButton = findNode(shadow, node => node.nodeName === 'BUTTON' && node.attributes?.includes('日本語に翻訳'));
-  assert.ok(japaneseTranslateButton && !japaneseTranslateButton.attributes?.includes('hidden'), 'English-only text keeps the manual Japanese translation action');
-  assert.equal(await worker.evaluate(() => globalThis.fudokiTestTranslationRequests), 1, 'English-only text does not trigger auto English translation');
-  await page.keyboard.press('Escape');
-  await card.waitFor({ state:'detached' });
+  shadow = await waitForReading(node => toText(node).includes('The quick brown fox'));
+  await clickTranslate(shadow, 'ja');
+  shadow = await waitForReading(node => toText(translation(node)).includes('収録されていません'));
+  assert.equal(findNode(translation(shadow), item => item.nodeName === 'A'), undefined, 'phrase misses never offer a remote fallback');
+  assert.match(toText(shadow), /英語の辞書/);
+  await translateSwitch('en', 'ja').click();
+  await waitForReading(node => !translateButton(node, 'ja') && !toText(translation(node)));
+  await context.setOffline(false);
+  for (const from of Object.keys(phrases)) {
+    for (const to of Object.keys(phrases)) {
+      if (from !== to && !(from === 'en' && to === 'ja')) await translateSwitch(from, to).click();
+    }
+  }
   await select();
   await card.waitFor({ state:'visible' });
-  const requestsBeforeTurningOff = await worker.evaluate(() => globalThis.fudokiTestTranslationRequests);
-  await autoTranslateSwitch.click();
-  await options.waitForFunction(() => document.querySelector('#status')?.textContent === '設定を保存しました');
-  shadow = await waitForReading(node => {
-    const button = findNode(node, item => item.nodeName === 'BUTTON' && item.attributes?.includes('英語に翻訳'));
-    return button && !button.attributes?.includes('hidden');
-  });
-  assert.equal(await worker.evaluate(() => globalThis.fudokiTestTranslationRequests), requestsBeforeTurningOff, 'turning auto translation off leaves manual translation available');
   const detailedSwitch = options.getByRole('switch', { name:'詳しい分かち書き' });
   await detailedSwitch.click();
   await waitForReading((node) => findNode(node, (item) => item.nodeName === 'BUTTON' && hasClass(item, 'word')));
@@ -285,7 +390,7 @@ async function run() {
   shadow = await waitForReading((node) => findNode(node, (item) => item.nodeName === 'BUTTON' && hasClass(item, 'word') && toText(item).startsWith('日本語')));
   assert.ok(findNode(shadow, (node) => node.nodeName === 'BUTTON' && hasClass(node, 'word') && toText(node).startsWith('日本語')), 'mixed selection retains Japanese POS word controls');
   assert.equal(findNode(shadow, (node) => node.nodeName === 'BUTTON' && hasClass(node, 'word') && toText(node).includes('learning')), undefined, 'English remains unsegmented');
-  assert.ok(findNode(shadow, node => node.nodeName === 'BUTTON' && node.attributes?.includes('全文を英語に翻訳')));
+  assert.equal(translateButton(shadow, 'en'), undefined, 'turning translation off leaves the mixed-language card intact');
   await page.keyboard.press('Escape');
   await card.waitFor({ state:'detached' });
   await detailedSwitch.click();
@@ -459,28 +564,29 @@ async function run() {
     ...(node.nodeName === 'BUTTON' ? [node] : []), ...(node.children ?? []).flatMap(allButtons)
   ] : [];
   shadow = await waitForReading(n => !findNode(n, (item) => item.nodeName === 'BUTTON' && hasClass(item, 'word') && item.attributes?.some((attr, i) => attr === 'data-pos' && item.attributes[i + 1])));
-  const labels = ['記事一覧を開く', 'お気に入りに保存して開く', '閉じる'];
+  const labels = ['メニュー', 'お気に入り', '単語帳を開く', 'ピン留め', '閉じる'];
   const buttons = allButtons(shadow);
   const iconButtons = buttons.filter((button) => labels.includes(value(button, 'aria-label')));
   assert.deepEqual(iconButtons.map((button) => value(button, 'aria-label')), labels);
   assert.ok(iconButtons.every((button) => toText(button) === '' && findNode(button, (node) => node.localName === 'svg')));
-  assert.ok(findNode(shadow, node => node.nodeName === 'BUTTON' && node.attributes?.includes('英語に翻訳')));
+  assert.ok(findNode(shadow, node => hasClass(node, 'translate-actions'))?.attributes?.includes('hidden'));
   assert.doesNotMatch(toText(shadow), /日本語の単語を辞書で調べる/);
-  assert.equal(toText(findNode(shadow, (node) => node.nodeName === 'HEADER')), '');
   assert.equal(findNode(shadow, (node) => node.nodeName === 'FOOTER'), undefined);
-  async function clickCard(label) {
-    const button = allButtons(await snapshot()).find((node) => value(node, 'aria-label') === label);
+  async function clickCard(label, scope = node => node) {
+    const button = allButtons(scope(await snapshot())).find((node) => value(node, 'aria-label') === label);
     assert.ok(button, label);
-    const { model: { border } } = await cdp.send('DOM.getBoxModel', { nodeId: button.nodeId });
+    const { model: { border } } = await cdp.send('DOM.getBoxModel', { backendNodeId:button.backendNodeId });
     await page.mouse.click((border[0] + border[4]) / 2, (border[1] + border[5]) / 2);
   }
   await page.bringToFront();
-  await clickCard(labels[2]);
+  await verifySelectionControls();
+  await clickCard('閉じる');
   await card.waitFor({ state: 'detached' });
   await select();
   await card.waitFor();
   const listOpened = context.waitForEvent('page');
-  await clickCard(labels[0]);
+  await clickCard('メニュー');
+  await clickCard('記事一覧を開く');
   const list = await listOpened;
   await list.waitForURL(`chrome-extension://${id}/index.html?view=list`);
   await list.locator('#documentList').waitFor();
@@ -518,6 +624,21 @@ async function run() {
   const ids = await library.locator('[id]').evaluateAll((nodes) => nodes.map((node) => node.id));
   assert.equal(ids.length, new Set(ids).size, 'library has no duplicate IDs');
   await library.locator('a').filter({ hasText: /原文|Source|出典/ }).first().waitFor({ timeout: 8000 });
+  if (await library.locator('meta[name="fudoki-bundled-translation"]').count()) {
+    await library.evaluate(() => {
+      localStorage.setItem('fudoki:translationEnabled', 'true');
+      localStorage.setItem('fudoki:translationTarget', 'en');
+      localStorage.setItem('fudoki:translationSources', '["ja"]');
+    });
+    await library.reload();
+    await library.locator('#modeReadBtn').click();
+    await context.setOffline(true);
+    try {
+      await library.locator('#articleTranslateBtn').click();
+      await library.locator('#articleTranslation').getByText(/Bergamot/).waitFor({ timeout: 20000 });
+      console.log(`${flavor} PASS: packaged Bergamot translation works offline in the article workspace`);
+    } finally { await context.setOffline(false); }
+  }
   await library.reload();
   await library.getByText(savedTitle, { exact: true }).first().waitFor();
   await setSite(false);
@@ -552,6 +673,124 @@ async function run() {
   const shortcut = await popup.evaluate(() => chrome.commands.getAll());
   assert.ok(shortcut.some(command => command.name === 'open-wordbook' && command.shortcut === 'Ctrl+Shift+Y'));
   assert.equal(await worker.evaluate(() => chrome.commands.onCommand.hasListeners()), true);
+  const sync = await context.newPage();
+  const syncRequests = [];
+  sync.on('request', request => { if (/^https?:/.test(request.url())) syncRequests.push(request.url()); });
+  await context.setOffline(true);
+  try {
+    await sync.goto(`chrome-extension://${id}/extension/sync.html`);
+    await sync.locator('#repo').fill('fixture/articles');
+    await sync.locator('#queue-save').click();
+    await sync.locator('#queue-label').getByText(/fixture\/articles/).waitFor();
+    await sync.reload();
+    await sync.locator('#queue-label').getByText(/fixture\/articles/).waitFor();
+    assert.equal(await sync.locator('#repo').inputValue(), 'fixture/articles');
+    await sync.locator('#queue-discard').click();
+    await sync.locator('#queue-discard').waitFor({ state:'hidden' });
+  } finally { await context.setOffline(false); await sync.close(); }
+  assert.deepEqual(syncRequests, []);
+  console.log(`${flavor} PASS: offline sync intent save/reload/discard without a network request`);
   assert.deepEqual(errors, []);
+  async function verifySelectionControls() {
+    const scope = node => findNode(node, item => hasClass(item, 'token-detail'));
+    const anchor = '「行った」の語句情報を表示';
+    const detailLabels = [...labels.slice(0, 4), '単語の詳細を閉じる'];
+    const stored = () => popup.evaluate(async () => (await chrome.storage.local.get('fudoki:texts'))['fudoki:texts'] ?? []);
+    const waitState = (label, name, expected) => waitForReading(node => allButtons(scope(node)).some(
+      button => value(button, 'aria-label') === label && value(button, name) === expected));
+    const focused = async () => {
+      const { object } = await cdp.send('DOM.resolveNode', { backendNodeId:(await snapshot()).backendNodeId });
+      const { result } = await cdp.send('Runtime.callFunctionOn', { objectId:object.objectId,
+        functionDeclaration:`function () { return this.activeElement?.getAttribute('aria-label'); }`, returnByValue:true });
+      return result.value;
+    };
+    const originalViewport = page.viewportSize();
+    await page.keyboard.press('Escape');
+    await card.waitFor({ state:'detached' });
+    if (process.env.FUDOKI_NARROW) await page.setViewportSize({ width:320, height:640 });
+    await page.evaluate(() => scrollTo(0, 0));
+    await select();
+    const findAnchor = node => findNode(node, item => value(item, 'aria-label') === anchor);
+    const word = findAnchor(await waitForReading(findAnchor));
+    await cdp.send('DOM.scrollIntoViewIfNeeded', { backendNodeId:word.backendNodeId });
+    await clickCard(anchor);
+    const ready = await waitForReading(node => toText(scope(node)).includes('to go'));
+    const controls = allButtons(findNode(scope(ready), node => hasClass(node, 'popup-controls')));
+    assert.deepEqual(controls.map(button => value(button, 'aria-label')), detailLabels);
+    const { object } = await cdp.send('DOM.resolveNode', { backendNodeId:scope(ready).backendNodeId });
+    const { result } = await cdp.send('Runtime.callFunctionOn', { objectId:object.objectId, returnByValue:true,
+      functionDeclaration:`function () {
+        const header = this.querySelector('header').getBoundingClientRect();
+        const reading = this.querySelector('.reading');
+        let previous = header.left;
+        return reading.scrollWidth === reading.clientWidth && header.bottom <= reading.getBoundingClientRect().top &&
+          [...this.querySelectorAll('header button')].every(button => {
+            const {left, right, top, bottom, width, height} = button.getBoundingClientRect();
+            const target = this.getRootNode().elementFromPoint(left + width/2, top + height/2);
+            const fits = left >= previous && right <= header.right && top >= 0 && bottom <= innerHeight && button.contains(target);
+            previous = right;
+            return fits;
+          });
+      }` });
+    assert.equal(result.value, true, 'the five right-side controls are visible, separated, and do not cover the definition');
+    if (process.env.FUDOKI_CONTROLS_SCREENSHOT) await page.screenshot({ path:process.env.FUDOKI_CONTROLS_SCREENSHOT });
+    for (const label of detailLabels) {
+      await page.keyboard.press('Tab');
+      assert.equal(await focused(), label, `Tab reaches ${label} in order`);
+    }
+    await page.keyboard.press('Enter');
+    assert.equal(await focused(), anchor, 'closing the detail restores word focus');
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Space');
+    await waitState('メニュー', 'aria-expanded', 'true');
+    assert.equal(await focused(), '記事一覧を開く');
+    await page.keyboard.press('Escape');
+    await waitState('メニュー', 'aria-expanded', 'false');
+    assert.equal(await focused(), 'メニュー');
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Space');
+    await waitState('お気に入り', 'aria-pressed', 'true');
+    const [savedWord] = await stored();
+    assert.equal(savedWord.content, '行く', 'save the current base word, not the selection');
+    await clickCard(detailLabels[4], scope);
+    await clickCard(anchor);
+    await waitState('お気に入り', 'aria-pressed', 'true');
+    await clickCard('お気に入り', scope);
+    await waitState('お気に入り', 'aria-pressed', 'false');
+    assert.deepEqual((await stored()).map(({ id, favorite }) => [id, favorite]), [[savedWord.id, false]], 'unfavorite without deleting or duplicating the entry');
+    await popup.evaluate(async () => chrome.storage.local.remove('fudoki:texts'));
+
+    await clickCard('メニュー', scope);
+    await page.keyboard.press('Tab');
+    assert.equal(await focused(), '表示設定');
+    await page.keyboard.press('Escape');
+    for (const label of detailLabels.slice(1, 4)) {
+      await page.keyboard.press('Tab');
+      assert.equal(await focused(), label);
+    }
+    await page.keyboard.press('Enter');
+    await waitState('ピン留め', 'aria-pressed', 'true');
+    const at = await card.boundingBox();
+    await page.mouse.click(2, 2);
+    await page.evaluate(() => scrollTo(0, 750));
+    await selectFrom('#en');
+    await waitForReading(node => toText(scope(node)).includes('to go'));
+    assert.deepEqual(await card.boundingBox(), at, 'pin survives outside click, scrolling and another selection');
+    const [wordbook] = await Promise.all([context.waitForEvent('page'), clickCard('単語帳を開く', scope)]);
+    await wordbook.waitForURL(`chrome-extension://${id}/extension/dictionary.html#wordbook`);
+    await wordbook.getByRole('heading', { name:'単語帳', exact:true }).waitFor();
+    await wordbook.close();
+    await page.bringToFront();
+    await page.evaluate(() => scrollTo(0, 0));
+    await clickCard('ピン留め', scope);
+    await waitState('ピン留め', 'aria-pressed', 'false');
+    await page.mouse.click(2, 2);
+    await card.waitFor({ state:'detached' });
+    if (process.env.FUDOKI_NARROW) await page.setViewportSize(originalViewport);
+    await select();
+    await waitForReading(findAnchor);
+    console.log(`${flavor} five popup controls PASS: keyboard, word favorite, wordbook, pin/unpin, and ${process.env.FUDOKI_NARROW ? '320px' : 'desktop'} layout`);
+  }
   console.log(`${flavor} PASS: offline kana/settings, in-place favorite, and registered Ctrl+Shift+Y wordbook shortcut`);
 }

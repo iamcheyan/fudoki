@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>登录 / 用户中心 — Fudoki</title>
+  <link rel="icon" href="static/favicon.svg"><script src="static/theme-bootstrap.js"></script>
+  <link rel="stylesheet" href="static/design-tokens.css"><link rel="stylesheet" href="static/landing.css">
+  <style>
+    .auth-shell{min-height:100vh;display:grid;place-items:center;padding:28px 16px}.auth-card{width:min(440px,100%);padding:34px;border:1px solid var(--fd-border);border-radius:14px;background:var(--fd-panel);box-shadow:var(--fd-shadow)}.auth-card h1{margin:0;font-size:30px;letter-spacing:-.05em}.auth-card p{color:var(--fd-text-3);line-height:1.7}.auth-brand{display:flex;align-items:center;gap:8px;margin-bottom:42px;color:var(--fd-accent);font-weight:750;text-decoration:none}.google-btn,.guest-btn{width:100%;min-height:46px;border-radius:7px;font:650 14px var(--fd-font-ui);cursor:pointer}.google-btn{border:0;background:var(--fd-accent);color:var(--fd-accent-on)}.guest-btn{box-sizing:border-box;display:flex;align-items:center;justify-content:center;margin-top:10px;border:1px solid var(--fd-border-strong);background:transparent;color:var(--fd-text-1);text-decoration:none}.google-btn:hover{background:var(--fd-accent-hover)}.guest-btn:hover{border-color:var(--fd-accent);color:var(--fd-accent)}.auth-status{min-height:22px;margin:16px 0 0;color:var(--fd-text-3);font-size:12px}.auth-status.error{color:#b94a48}.auth-note{margin-top:26px!important;font-size:12px}.auth-back{display:inline-block;margin-top:24px;color:var(--fd-text-3);font-size:12px}
+  </style>
+</head>
+<body class="landing-page">
+  <main class="auth-shell"><section class="auth-card" aria-labelledby="auth-title">
+    <a class="auth-brand" href="index.html"><img src="static/brand-mark.svg" width="22" height="22" alt="">Fudoki</a>
+    <h1 id="auth-title">登录 / 用户中心</h1>
+    <p>登录是可选的。未登录时，Fudoki 仍然可以完全离线使用。</p>
+    <button class="google-btn" id="googleLoginBtn" type="button">使用 Google 账号登录</button>
+    <a class="guest-btn" id="guestModeBtn" href="app.html">不登录，打开工作区</a>
+    <p class="auth-status" id="authStatus" role="status" aria-live="polite"></p>
+    <p class="auth-note">登录不会上传文章。<a href="sync.html">手动加密同步</a>需另行确认。</p>
+    <a class="auth-back" href="index.html">← 返回产品介绍</a>
+  </section></main>
+<script type="module" src="static/account.mjs"></script>
+</body>
+</html>

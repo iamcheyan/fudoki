@@ -10,11 +10,13 @@ const html = await read('extension/mobile-reader.html');
 await mkdir(dest,{recursive:true});
 const runtime = join(dest,'reader');
 await mkdir(runtime,{recursive:true});
-const rawApp = await read('index.html');
+const rawApp = await read('app.html');
 const bridge = await read('extension/mobile-app-bridge.js');
 const version = createHash('sha256').update(bridge).update(rawApp).update(await read('static/main-js.js')).digest('hex').slice(0,12);
 await writeFile(output, html.replace('/* SYNC_CORE */',() => core).replace('reader/?v=build',`reader/?v=${version}`));
 const app = rawApp.replace(/\s*<link rel="manifest"[^>]*>/,'')
+  .replace(/\s*<a [^>]*data-web-only[^>]*>.*?<\/a>/g, '')
+  .replace('href="app.html" aria-current="page"', 'href="index.html" aria-current="page"')
   .replace(/<script>\s*\(function\(\) \{[\s\S]*?<\/script>/,`<meta name="fudoki-synced-reader" content="1"><script src="bridge.js?v=${version}"></script>`)
   .replace(/<script src="static\/libs\/easymde\/[^>]*><\/script>/,'')
   .replace(/<link rel="stylesheet" href="static\/libs\/(?:easymde|font-awesome)\/[^>]*>/g,'')

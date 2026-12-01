@@ -15,6 +15,7 @@ __pycache__/
 # 临时文件
 *.tmp
 *.log
+firebase-auth-config.json
 
 # 旧版 JMdict 全量 chunks（109MB，已由 slices/ 按需分片替代，本地保留可重建）
 static/libs/dict/chunks/

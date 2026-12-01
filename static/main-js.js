@@ -57,6 +57,9 @@
   const modeReadBtn = $('modeReadBtn');
   const articleText = $('articleText');
   const articleEmpty = $('articleEmpty');
+  const articleTranslateBtn = $('articleTranslateBtn');
+  const articleTranslation = $('articleTranslation');
+  const analysisTranslateBtn = $('analysisTranslateBtn');
   const readPlayBtn = $('readPlayBtn');
   const dockNewBtn = $('dockNewBtn');
   const dockModeBtn = $('dockModeBtn');
@@ -132,6 +135,9 @@
     'app:fontScale': 'fudoki:fontScale',
     'app:inputFont': 'fudoki:inputFont',
     'app:contentFont': 'fudoki:contentFont',
+    'translationEnabled': 'fudoki:translationEnabled',
+    'translationTarget': 'fudoki:translationTarget',
+    'translationSources': 'fudoki:translationSources',
     'fudoki_user': 'fudoki:user'
   };
 
@@ -178,6 +184,9 @@
     fontScale: 'fudoki:fontScale',
     inputFont: 'fudoki:inputFont',
     contentFont: 'fudoki:contentFont',
+    translationEnabled: 'fudoki:translationEnabled',
+    translationTarget: 'fudoki:translationTarget',
+    translationSources: 'fudoki:translationSources',
 
   };
 
@@ -1027,6 +1036,113 @@
       const trimmed = token.trim();
       return Object.prototype.hasOwnProperty.call(params, trimmed) ? String(params[trimmed]) : '';
     });
+  }
+
+  const translationDefaults = Object.freeze({ enabled: false, target: 'en', sources: [] });
+  function readTranslationSources() {
+    try {
+      const value = JSON.parse(localStorage.getItem(LS.translationSources) || '[]');
+      return Array.isArray(value) ? value.filter((lang) => ['ja', 'en', 'zh'].includes(lang)) : [];
+    } catch (_) { return []; }
+  }
+  function readTranslationSettings() {
+    const target = localStorage.getItem(LS.translationTarget);
+    return {
+      enabled: localStorage.getItem(LS.translationEnabled) === 'true',
+      target: ['ja', 'en', 'zh'].includes(target) ? target : translationDefaults.target,
+      sources: readTranslationSources()
+    };
+  }
+  function refreshTranslationSettingsControls() {
+    const settings = readTranslationSettings();
+    const enabled = document.getElementById('translationEnabled');
+    if (enabled) enabled.checked = settings.enabled;
+    const sourceIds = { ja: 'translationSourceJa', en: 'translationSourceEn', zh: 'translationSourceZh' };
+    Object.entries(sourceIds).forEach(([lang, id]) => {
+      const checkbox = document.getElementById(id);
+      if (checkbox) checkbox.checked = settings.sources.includes(lang);
+    });
+    if (translationTargetFdSelect) translationTargetFdSelect.setValue(settings.target);
+  }
+  function writeTranslationSettings(change) {
+    const next = { ...readTranslationSettings(), ...change };
+    localStorage.setItem(LS.translationEnabled, String(Boolean(next.enabled)));
+    localStorage.setItem(LS.translationTarget, ['ja', 'en', 'zh'].includes(next.target) ? next.target : translationDefaults.target);
+    localStorage.setItem(LS.translationSources, JSON.stringify(Array.isArray(next.sources) ? next.sources : []));
+    refreshTranslationSettingsControls();
+    updateTranslationButtons();
+  }
+  function translationButtonState(text) {
+    const settings = readTranslationSettings();
+    const source = window.FudokiOfflineTranslation?.detect(text);
+    return settings.enabled && source && settings.sources.includes(source) && source !== settings.target;
+  }
+  const bundledModel = Boolean(document.querySelector('meta[name="fudoki-bundled-translation"]'));
+  let translationEpoch = 0, translationWorker;
+  async function setTranslationResult(container, text) {
+    if (!container || !translationButtonState(text)) return;
+    const epoch = ++translationEpoch;
+    translationWorker?.close();
+    const settings = readTranslationSettings();
+    const result = window.FudokiOfflineTranslation?.translate(text, settings);
+    container.hidden = false;
+    container.replaceChildren();
+    const label = document.createElement('div');
+    label.className = 'offline-translation-label';
+    const source = result?.source ? window.FudokiOfflineTranslation.labels[result.source] : '—';
+    const target = window.FudokiOfflineTranslation.labels[settings.target] || settings.target;
+    label.textContent = formatMessage('translationResultLabel', { source, target });
+    const value = document.createElement('div');
+    value.className = 'offline-translation-text';
+    value.textContent = result?.ok ? result.translation : t('translationNotFound');
+    container.append(label, value);
+    if (result?.ok || !result?.source || text.trim().length > 4000 || readOnlyLibrary || (extensionLibrary && !bundledModel)) return;
+    let engine;
+    try {
+      if (!bundledModel) {
+        if (!navigator.serviceWorker?.controller) return;
+        const { isModelPackInstalled } = await import('./libs/bergamot/install.mjs');
+        if (!await isModelPackInstalled()) return;
+      }
+      const { createTranslator } = await import('./libs/bergamot/translator.mjs');
+      if (epoch !== translationEpoch) return;
+      engine = translationWorker = createTranslator({ source: result.source, target: settings.target });
+      value.textContent = t('translation_loading');
+      const translated = await engine.translate(text.trim());
+      if (epoch !== translationEpoch) return;
+      if (!translated?.trim()) throw new Error('Empty translation');
+      label.textContent += ' · Bergamot';
+      value.textContent = translated;
+    } catch (_) {
+      if (epoch === translationEpoch) value.textContent = t('translationNotFound');
+    } finally {
+      engine?.close();
+      if (translationWorker === engine) translationWorker = undefined;
+    }
+  }
+  let lastTranslationContext;
+  function updateTranslationButtons() {
+    const text = textInput?.value || '';
+    const visible = translationButtonState(text);
+    [articleTranslateBtn, analysisTranslateBtn].forEach((button) => {
+      if (!button) return;
+      button.hidden = !visible;
+      button.disabled = false;
+    });
+    const context = JSON.stringify([text, readTranslationSettings()]);
+    if (context !== lastTranslationContext) {
+      lastTranslationContext = context;
+      translationEpoch++;
+      translationWorker?.close();
+      [articleTranslation, document.getElementById('analysisTranslation')].forEach((result) => {
+        if (result) { result.hidden = true; result.replaceChildren(); }
+      });
+    }
+  }
+  function initTranslationButtons() {
+    const pairs = [[articleTranslateBtn, articleTranslation], [analysisTranslateBtn, document.getElementById('analysisTranslation')]];
+    pairs.forEach(([button, result]) => button?.addEventListener('click', () => setTranslationResult(result, textInput?.value || '')));
+    updateTranslationButtons();
   }
 
   function clearReadingLineHighlight() {
@@ -4633,6 +4749,7 @@ Try Fudoki and enjoy Japanese language analysis!`;
     if (!articleText) return;
     const text = (textInput?.value || '').replace(/\r/g, '').trim();
     articleText.textContent = text;
+    updateTranslationButtons();
     if (articleEmpty) articleEmpty.hidden = Boolean(text);
     if (readPlayBtn) readPlayBtn.hidden = !text;
     articleText.hidden = !text;
@@ -4771,6 +4888,25 @@ Try Fudoki and enjoy Japanese language analysis!`;
         ${switchRow('autoRead', 'autoRead')}
         ${switchRow('repeatPlay', 'repeatPlay')}
         ${switchRow('haAsWa', 'haAsWaLabel')}
+        <div class="settings-section-subtitle" data-i18n="translationSettingsTitle"></div>
+        ${switchRow('translationEnabled', 'translationEnabled')}
+        <div class="settings-row">
+          <span class="settings-row-label" data-i18n="translationTarget"></span>
+          <span class="settings-row-control"><div class="fd-select" id="translationTargetSelect"></div></span>
+        </div>
+        <div class="settings-row settings-row-multi">
+          <span class="settings-row-label" data-i18n="translationSources"></span>
+          <span class="settings-row-control settings-source-switches">
+            <label><input type="checkbox" class="switch" id="translationSourceJa"><span data-i18n="translationSourceJa"></span></label>
+            <label><input type="checkbox" class="switch" id="translationSourceEn"><span data-i18n="translationSourceEn"></span></label>
+            <label><input type="checkbox" class="switch" id="translationSourceZh"><span data-i18n="translationSourceZh"></span></label>
+          </span>
+        </div>
+        <p class="settings-help" data-i18n="translationOfflineLabel"></p>
+        ${extensionLibrary ? '' : `<div class="settings-actions">
+          <button type="button" id="translationModelInstall" class="btn" data-i18n="translationModelInstall"></button>
+          <button type="button" id="translationModelRemove" class="btn" data-i18n="translationModelRemove"></button>
+        </div><p id="translationModelStatus" class="settings-help" role="status"></p>`}
         <div class="settings-row">
           <span class="settings-row-label" data-i18n="fontSizeLabel"></span>
           <span class="settings-row-control">
@@ -4801,6 +4937,7 @@ Try Fudoki and enjoy Japanese language analysis!`;
           ${extensionLibrary ? '' : '<button type="button" class="btn" id="pwaInstallBtn" data-i18n="pwaTitle"></button>'}
           <button type="button" class="btn" id="exportJsonBtn" data-i18n="exportBtn"></button>
           ${readOnlyLibrary ? '' : '<button type="button" class="btn" id="importJsonBtn" data-i18n="importBtn"></button>'}
+          ${extensionLibrary ? '' : '<a class="btn" href="sync.html" data-i18n="manualSync"></a>'}
         </div>
       </div>
     `;
@@ -4818,7 +4955,7 @@ Try Fudoki and enjoy Japanese language analysis!`;
       modal.classList.add('show');
       document.body.style.overflow = 'hidden';
       // Re-read stored preferences when the dialog opens so the controls never show stale values.
-      try { initDisplayControls(); initFontSizeControls(); applyFontFamilyFromStorage(); } catch (_) {}
+      try { initDisplayControls(); initFontSizeControls(); applyFontFamilyFromStorage(); refreshTranslationSettingsControls(); } catch (_) {}
       requestAnimationFrame(() => closeBtn?.focus());
     };
     const closeModal = () => {
@@ -4853,6 +4990,7 @@ Try Fudoki and enjoy Japanese language analysis!`;
   // 设置弹窗挂载：注入内容并创建 FDSelect / 备份导入
   let scriptFdSelect = null;
   let langFdSelect = null;
+  let translationTargetFdSelect = null;
 
   function mountSettingsModalContent() {
     const body = document.getElementById('settingsModalBody');
@@ -4885,6 +5023,60 @@ Try Fudoki and enjoy Japanese language analysis!`;
         return v === 'hiragana' ? 'hiragana' : 'katakana';
       })();
       scriptFdSelect = FDSelect.create(scriptMount, { value: cur, onChange: onReadingScriptChange });
+    }
+
+    const install = $('translationModelInstall'), remove = $('translationModelRemove'), modelStatus = $('translationModelStatus');
+    if (install && remove) {
+      install.addEventListener('click', async () => {
+        install.disabled = remove.disabled = true;
+        modelStatus.textContent = t('translation_loading');
+        try {
+          if (!('serviceWorker' in navigator) || !('caches' in window)) throw new Error();
+          await navigator.serviceWorker.register('./service-worker.js');
+          await navigator.serviceWorker.ready;
+          const { installModelPack } = await import('./libs/bergamot/install.mjs');
+          await installModelPack((done, total) => { modelStatus.textContent = `${done} / ${total}`; });
+          modelStatus.textContent = t('translationModelReady');
+        } catch (_) { modelStatus.textContent = t('translationModelUnavailable'); }
+        finally { install.disabled = remove.disabled = false; }
+      });
+      remove.addEventListener('click', async () => {
+        try {
+          translationEpoch++;
+          translationWorker?.close();
+          const { MODEL_CACHE } = await import('./libs/bergamot/install.mjs');
+          await caches.delete(MODEL_CACHE);
+          lastTranslationContext = undefined;
+          updateTranslationButtons();
+          modelStatus.textContent = t('translationModelRemoved');
+        } catch (_) { modelStatus.textContent = t('translationModelUnavailable'); }
+      });
+    }
+
+    // 离线翻译设置（默认关闭、来源方向不预选）
+    const translationSettings = readTranslationSettings();
+    const translationEnabled = document.getElementById('translationEnabled');
+    if (translationEnabled) {
+      translationEnabled.checked = translationSettings.enabled;
+      translationEnabled.addEventListener('change', () => writeTranslationSettings({ enabled: translationEnabled.checked }));
+    }
+    const sourceIds = { ja: 'translationSourceJa', en: 'translationSourceEn', zh: 'translationSourceZh' };
+    Object.entries(sourceIds).forEach(([lang, id]) => {
+      const checkbox = document.getElementById(id);
+      if (!checkbox) return;
+      checkbox.checked = translationSettings.sources.includes(lang);
+      checkbox.addEventListener('change', () => {
+        const sources = Object.entries(sourceIds).filter(([, sourceId]) => document.getElementById(sourceId)?.checked).map(([source]) => source);
+        writeTranslationSettings({ sources });
+      });
+    });
+    const translationTargetMount = document.getElementById('translationTargetSelect');
+    if (translationTargetMount && window.FDSelect) {
+      translationTargetFdSelect = FDSelect.create(translationTargetMount, {
+        value: translationSettings.target,
+        options: [{ value: 'ja', label: '日本語' }, { value: 'en', label: 'English' }, { value: 'zh', label: '中文' }],
+        onChange: (target) => writeTranslationSettings({ target })
+      });
     }
 
     // 主题（深 / 浅）
@@ -4981,6 +5173,13 @@ Try Fudoki and enjoy Japanese language analysis!`;
       scriptFdSelect.setOptions([
         { value: 'katakana', label: t('katakanaLabel') },
         { value: 'hiragana', label: t('hiraganaLabel') }
+      ], true);
+    }
+    if (translationTargetFdSelect) {
+      translationTargetFdSelect.setOptions([
+        { value: 'ja', label: '日本語' },
+        { value: 'en', label: 'English' },
+        { value: 'zh', label: '中文' }
       ], true);
     }
   }
@@ -5133,6 +5332,7 @@ Try Fudoki and enjoy Japanese language analysis!`;
 
   function initializeApp() {
     mountSettingsModalContent(); // 设置弹窗（FDSelect + switches + 备份）
+    initTranslationButtons();
     initSettingsModal();         // 打开/关闭
     initReadingModeToggle();
     initReadingModeInteractions();

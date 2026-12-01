@@ -17,7 +17,7 @@
 ## English
 
 ### Overview
-Fudoki is a browser-based, fully local tool that segments Japanese text, shows part-of-speech tags and readings, and reads text aloud via the Web Speech API. No account, no cloud sync — your documents live in your browser.
+Fudoki is a browser-based, fully local tool that segments Japanese text, shows part-of-speech tags and readings, and reads text aloud via the Web Speech API. No account is required. Your documents live in your browser; optional GitHub sync sends only encrypted data after confirmation.
 
 ### Features
 - **Documents**: left sidebar with search, favorites, filters and autosave; edit ⇄ analyze segmented main area.
@@ -30,15 +30,19 @@ Fudoki is a browser-based, fully local tool that segments Japanese text, shows p
 - **Markdown editor**: EasyMDE with a minimal toolbar (bold, italic, heading, quote, lists, link, preview, full-screen side-by-side preview; desktop and mobile entry points).
 - UI: coordinated article, dictionary and wordbook surfaces with a warm-paper palette, a green brand bar, shared controls and dark/light themes; custom dropdowns and dialogs (no native controls), multilingual interface (ja/en/zh/es).
 - Data: JSON export/import backup; PWA offline pack for full offline use.
+- Optional offline Chinese, English and Japanese translation: enable directions in Settings. Local phrases work immediately; the optional Bergamot pack adds whole-sentence translation without sending any text.
 - Mobile-first: doc drawer, bottom dock, safe-area aware at 390×844.
 
 ### Usage
 Online: https://fudoki.iamcheyan.com
 
+The public root is now a product landing page. Open `app.html` for the full article workspace; the landing page keeps that application entry explicit and does not initialize the analysis engine.
+
 Local:
 ```bash
 python3 -m http.server 8000
-# then open http://localhost:8000
+# then open http://localhost:8000 (landing page)
+# or http://localhost:8000/app.html (article workspace)
 ```
 
 ### Part-of-Speech Colors
@@ -52,6 +56,12 @@ Each token pill carries a small color dot and a matching underline.
 | Adverb | purple |
 | Particle | red |
 | Interjection | yellow |
+
+### Product redesign and staged implementation
+
+See the [design and first-release decisions](docs/PLATFORM_REDESIGN_DESIGN.md) and the [verification report](docs/platform-redesign-verification.md). Google login is optional and separate from [manual encrypted GitHub sync](sync.html). Use the same repository and sync passphrase on the web and in the extension; signing in or out never changes the local library.
+
+For deployment, follow [`firebase-auth-config.json.example`](firebase-auth-config.json.example) and authorize the site's domain in the historical Firebase project. Keep OAuth client secrets out of the static site. Run `python3 tools/install-bergamot-assets.py` to prepare the optional 121 MiB model pack; see [model deployment and licensing](docs/OFFLINE_TRANSLATION_MODEL_EVALUATION.md).
 
 ### Development
 ```
@@ -89,7 +99,7 @@ Pull requests are welcome. For issues and feature requests, use GitHub Issues: h
 ## 日本語
 
 ### 概要
-Fudoki はブラウザで動作する、完全ローカルの日本語テキスト解析・音声読み上げツールです。Kuromoji.js による分かち書き、品詞、読み（かな・ローマ字）を表示し、Web Speech API で朗読します。アカウント登録もクラウド同期もありません。データはすべてブラウザ内に保存されます。
+Fudoki はブラウザで動作する、完全ローカルの日本語テキスト解析・音声読み上げツールです。Kuromoji.js による分かち書き、品詞、読み（かな・ローマ字）を表示し、Web Speech API で朗読します。アカウントは不要です。データはブラウザー内に保存され、必要な場合だけ GitHub へ暗号化して手動同期できます。
 
 ### 主な機能
 - **文書管理**：左サイドバーに検索・お気に入り・フィルタ・自動保存。編集⇄解析のセグメント切替。
@@ -146,7 +156,7 @@ Issue／PR を歓迎します。https://github.com/iamcheyan/fudoki/issues
 ## 中文
 
 ### 概述
-Fudoki 是一款纯本地、基于浏览器的日语文本分析与语音朗读工具。使用 Kuromoji.js 进行分词与词性标注，显示假名和罗马音，并通过 Web Speech API 朗读文本。无账号、无云同步——数据全部保存在浏览器本地。
+Fudoki 是一款纯本地、基于浏览器的日语文本分析与语音朗读工具。使用 Kuromoji.js 进行分词与词性标注，显示假名和罗马音，并通过 Web Speech API 朗读文本。无需账号，资料默认只保存在浏览器本地；需要时可手动确认并加密同步到 GitHub。
 
 ### 功能
 - **文档管理**：左侧文档栏支持搜索、收藏、筛选、自动保存；主区为编辑 ⇄ 分析分段切换。

@@ -14,7 +14,7 @@
         <span class="selection-mode-title">アイコンを表示</span><span class="selection-mode-description">選んだ文字の近くにアイコンを表示。押すと解析します。</span>
       </button>
       <button type="button" class="selection-mode-choice" data-selection-mode="direct" aria-pressed="true" disabled>
-        <span class="selection-mode-title">直接ポップアップ</span><span class="selection-mode-description">日本語・英語を選ぶと、言語に合わせたカードを開きます。</span>
+        <span class="selection-mode-title">直接ポップアップ</span><span class="selection-mode-description">テキストを選ぶと、言語に合わせたカードを開きます。</span>
       </button>
       <button type="button" class="selection-mode-choice" data-selection-mode="off" aria-pressed="false" disabled>
         <span class="selection-mode-title">表示しない</span><span class="selection-mode-description">自動表示を止めます。必要なときは右クリックから解析できます。</span>
@@ -24,12 +24,16 @@
     <p id="status" role="status"></p>
   </section>
   <section aria-labelledby="translation-heading">
-    <h2 id="translation-heading">オンライン翻訳</h2>
-    <p>選択した文章を Google 翻訳へ送って翻訳します。自動翻訳をオンにすると、カードを開いた時に翻訳します。単語の辞書検索はオフラインでも使えます。</p>
-    <div class="option-row"><button type="button" role="switch" aria-checked="false" data-option="autoTranslate" disabled>選択カードで英訳を自動表示</button></div>
-    <p class="option-help">オンにすると、選択カードを開いた時点で自動翻訳します。</p>
-    <button type="button" id="translation-permission">翻訳を有効にする</button>
-    <p id="translation-status" role="status"></p>
+    <h2 id="translation-heading">オフライン翻訳</h2>
+    <p>使いたい方向をオンにすると、選択カードから翻訳できます。同梱のフレーズ集に収録された文だけが対象です。選んだテキストは外部に送信されません。</p>
+    <div class="translation-directions">
+      <div class="option-row"><button type="button" role="switch" aria-checked="false" data-translation-direction="ja-en" disabled>日本語 → 英語</button></div>
+      <div class="option-row"><button type="button" role="switch" aria-checked="false" data-translation-direction="ja-zh" disabled>日本語 → 中国語</button></div>
+      <div class="option-row"><button type="button" role="switch" aria-checked="false" data-translation-direction="en-ja" disabled>英語 → 日本語</button></div>
+      <div class="option-row"><button type="button" role="switch" aria-checked="false" data-translation-direction="en-zh" disabled>英語 → 中国語</button></div>
+      <div class="option-row"><button type="button" role="switch" aria-checked="false" data-translation-direction="zh-ja" disabled>中国語 → 日本語</button></div>
+      <div class="option-row"><button type="button" role="switch" aria-checked="false" data-translation-direction="zh-en" disabled>中国語 → 英語</button></div>
+    </div>
   </section>
   <section aria-labelledby="font-heading">
     <div class="bar"><h2 id="font-heading">文字サイズ</h2><div class="stepper" role="group" aria-labelledby="font-heading">

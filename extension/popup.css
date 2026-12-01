@@ -1,4 +1,6 @@
-body { width: min(360px, 100%); font-size: 14px; }
+/* The browser measures an action popup before it has its final viewport.
+   Give it a definite preferred size; a percentage here shrinks to min-content. */
+body { width: 360px; max-width: 100%; font-size: 14px; overflow-wrap: anywhere; }
 .masthead h1 { font-size: 20px; line-height: 1.25; }
 .masthead p { font-size: 12px; }
 main { padding: 12px 14px; }
@@ -6,10 +8,15 @@ h2 { font-size: 14px; }
 .bar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px 10px; }
 .dictionary-link { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
 .dictionary-link a {
-  flex: 1;
+  display: grid;
+  place-items: center;
+  flex: 1 1 120px;
+  min-width: 0;
+  min-height: 40px;
   padding: 7px 8px;
   border-radius: var(--fd-radius-control);
   background: var(--fd-accent-soft);
+  color: var(--fd-text-1);
   font-size: 13px;
   font-weight: 650;
   text-align: center;
@@ -52,8 +59,10 @@ ul:empty, #status:empty, #all-status:empty { display: none; }
   background: var(--fd-text-3);
 }
 .site-toggle button[aria-checked="true"] { background: var(--fd-accent); border-color: transparent; }
+.site-toggle button[aria-disabled="true"], .global-auto select[aria-disabled="true"] { opacity: .62; cursor: wait; }
 .site-toggle button[aria-checked="true"] > span { transform: translateX(18px); background: var(--fd-accent-on); }
 .site-toggle button:hover:not(:disabled) { border-color: var(--ui-link); }
 .global-auto { margin-top: 4px; padding-top: 10px; border-top: 1px solid var(--fd-border); }
 .global-auto > label { display: block; font-size: 13px; }
 .global-auto select { width: 100%; margin-top: 6px; padding-inline: 7px; font-size: 13px; }
+.global-auto select[aria-disabled="true"] { pointer-events: none; }

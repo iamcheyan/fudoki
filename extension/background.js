@@ -10,8 +10,7 @@
   const ALL_SITE_ORIGINS = ['http://*/*', 'https://*/*'];
   const MAX_LENGTH = 12000;
   const LENGTH_ERROR = '選択テキストは12,000文字以内にしてください。';
-  const TRANSLATE_ORIGIN = 'https://translate.googleapis.com/*';
-  const CARD_SCRIPTS = ['extension/card-preferences.js', 'extension/selection-card.js'];
+  const CARD_SCRIPTS = ['extension/card-preferences.js', 'static/js/offline-translation.js', 'extension/external-sources.js', 'extension/selection-card.js'];
   const allowedText = (text) => typeof text === 'string' && text.length > 0 && text.length <= MAX_LENGTH && /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Latin}]/u.test(text);
   const httpUrl = (value) => {
     try {
@@ -37,7 +36,11 @@
     return api.tabs.create({ url: url.href });
   }
 
-  async function save(text, sender, favorite) {
+  function openWordbook() {
+    return api.tabs.create({ url: api.runtime.getURL('extension/dictionary.html') + '#wordbook' });
+  }
+
+  async function save(text, sender, favorite, toggleFavorite = false) {
     const url = httpUrl(sender.url);
     // Context-menu data in embedded pages is intentionally not captured in v0.1.
     if (!url || sender.frameId !== 0 || !sender.tab) return { ok: false, error: '通常のウェブページで選択したテキストのみ保存できます。' };
@@ -46,21 +49,23 @@
     return navigator.locks.request('fudoki:articles', async () => {
       const stored = (await api.storage.local.get(TEXTS))[TEXTS];
       const docs = Array.isArray(stored) ? stored : [];
-      const existing = favorite && docs.find(doc => !doc.locked && doc.sourceUrl === url.href && doc.content === content);
+      const matches = doc => !doc.locked && doc.sourceUrl === url.href && doc.content === content;
+      const existing = favorite && (docs.find(doc => matches(doc) && doc.favorite === true) || docs.find(matches));
       if (existing) {
-        if (!existing.favorite) {
-          existing.favorite = true;
+        const next = toggleFavorite ? existing.favorite !== true : true;
+        if (existing.favorite !== next) {
+          existing.favorite = next;
           existing.updatedAt = Date.now();
           await api.storage.local.set({ [TEXTS]: docs });
         }
-        return { ok: true, id: existing.id };
+        return { ok: true, id: existing.id, ...(toggleFavorite && { favorite:next }) };
       }
       const now = Date.now(), id = crypto.randomUUID();
       await api.storage.local.set({ [TEXTS]: [...docs, {
         id, content, title: (sender.tab.title || url.hostname).trim().slice(0, 180) || url.hostname,
         sourceUrl: url.href, createdAt: now, updatedAt: now, locked: false, favorite
       }] });
-      return { ok: true, id };
+      return { ok: true, id, ...(toggleFavorite && { favorite:true }) };
     });
   }
 
@@ -104,9 +109,7 @@
   api.permissions.onRemoved.addListener(() => queueSites().catch(console.warn));
   api.commands?.onCommand.addListener((command) => {
     if (command !== 'open-wordbook') return;
-    const url = new URL(api.runtime.getURL('extension/dictionary.html'));
-    url.hash = 'wordbook';
-    api.tabs.create({ url: url.href }).catch(error => console.warn('単語帳を開けませんでした。', error));
+    openWordbook().catch(error => console.warn('単語帳を開けませんでした。', error));
   });
   api.contextMenus.onClicked.addListener(async (info, tab) => {
     if (info.menuItemId !== MENU || info.frameId || !tab?.id) return;
@@ -123,18 +126,19 @@
         if (!fromPopup(sender) && (!httpUrl(sender.url) || sender.frameId !== 0)) break;
         await openLibrary(message.id);
         return { ok: true };
-      case 'fudoki:translate': {
-        if (!httpUrl(sender.url) || sender.frameId !== 0 || !allowedText(message.text) || !['en', 'ja'].includes(message.target) || !['auto', 'en', 'ja'].includes(message.source)) break;
-        if (!await api.permissions.contains({ origins: [TRANSLATE_ORIGIN] })) return { ok:false, error:'オンライン翻訳を使うには、Fudoki の設定で翻訳を有効にしてください。' };
-        const source = message.source === 'auto' ? 'auto' : message.source;
-        const url = new URL('https://translate.googleapis.com/translate_a/single');
-        for (const [key, value] of Object.entries({ client:'gtx', sl:source, tl:message.target, dt:'t', q:message.text.slice(0, 5000) })) url.searchParams.set(key, value);
-        const response = await fetch(url, { signal:AbortSignal.timeout(12000) });
-        if (!response.ok) throw new Error('翻訳サービスに接続できませんでした。');
-        const data = await response.json();
-        const translation = Array.isArray(data?.[0]) ? data[0].map(row => row?.[0] || '').join('') : '';
-        if (!translation) throw new Error('翻訳結果を取得できませんでした。');
-        return { ok:true, translation, source, target:message.target };
+      case 'fudoki:open-wordbook':
+      case 'fudoki:open-options':
+        if (!httpUrl(sender.url) || sender.frameId !== 0) break;
+        if (message.type === 'fudoki:open-wordbook') await openWordbook();
+        else await api.runtime.openOptionsPage();
+        return { ok: true };
+      case 'fudoki:open-external-source': {
+        if (!httpUrl(sender.url) || sender.frameId !== 0 || !sender.tab) break;
+        if (message.source !== 'youdao-translate' && !allowedText(message.text)) break;
+        const url = globalThis.FudokiExternalSources.getURL(message.source, message.text, message.target);
+        if (!url) break;
+        await api.tabs.create({ url });
+        return { ok: true };
       }
       case 'fudoki:reading': {
         if (!httpUrl(sender.url) || sender.frameId !== 0) break;
@@ -216,7 +220,7 @@
       }
       case 'fudoki:save':
         if (!allowedText(message.text)) return { ok: false, error: LENGTH_ERROR };
-        return await save(message.text, sender, message.favorite === true);
+        return await save(message.text, sender, message.favorite === true || message.toggleFavorite === true, message.toggleFavorite === true);
       case 'fudoki:set-all-sites':
         if (!fromPopup(sender) || typeof message.enabled !== 'boolean') break;
         return await queueSites(async () => {
@@ -268,7 +272,7 @@
     if (typeof message?.type !== 'string' || !message.type.startsWith('fudoki:')) return false;
     dispatch(message, sender).then(respond, (error) => {
       console.warn('Fudoki extension action failed:', error);
-      respond({ ok: false, error: message.type === 'fudoki:reading' ? '辞書を読み込めませんでした。もう一度お試しください。' : message.type === 'fudoki:translate' ? 'オンライン翻訳に失敗しました。ネットワークを確認してください。' : '操作を完了できませんでした。もう一度お試しください。' });
+      respond({ ok: false, error: message.type === 'fudoki:reading' ? '辞書を読み込めませんでした。もう一度お試しください。' : '操作を完了できませんでした。もう一度お試しください。' });
     });
     return true;
   });

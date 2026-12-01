@@ -135,7 +135,7 @@ async function run() {
   ] }] });
   assert.equal(await wd(`/element/${await inCard('.token-detail')}/property/hidden`), true);
   console.log('Firefox detailed card PASS: live preference, word details, and return to tokens');
-  const save = await wd(`/shadow/${shadowId}/element`, { using:'css selector', value:'header button[aria-label="お気に入りに保存して開く"]' });
+  const save = await wd(`/shadow/${shadowId}/element`, { using:'css selector', value:'header button[aria-label="お気に入り"]' });
   const sourceUrlBeforeSave = await wd('/url');
   await wd(`/element/${Object.values(save)[0]}/click`, {});
   await sleep(200);

@@ -10,6 +10,14 @@
   const allSite = '*://*/*';
   const allSiteOrigins = ['http://*/*', 'https://*/*'];
   let activeTab, activePattern, globalEnabled = false, siteEnabled = false, currentMode = 'direct';
+  let saving = false;
+  function setSaving(value) {
+    saving = value;
+    for (const control of [button, allModeSelect]) {
+      if (value) control.setAttribute('aria-disabled', 'true');
+      else control.removeAttribute('aria-disabled');
+    }
+  }
   const textKey = 'fudoki:texts';
 
   function renderRecent(docs) {
@@ -71,10 +79,16 @@
     allModeSelect.value = globalEnabled && currentMode !== 'off' ? currentMode : 'off';
     allModeSelect.disabled = false;
   }
+  // Keep focus during async writes; native disabled would remove it from the
+  // active control. Tab and Escape must still work while saving.
+  allModeSelect.addEventListener('keydown', event => {
+    if (saving && !['Tab', 'Escape'].includes(event.key)) event.preventDefault();
+  });
   allModeSelect.addEventListener('change', async () => {
+    if (saving) return;
     const requestedMode = allModeSelect.value;
     const permissionRequest = requestedMode === 'off' ? Promise.resolve(true) : api.permissions.request({ origins:allSiteOrigins });
-    allModeSelect.disabled = true; allStatus.textContent = '';
+    setSaving(true); allStatus.textContent = '';
     try {
       if (requestedMode === 'off') {
         if (globalEnabled) {
@@ -95,7 +109,7 @@
     } catch (error) {
       allStatus.textContent = error.message || '自動表示を変更できませんでした。';
       await setupAllSites();
-    } finally { allModeSelect.disabled = false; }
+    } finally { setSaving(false); }
   });
   async function setupSite() {
     [activeTab] = await api.tabs.query({ active:true, currentWindow:true });
@@ -108,9 +122,10 @@
     activePattern = `${url.protocol}//${url.hostname}/*`;
     await Promise.all([setupAllSites(), refreshSiteState()]);
     button.addEventListener('click', async () => {
+      if (saving) return;
       const next = !siteEnabled;
       const permissionRequest = !globalEnabled && next ? api.permissions.request({ origins:[activePattern] }) : Promise.resolve(true);
-      button.disabled = true; status.textContent = '';
+      setSaving(true); status.textContent = '';
       try {
         if (!await permissionRequest) throw new Error('サイトへのアクセスが許可されていません。右クリックメニューからは引き続き利用できます。');
         await refreshSiteState();
@@ -119,7 +134,7 @@
         await refreshSiteState();
         status.textContent = siteEnabled ? `${url.hostname} で自動表示をオンにしました。` : 'このサイトの自動表示をオフにしました。右クリックメニューからは引き続き利用できます。';
       } catch (error) { status.textContent = error.message || 'このサイトの設定を更新できませんでした。'; }
-      finally { await refreshSiteState(); }
+      finally { setSaving(false); }
     });
   }
   setupSite().catch(() => { button.disabled = true; status.textContent = '現在のサイトを確認できませんでした。'; });
