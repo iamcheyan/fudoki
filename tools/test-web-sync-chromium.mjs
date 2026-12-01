@@ -6,6 +6,7 @@ import { decodeText, syncFile, unseal } from '../extension/sync-core.mjs';
 const { chromium } = await import(process.env.PLAYWRIGHT_CORE || 'playwright-core');
 const assets = new Set([
   '/sync.html', '/static/theme-bootstrap.js', '/static/design-tokens.css', '/static/favicon.svg',
+  '/static/product-nav.css', '/static/site-page.css', '/static/site-bar.js', '/static/logo.svg',
   '/extension/extension-ui.css', '/extension/backup.css', '/extension/sync-core.mjs', '/extension/sync-queue.mjs',
   '/static/js/web-sync.mjs', '/static/js/web-sync-page.mjs'
 ]);

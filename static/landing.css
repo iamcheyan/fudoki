@@ -1,4 +1,4 @@
-:root { --landing-max: 1320px; }
+:root { --landing-max: 1120px; }
 * { box-sizing: border-box; }
 body.landing-page { margin: 0; background: var(--fd-page); color: var(--fd-text-1); font-family: var(--fd-font-ui); }
 a { color: inherit; }
@@ -13,7 +13,7 @@ main { padding-bottom: 0; }
 .hero-copy h1, .landing-hero h1 { max-width: 860px; margin: 0; font-size: clamp(34px, 4.2vw, 54px); line-height: 1.16; letter-spacing: -.035em; font-weight: 780; text-wrap: balance; }
 .landing-hero h1 em { display: block; margin-top: 6px; color: var(--fd-accent); font-style: normal; }
 :lang(zh) .landing-hero h1, :lang(ja) .landing-hero h1 { font-size: clamp(32px, 3.9vw, 50px); line-height: 1.24; letter-spacing: -.02em; }
-.hero-lede { max-width: 620px; margin: 18px 0 0; color: var(--fd-text-2); font-size: 16px; line-height: 1.85; text-wrap: pretty; }
+.hero-lede { max-width: 580px; margin: 18px 0 0; color: var(--fd-text-2); font-size: 16px; line-height: 1.85; text-wrap: pretty; }
 .hero-actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 26px; }
 .landing-button { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 12px 26px; border-radius: 9px; font-size: 15px; font-weight: 700; text-decoration: none; }
 .landing-button-primary { background: var(--fd-accent); color: var(--fd-accent-on); box-shadow: 0 6px 18px color-mix(in srgb, var(--fd-accent) 26%, transparent); }
@@ -22,7 +22,7 @@ main { padding-bottom: 0; }
 .landing-button-secondary:hover { border-color: var(--fd-accent); color: var(--fd-accent); background: var(--fd-accent-soft); }
 .hero-note { margin: 14px 0 0; color: var(--fd-text-4); font-size: 12px; }
 
-.hero-preview { position: relative; overflow: hidden; width: min(1040px, 100%); margin-top: clamp(30px, 4vw, 46px); border: 1px solid var(--fd-border); border-radius: 16px; background: var(--fd-panel); box-shadow: var(--fd-shadow); text-align: start; }
+.hero-preview { position: relative; overflow: hidden; width: min(920px, 100%); margin-top: clamp(30px, 4vw, 46px); border: 1px solid var(--fd-border); border-radius: 16px; background: var(--fd-panel); box-shadow: var(--fd-shadow); text-align: start; }
 .preview-top { display: flex; justify-content: space-between; padding: 16px 20px; border-bottom: 1px solid var(--fd-border); color: var(--fd-text-2); font-size: 12px; font-weight: 700; }
 .preview-status { color: var(--fd-accent); font: 10px/1.2 ui-monospace, monospace; letter-spacing: .1em; }
 .preview-body { display: grid; grid-template-columns: 62px 1fr; min-height: 300px; }

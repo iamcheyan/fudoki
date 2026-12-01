@@ -1,5 +1,5 @@
 {
-  "version": "v19",
+  "version": "v20",
   "assets": [
     "index.html",
     "app.html",
@@ -17,11 +17,14 @@
     "static/theme-bootstrap.js",
     "static/design-tokens.css",
     "static/product-nav.css",
+    "static/site-bar.js",
+    "static/site-page.css",
     "static/landing.css",
     "static/landing.js",
     "static/brand-mark.svg",
     "static/styles.css",
     "static/workspace.css",
+    "static/workspace-shell.css",
     "static/mobile.css",
     "static/main-js.js",
     "static/js/wordbook-core.mjs",

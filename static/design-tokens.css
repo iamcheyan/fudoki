@@ -1,7 +1,7 @@
 /* Shared visual language for the article workspace and dictionary surfaces. */
 :root {
   color-scheme: light;
-  --fd-shell-max: 1320px;
+  --fd-shell-max: 1120px;
   --fd-footer: #22302a;
   --fd-font-ui: Inter, "Hiragino Sans", "Noto Sans JP", system-ui, sans-serif;
   --fd-page: #f4f2e8;

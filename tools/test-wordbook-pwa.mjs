@@ -31,7 +31,7 @@ try {
   const page = await context.newPage();
   await page.goto(`${origin}/app.html`);
   const [dictionary] = await Promise.all([
-    context.waitForEvent('page'), page.locator('a[data-i18n="navDictionary"]').first().click()
+    context.waitForEvent('page'), page.locator('.product-links a').filter({ has: page.locator('[data-i18n="navDictionary"]') }).click()
   ]);
   dictionary.setDefaultTimeout(10000);
   await dictionary.locator('#coverage').getByText(/完全一致/).waitFor();

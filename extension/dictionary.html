@@ -3,16 +3,22 @@
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>オフライン辞書 · Fudoki</title><script src="../static/theme-bootstrap.js"></script><link rel="stylesheet" href="../static/design-tokens.css"><link rel="stylesheet" href="dictionary.css"><link rel="stylesheet" href="../static/product-nav.css"></head>
 <body>
   <header class="product-bar">
-    <a class="product-brand" href="../index.html?view=list"><img src="../static/brand-mark.svg" width="20" height="20" alt="">Fudoki</a>
-    <nav class="product-links" aria-label="主要機能">
-      <a href="../index.html?view=list" target="_blank" rel="noopener">記事</a>
-      <button type="button" data-view="search" aria-pressed="true">辞書</button>
-      <button type="button" data-view="wordbook" aria-pressed="false">単語帳 <span id="book-count">0</span></button>
-      <button type="button" data-view="review" aria-pressed="false">復習</button>
-    </nav>
-    <button class="product-toggle" id="dictionary-theme-toggle" type="button" aria-label="テーマを切り替える" title="テーマを切り替える">
-      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M19.5 15.1A8 8 0 0 1 8.9 4.5 8.5 8.5 0 1 0 19.5 15.1Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
-    </button>
+    <div class="bar-top">
+      <a class="product-brand" href="../index.html?view=list"><img src="../static/logo.svg" width="32" height="32" alt="">Fudoki</a>
+      <div class="bar-meta">
+        <button class="bar-toggle" id="dictionary-theme-toggle" type="button" aria-label="テーマを切り替える" title="テーマを切り替える">
+          <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M19.5 15.1A8 8 0 0 1 8.9 4.5 8.5 8.5 0 1 0 19.5 15.1Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+      </div>
+    </div>
+    <div class="bar-tabs">
+      <nav class="product-links" aria-label="主要機能">
+        <a href="../index.html?view=list"><span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M5 4h11a2 2 0 0 1 2 2v14H7a2 2 0 0 1-2-2zM8 8h7M8 12h7M8 16h4"/></svg></span><span>記事</span></a>
+        <button type="button" data-view="search" aria-pressed="true"><span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="m16 16 4 4"/></svg></span><span>辞書</span></button>
+        <button type="button" data-view="wordbook" aria-pressed="false"><span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M5 5h11a3 3 0 0 1 3 3v11H8a3 3 0 0 1-3-3zM9 3v18"/></svg></span><span>単語帳</span><span id="book-count">0</span></button>
+        <button type="button" data-view="review" aria-pressed="false"><span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c3 4 5 6.2 5 9.2a5 5 0 0 1-10 0c0-1.1.3-2.1.9-3.1.6 1 1.4 1.6 2.1 1.6-.4-2.6.2-5.2 2-7.7z"/></svg></span><span>復習</span></button>
+      </nav>
+    </div>
   </header>
   <main>
     <section id="search-view">

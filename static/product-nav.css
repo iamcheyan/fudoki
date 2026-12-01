@@ -1,3 +1,5 @@
+*, *::before, *::after { box-sizing: border-box; }
+
 /* Site shell: green brand band with account row and bottom-attached tabs,
    shared by the landing page and the workspace. */
 .product-bar {
@@ -38,14 +40,14 @@
 .bar-tabs { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-top: 6px; }
 .product-links { display: flex; gap: 4px; align-items: flex-end; min-width: 0; overflow-x: auto; scrollbar-width: none; }
 .product-links::-webkit-scrollbar { display: none; }
-.product-links > a {
+.product-links > a, .product-links > button {
   display: inline-flex; align-items: center; gap: 7px; min-height: 42px; padding: 6px 16px;
   border-radius: 9px 9px 0 0; background: #ffffff22; color: #fff;
   font: inherit; font-weight: 650; text-decoration: none; white-space: nowrap;
 }
-.product-links > a:hover { background: #ffffff33; }
-.product-links > a[aria-current=page] { background: var(--fd-page); color: var(--fd-text-1); }
-.product-links > a[aria-current=page]:hover { background: var(--fd-page); }
+.product-links > a:hover, .product-links > button:hover { background: #ffffff33; }
+.product-links > :is(a[aria-current=page], button[aria-pressed=true]) { background: var(--fd-page); color: var(--fd-text-1); }
+.product-links > :is(a[aria-current=page], button[aria-pressed=true]):hover { background: var(--fd-page); }
 .nav-icon { display: inline-flex; }
 .product-links .nav-icon svg { width: 18px; height: 18px; flex: none; }
 .product-cta {
@@ -55,7 +57,7 @@
 }
 .product-cta:hover { background: #00000033; }
 .product-bar :focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
-.product-links > a[aria-current=page]:focus-visible { outline-color: var(--fd-accent); outline-offset: -4px; }
+.product-links > :is(a[aria-current=page], button[aria-pressed=true]):focus-visible { outline-color: var(--fd-accent); outline-offset: -4px; }
 
 @media (max-width: 900px) {
   .bar-top { flex-wrap: wrap; gap: 4px 14px; padding-bottom: 4px; }
@@ -70,6 +72,6 @@
   .bar-select { font-size: 13px; min-height: 32px; }
   .bar-toggle, .bar-avatar > svg:first-child { width: 32px; height: 32px; }
   .bar-streak svg { width: 24px; height: 24px; }
-  .product-links > a { min-height: 38px; padding: 5px 11px; font-size: 13px; }
+  .product-links > a, .product-links > button { min-height: 38px; padding: 5px 11px; font-size: 13px; }
   .product-links .nav-icon svg { width: 16px; height: 16px; }
 }
