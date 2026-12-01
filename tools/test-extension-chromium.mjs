@@ -216,6 +216,61 @@ async function run() {
     return { selection: selection.toString(), unchanged: document.querySelector('#jp').textContent, below: panel.top >= range.bottom, fits: panel.bottom <= innerHeight };
   });
   assert.deepEqual(geometry, { selection: fixture, unchanged: fixture, below: true, fits: true });
+  // Opening the disclosure must neither navigate nor contact any provider.
+  const sourcePageRequests = [];
+  page.on('request', request => {
+    if (/^https:\/\/(?:www\.bing\.com|dict\.youdao\.com|fanyi\.youdao\.com)\//.test(request.url())) {
+      sourcePageRequests.push(request.url());
+    }
+  });
+  // Fixture the navigation at the extension tab boundary; browser clicks still
+  // exercise the closed shadow UI and the real background message handler.
+  await worker.evaluate(() => {
+    const create = chrome.tabs.create.bind(chrome.tabs);
+    globalThis.fudokiExternalTestURLs = [];
+    chrome.tabs.create = (options) => {
+      if (!/^https:\/\/(?:www\.bing\.com|dict\.youdao\.com|fanyi\.youdao\.com)\//.test(options.url)) return create(options);
+      globalThis.fudokiExternalTestURLs.push(options.url);
+      return create({ ...options, url:'about:blank' });
+    };
+  });
+  const clickCardNode = async (node) => {
+    assert.ok(node, 'card control is present');
+    const { model:{ border:box } } = await cdp.send('DOM.getBoxModel', { nodeId:node.nodeId });
+    await page.mouse.click((box[0] + box[4]) / 2, (box[1] + box[5]) / 2);
+  };
+  const initialTabs = context.pages().length;
+  await page.keyboard.press('Escape');
+  await selectFrom('#phrase-en');
+  await card.waitFor({ state:'visible' });
+  const panel = node => findNode(node, item => item.attributes?.includes('fudoki-external-sources') && item.nodeName === 'SECTION');
+  const externalToggle = node => findNode(node, item => item.nodeName === 'BUTTON' && item.attributes?.includes('外部辞書・翻訳'));
+  assert.ok(panel(await snapshot()).attributes.includes('hidden'));
+  await clickCardNode(externalToggle(await snapshot()));
+  assert.ok(!panel(await snapshot()).attributes.includes('hidden'));
+  assert.equal(context.pages().length, initialTabs);
+  assert.deepEqual(sourcePageRequests, []);
+  assert.deepEqual(await worker.evaluate(() => globalThis.fudokiExternalTestURLs), []);
+  const controls = [['Bing 辞書', 'https://www.bing.com/dict/search?q=Hello.'],
+    ['有道詞典', 'https://dict.youdao.com/w/Hello./'],
+    ['Bing 翻訳', 'https://www.bing.com/translator?from=auto&to=zh-Hans&text=Hello.'],
+    ['有道翻訳', 'https://fanyi.youdao.com/']];
+  for (const [name, expected] of controls) {
+    await page.bringToFront();
+    const open = context.waitForEvent('page');
+    await clickCardNode(findNode(panel(await snapshot()), item => item.nodeName === 'BUTTON' && toText(item) === name));
+    const target = await open;
+    await target.waitForURL('about:blank');
+    assert.equal(await worker.evaluate(() => globalThis.fudokiExternalTestURLs.at(-1)), expected);
+    await target.close();
+  }
+  assert.deepEqual(await worker.evaluate(() => globalThis.fudokiExternalTestURLs), controls.map(([, url]) => url));
+  assert.deepEqual(sourcePageRequests, []);
+  console.log(`${flavor}: four external website routes open only on explicit source clicks`);
+  await page.bringToFront();
+  await page.keyboard.press('Escape');
+  await select();
+  await waitForKana();
   const options = await context.newPage();
   const settingsUrl = await popup.getByRole('link', { name: '表示設定' }).getAttribute('href');
   await options.goto(new URL(settingsUrl, popup.url()).href);

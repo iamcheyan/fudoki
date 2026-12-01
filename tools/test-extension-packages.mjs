@@ -21,6 +21,7 @@ for (const browser of ['chrome', 'edge', 'firefox', 'safari']) {
     assert.ok(!manifest.permissions.includes('alarms'));
     assert.ok(!files.has('extension/auto-sync.js'));
     assert.ok(files.has('static/js/offline-translation.js'));
+    assert.ok(files.has('extension/external-sources.js'));
     const bundled = files.has('static/libs/bergamot/assets/v1/bergamot-translator.wasm');
     assert.equal(manifest.content_security_policy.extension_pages.includes('wasm-unsafe-eval'), bundled);
     if (bundled) {

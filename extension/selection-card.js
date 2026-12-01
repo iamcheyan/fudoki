@@ -57,6 +57,10 @@
     .translation-label{color:var(--muted);font-size:.82em;font-weight:650}
     .translate-actions{display:flex;gap:2px;margin-inline-end:auto}
     .translate-actions button{width:auto;padding-inline:6px;font:600 .72em/1 system-ui,sans-serif;white-space:nowrap}
+    .external-sources{border-top:1px solid var(--rule);margin-top:8px;padding-top:8px}
+    .external-note{color:var(--muted);margin:0 0 6px;font-size:.8em}
+    .external-actions{display:flex;flex-wrap:wrap;gap:4px}
+    .external-actions button{width:auto;height:auto;min-height:32px;padding:4px 8px;border:1px solid var(--rule);font:inherit;font-size:.8em}
     .lookup-section{border-top:1px solid var(--rule);margin-top:8px;padding:6px 0 0}
     .lookup-heading{display:flex;align-items:baseline;gap:8px;font-size:.82em;font-weight:650;color:var(--muted)}
     .lookup-heading .lookup-status{flex:1;min-width:0;margin:0;font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -319,6 +323,11 @@
     const save = iconButton('お気に入りに保存して開く','m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-2.9-5.6 2.9 1.1-6.2L3 9.6l6.2-.9L12 3Z');
     save.classList.add('favorite'); save.setAttribute('aria-pressed','false');
     const dismiss = iconButton('閉じる','m6 6 12 12M18 6 6 18');
+    const external = globalThis.FudokiExternalSources;
+    const externalToggle = iconButton('外部辞書・翻訳','M13 5h6v6m0-6-9 9m8-1v6H5V6h6');
+    externalToggle.hidden = !external || text.length > 12000;
+    externalToggle.setAttribute('aria-expanded', 'false');
+    externalToggle.setAttribute('aria-controls', 'fudoki-external-sources');
     const reading = element('div');
     reading.className = 'reading'; reading.tabIndex = 0;
     reading.setAttribute('aria-label','選択したテキストの解析結果');
@@ -353,6 +362,39 @@
       });
       translateButtons.push({ button, direction }); translateActions.append(button);
     }
+    const externalPanel = element('section', '', 'external-sources');
+    externalPanel.id = 'fudoki-external-sources'; externalPanel.hidden = true;
+    externalPanel.setAttribute('aria-label', '外部辞書・翻訳');
+    const externalActions = element('div', '', 'external-actions');
+    const externalStatus = element('div', '', 'lookup-status'); externalStatus.setAttribute('role', 'status');
+    externalPanel.append(element('p', '別タブで開きます。辞書と Bing 翻訳には選択テキストが送られます。有道翻訳へは手動で貼り付けてください。', 'external-note'), externalActions, externalStatus);
+    const bingTarget = source === 'zh' ? 'en' : 'zh';
+    for (const provider of external?.sources ?? []) {
+      const button = element('button', provider.label); button.type = 'button';
+      button.disabled = !external.getURL(provider.id, text, bingTarget);
+      if (button.disabled) button.title = `選択を短くしてください（${provider.limit} 文字まで）`;
+      button.addEventListener('click', async (event) => {
+        if (!event.isTrusted || host !== card || externalPanel.hidden) return;
+        button.disabled = true;
+        externalStatus.textContent = '';
+        try {
+          const request = { type:'fudoki:open-external-source', source:provider.id };
+          if (provider.id !== 'youdao-translate') request.text = text;
+          if (provider.id === 'bing-translate') request.target = bingTarget;
+          const result = await api.runtime.sendMessage(request);
+          if (!result?.ok) throw new Error();
+        } catch {
+          externalStatus.textContent = '外部サイトを開けませんでした。'; placeCard?.();
+        } finally { button.disabled = false; }
+      });
+      externalActions.append(button);
+    }
+    externalToggle.addEventListener('click', (event) => {
+      if (!event.isTrusted || host !== card) return;
+      externalPanel.hidden = !externalPanel.hidden;
+      externalToggle.setAttribute('aria-expanded', String(!externalPanel.hidden));
+      placeCard?.();
+    });
     const lookupSection = element('section'); lookupSection.className = 'lookup-section'; lookupSection.hidden = language !== 'en';
     const lookupHeading = element('div'); lookupHeading.className = 'lookup-heading';
     const lookupStatus = element('span'); lookupStatus.className = 'lookup-status'; lookupStatus.textContent = '調べています…';
@@ -428,8 +470,8 @@
       save.title = 'お気に入りに保存済み';
     }, 'お気に入りを保存できませんでした。', { closeAfter: false });
     header.className = 'card-header';
-    header.append(translateActions,notebook,save,dismiss);
-    reading.append(lookupSection,translated,analysisError,status);
+    header.append(translateActions,externalToggle,notebook,save,dismiss);
+    reading.append(externalPanel,lookupSection,translated,analysisError,status);
     article.append(header,reading); shadow.append(article,tokenDetail);
     document.documentElement.append(card);
     let drag, pinned;

@@ -10,7 +10,7 @@
   const ALL_SITE_ORIGINS = ['http://*/*', 'https://*/*'];
   const MAX_LENGTH = 12000;
   const LENGTH_ERROR = '選択テキストは12,000文字以内にしてください。';
-  const CARD_SCRIPTS = ['extension/card-preferences.js', 'static/js/offline-translation.js', 'extension/selection-card.js'];
+  const CARD_SCRIPTS = ['extension/card-preferences.js', 'static/js/offline-translation.js', 'extension/external-sources.js', 'extension/selection-card.js'];
   const allowedText = (text) => typeof text === 'string' && text.length > 0 && text.length <= MAX_LENGTH && /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Latin}]/u.test(text);
   const httpUrl = (value) => {
     try {
@@ -122,6 +122,14 @@
         if (!fromPopup(sender) && (!httpUrl(sender.url) || sender.frameId !== 0)) break;
         await openLibrary(message.id);
         return { ok: true };
+      case 'fudoki:open-external-source': {
+        if (!httpUrl(sender.url) || sender.frameId !== 0 || !sender.tab) break;
+        if (message.source !== 'youdao-translate' && !allowedText(message.text)) break;
+        const url = globalThis.FudokiExternalSources.getURL(message.source, message.text, message.target);
+        if (!url) break;
+        await api.tabs.create({ url });
+        return { ok: true };
+      }
       case 'fudoki:reading': {
         if (!httpUrl(sender.url) || sender.frameId !== 0) break;
         if (!allowedText(message.text) || !/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(message.text)) return { ok: false, error: LENGTH_ERROR };
