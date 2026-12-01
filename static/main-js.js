@@ -4937,6 +4937,7 @@ Try Fudoki and enjoy Japanese language analysis!`;
           ${extensionLibrary ? '' : '<button type="button" class="btn" id="pwaInstallBtn" data-i18n="pwaTitle"></button>'}
           <button type="button" class="btn" id="exportJsonBtn" data-i18n="exportBtn"></button>
           ${readOnlyLibrary ? '' : '<button type="button" class="btn" id="importJsonBtn" data-i18n="importBtn"></button>'}
+          ${extensionLibrary ? '' : '<a class="btn" href="sync.html" data-i18n="manualSync"></a>'}
         </div>
       </div>
     `;

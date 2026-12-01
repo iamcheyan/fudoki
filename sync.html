@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src https://api.github.com; form-action 'none'; base-uri 'none'">
+  <meta name="referrer" content="no-referrer">
+  <title>GitHub 手動同期 — Fudoki</title>
+  <link rel="icon" href="static/favicon.svg">
+  <script src="static/theme-bootstrap.js"></script>
+  <link rel="stylesheet" href="static/design-tokens.css">
+  <link rel="stylesheet" href="extension/extension-ui.css">
+  <link rel="stylesheet" href="extension/backup.css">
+</head>
+<body>
+  <header class="masthead">
+    <div class="masthead-inner"><span class="masthead-brand">Fudoki</span><a href="app.html">記事一覧に戻る</a></div>
+  </header>
+  <main>
+    <h1>GitHub 手動同期</h1>
+    <p>このブラウザーの記事と閲覧設定を、拡張機能と同じ暗号化ファイルで双方向に同期します。ログインは不要です。自動同期は行いません。</p>
+    <form id="form" class="credentials" autocomplete="off">
+      <label>リポジトリ（所有者/名前）<input id="repo" placeholder="owner/repository" autocapitalize="none" spellcheck="false" required></label>
+      <label>GitHub のきめ細かいアクセス トークン<input id="token" type="password" autocomplete="off" required></label>
+      <label>同期用パスフレーズ<input id="password" type="password" autocomplete="off" minlength="16" required></label>
+      <p>対象リポジトリの Contents の読み取り・書き込み権限だけを付与してください。16文字以上の強いパスフレーズをすべての端末で使ってください。トークンとパスフレーズはこのページに保存されません。</p>
+      <div class="actions"><button id="prepare" class="primary" type="submit" disabled>同期内容を確認</button></div>
+    </form>
+    <p id="status" role="status">同期機能を読み込み中…</p>
+    <section id="preview" aria-labelledby="preview-heading" hidden>
+      <h2 id="preview-heading" tabindex="-1">同期プレビュー</h2>
+      <p id="details"></p>
+      <div class="actions">
+        <button id="confirm" class="primary" type="button">同期する</button>
+        <button id="cancel" type="button">キャンセル</button>
+      </div>
+    </section>
+    <p class="related">編集を保存し、別のタブやウィンドウで開いている記事一覧を閉じてから同期してください。ロック中の記事・サンプル・単語帳は同期しません。公開リポジトリでは、暗号化ファイルのサイズやコミット履歴を誰でも確認できます。</p>
+    <noscript><p>同期には JavaScript が必要です。</p></noscript>
+  </main>
+  <script type="module" src="static/js/web-sync-page.mjs"></script>
+</body>
+</html>

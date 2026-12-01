@@ -3,7 +3,7 @@
 ## 功能说明
 
 当您需要完全重置应用状态或排查缓存问题时，可以使用清除缓存功能。
-Fudoki 是纯本地应用（无登录、无云同步），清除不会影响文档数据。
+Fudoki 以本地存储为主。清除不会影响文档、单词本或 GitHub 手动同步基线，但会退出当前标签页的 Google 会话。
 
 ## 使用方法
 
@@ -38,6 +38,7 @@ https://fudoki.iamcheyan.com/?clear=1
 - **文档数据** (`fudoki:texts`)
 - **活动文档ID** (`fudoki:activeId`)
 - **单词本** (`fudoki:wordbook`)
+- **手动同步基线** (`fudoki:sync-base:*`)，用于识别自上次同步以来的修改与删除。
 
 ## 执行流程
 

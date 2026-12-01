@@ -49,7 +49,6 @@ for (const name of ['tid', 'tid_pos', 'unk', 'unk_pos']) {
 }
 
 // Chromium service workers use importScripts; keep one dictionary engine source.
-const syncCore = (await readFile(join(root, 'extension/sync-core.mjs'), 'utf8')).replace(/^export /gm, '');
 const dictionaryEngine = (await readFile(join(root, 'extension/dictionary-engine.mjs'), 'utf8')).replace(/^export /gm, '');
 execFileSync('python3', [join(root, 'tools/build-offline-dictionary.py')], { stdio: 'inherit' });
 await mkdir(dist, { recursive: true });
@@ -63,7 +62,7 @@ for (const browser of ['chrome', 'edge', 'firefox', 'safari']) {
     filter: (path) => !/\/(?:dict\/chunks|dict\/jmdict-[^/]+\.(?:zip|json)|logo|pwa-assets\.json)$/.test(path) && (withModels || !/\/libs\/bergamot(?:\/|$)/.test(path))
   });
   for (const [path, bytes] of compactDictionary) await writeFile(join(target, path), bytes);
-  await cp(join(root, 'extension'), join(target, 'extension'), { recursive: true });
+  await cp(join(root, 'extension'), join(target, 'extension'), { recursive: true, filter: path => !path.endsWith('/auto-sync.js') });
   await cp(join(dist, 'dict-data'), join(target, 'extension', 'dictionary-data'), {
     recursive: true, filter: path => !path.endsWith('/stamp') && !path.endsWith('\\stamp')
   });
@@ -71,8 +70,7 @@ for (const browser of ['chrome', 'edge', 'firefox', 'safari']) {
   await writeFile(join(target, 'index.html'), index);
   await writeFile(join(target, 'extension/kuromoji-worker.js'), workerTokenizer);
   await writeFile(join(target, 'extension/dictionary-background.js'), `(() => {\n${dictionaryEngine}\n  globalThis.FudokiPackagedDictionary = createPackagedDictionary;\n})();\n`);
-  await writeFile(join(target, 'extension/sync-background.js'), `(() => {\n${syncCore}\n globalThis.FudokiSync = { connectSync, defaultRepo, cleanState, seal, unseal, mergeStates };\n})();\n`);
-  const background = ['extension/kuromoji-worker.js', 'static/segmenter.js', 'static/js/dictionary.js', 'static/js/reading-tokens.js', 'static/js/romaji.js', 'extension/sync-background.js', 'extension/auto-sync.js', 'extension/dictionary-background.js', 'extension/background.js'];
+  const background = ['extension/kuromoji-worker.js', 'static/segmenter.js', 'static/js/dictionary.js', 'static/js/reading-tokens.js', 'static/js/romaji.js', 'extension/dictionary-background.js', 'extension/background.js'];
   const manifest = {
     manifest_version: 3,
     name: 'Fudoki · 日本語のテキスト解析',
@@ -87,7 +85,7 @@ for (const browser of ['chrome', 'edge', 'firefox', 'safari']) {
       }
     },
     options_ui: { page: 'extension/options.html', open_in_tab: true },
-    permissions: ['activeTab', 'alarms', 'contextMenus', 'scripting', 'storage'],
+    permissions: ['activeTab', 'contextMenus', 'scripting', 'storage'],
     content_security_policy: {
       extension_pages: `script-src 'self'${withModels ? " 'wasm-unsafe-eval'" : ''}; object-src 'none'; img-src 'self' data: blob:; connect-src 'self' https://api.github.com; form-action 'none'; base-uri 'none'`
     },

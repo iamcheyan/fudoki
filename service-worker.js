@@ -44,7 +44,7 @@ self.addEventListener('fetch', (event) => {
     const url = new URL(req.url);
     
     // Ignore chrome-extension, chrome://, and other special protocols
-    if (url.origin !== self.location.origin) return;
+    if (url.origin !== self.location.origin || url.pathname.endsWith('/firebase-auth-config.json')) return;
     const modelRoot = new URL('static/libs/bergamot/', self.registration.scope);
     if (url.href.startsWith(modelRoot.href)) {
       if (req.headers.get('X-Fudoki-Model-Install') === '1') return;

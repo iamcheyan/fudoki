@@ -47,7 +47,7 @@
           'fudoki:texts', 'fudoki:activeId', 'fudoki:wordbook'
         ];
         Object.keys(localStorage).forEach(key => {
-          if (!keysToPreserve.includes(key)) localStorage.removeItem(key);
+          if (!keysToPreserve.includes(key) && !key.startsWith('fudoki:sync-base:')) localStorage.removeItem(key);
         });
         sessionStorage.clear();
 
@@ -94,7 +94,6 @@
     <a class="product-brand" href="index.html"><img src="static/brand-mark.svg" width="20" height="20" alt="">Fudoki</a>
     <nav class="product-links" aria-label="主要機能">
       <a href="app.html" aria-current="page" data-i18n="navArticles">記事</a>
-      <a href="index.html#features" data-i18n="navHome">ホーム</a>
       <a href="extension/dictionary.html" target="_blank" rel="noopener" data-i18n="navDictionary">辞書</a>
       <a href="extension/dictionary.html#wordbook" target="_blank" rel="noopener" data-i18n="navWordbook">単語帳</a>
       <a href="extension/dictionary.html#review" target="_blank" rel="noopener" data-i18n="navReview">復習</a>
@@ -171,7 +170,7 @@
         </div>
 
         <div class="topbar-right">
-          <a class="icon-btn account-link" href="login.html" aria-label="登录 / 用户中心" title="登录 / 用户中心">◎</a>
+          <a class="icon-btn account-link" href="login.html" data-web-only aria-label="Account" title="Account"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="8" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/></svg></a>
           <span class="topbar-meta-item" id="editorDocDate" title="最終更新"></span>
           <span class="topbar-meta-item mono" id="editorCharCount" title="文字数">0 字</span>
           <button type="button" class="icon-btn" id="editorStarToggle" aria-pressed="false" title="お気に入り">

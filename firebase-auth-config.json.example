@@ -1,0 +1,6 @@
+{
+  "apiKey": "replace-with-the-firebase-web-api-key",
+  "authDomain": "fudoki-f370e.firebaseapp.com",
+  "projectId": "fudoki-f370e",
+  "appId": "replace-with-the-web-app-id"
+}
