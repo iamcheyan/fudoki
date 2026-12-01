@@ -15,19 +15,32 @@
 </head>
 <body class="landing-page">
   <header class="product-bar">
-    <a class="product-brand" href="index.html" aria-label="Fudoki home"><img src="static/brand-mark.svg" width="24" height="24" alt="">Fudoki</a>
-    <div class="product-actions">
-      <a class="product-account" href="login.html" data-i18n="login">登录 / 用户中心</a>
-      <a class="product-cta" href="#downloads" data-i18n="getExtension">获取浏览器扩展</a>
-      <button type="button" class="product-toggle" id="themeToggle" aria-label="切换主题" title="切换主题">◐</button>
+    <div class="bar-top">
+      <a class="product-brand" href="index.html"><img src="static/logo.svg" width="32" height="32" alt="">Fudoki</a>
+      <div class="bar-langs">
+        <label class="bar-select"><span data-i18n="uiLangLabel">表示</span>
+          <select id="fdLangSelect" aria-label="表示言語"><option value="ja">日本語</option><option value="zh">中文</option><option value="en">English</option></select>
+        </label>
+        <label class="bar-select"><span data-i18n="translationLabel">翻訳</span>
+          <select id="fdTranslationSelect" aria-label="翻訳先の言語"><option value="zh">中文</option><option value="en">English</option><option value="ja">日本語</option></select>
+        </label>
+      </div>
+      <div class="bar-meta">
+        <button type="button" class="bar-toggle" id="themeToggle" aria-label="切换主题" title="切换主题">◐</button>
+        <a class="bar-streak" href="extension/dictionary.html#review"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c3 4 5 6.2 5 9.2a5 5 0 0 1-10 0c0-1.1.3-2.1.9-3.1.6 1 1.4 1.6 2.1 1.6-.4-2.6.2-5.2 2-7.7z"/></svg><span id="fdReviewCount">0</span></a>
+        <a class="bar-avatar" href="login.html" aria-label="ログイン / アカウント" data-web-only><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="9" r="3.4"/><path d="M5.4 20c.8-3.4 3.4-5.2 6.6-5.2s5.8 1.8 6.6 5.2"/></svg><svg viewBox="0 0 12 12" aria-hidden="true" width="10" height="10"><path d="M2 4.5 6 8.5l4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+      </div>
     </div>
+    <div class="bar-tabs">
     <nav class="product-links" aria-label="主要ナビゲーション">
-      <a href="index.html" aria-current="page"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></svg></span><span data-i18n="navHome">首页</span></a>
-      <a href="app.html"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M5 4h11a2 2 0 0 1 2 2v14H7a2 2 0 0 1-2-2zM8 8h7M8 12h7M8 16h4"/></svg></span><span data-i18n="navArticles">文章</span></a>
-      <a href="extension/dictionary.html"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="11" cy="11" r="6"/><path d="m16 16 4 4"/></svg></span><span data-i18n="navDictionary">词典</span></a>
-      <a href="extension/dictionary.html#wordbook"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M5 5h11a3 3 0 0 1 3 3v11H8a3 3 0 0 1-3-3zM9 3v18"/></svg></span><span data-i18n="navWordbook">单词本</span></a>
-      <a href="extension/dictionary.html#review"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 12a8 8 0 1 1 3 6.2M4 12H2m2 0 2-2m-2 2 2 2"/></svg></span><span data-i18n="navReview">复习</span></a>
+      <a href="index.html" aria-current="page"><span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></svg></span><span data-i18n="navHome">ホーム</span></a>
+      <a href="app.html"><span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M5 4h11a2 2 0 0 1 2 2v14H7a2 2 0 0 1-2-2zM8 8h7M8 12h7M8 16h4"/></svg></span><span data-i18n="navArticles">記事</span></a>
+      <a href="extension/dictionary.html"><span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="m16 16 4 4"/></svg></span><span data-i18n="navDictionary">辞書</span></a>
+      <a href="extension/dictionary.html#wordbook"><span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M5 5h11a3 3 0 0 1 3 3v11H8a3 3 0 0 1-3-3zM9 3v18"/></svg></span><span data-i18n="navWordbook">単語帳</span></a>
+      <a href="extension/dictionary.html#review"><span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c3 4 5 6.2 5 9.2a5 5 0 0 1-10 0c0-1.1.3-2.1.9-3.1.6 1 1.4 1.6 2.1 1.6-.4-2.6.2-5.2 2-7.7z"/></svg></span><span data-i18n="navReview">復習</span></a>
     </nav>
+      <a class="product-cta" href="#downloads" data-i18n="getExtension" data-web-only>拡張機能を入手</a>
+    </div>
   </header>
 
   <main>
@@ -78,5 +91,6 @@
 
   <footer class="landing-footer"><span>Fudoki · 2026</span><a href="app.html" data-i18n="openWorkspace">打开文章工作区</a><a href="https://github.com/iamcheyan/fudoki" rel="noopener">GitHub ↗</a></footer>
   <script src="static/landing.js"></script>
+  <script src="static/site-bar.js"></script>
 </body>
 </html>
