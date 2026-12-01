@@ -4,9 +4,13 @@
   const api = globalThis.browser ?? globalThis.chrome;
   const key = 'fudoki:sites', blockedKey = 'fudoki:blockedSites', site = `${location.protocol}//${location.hostname}/*`;
   const preferences = globalThis.FudokiCardPreferences;
-  let display = preferences.defaults, preferencesChanged = false, renderReading, closeDetails;
+  let display = preferences.defaults, preferencesChanged = false, renderReading, closeDetails, closeMenu, refreshFavorites, isPinned;
   let enabled = false, changed = false, blockedChanged = false, sitePatterns = [], blockedSites = [], host, toolbarHost, timer, placeCard, placeToolbar, lastReading;
-  function close() { host?.remove(); toolbarHost?.remove(); host = null; toolbarHost = null; placeCard = null; placeToolbar = null; renderReading = null; closeDetails = null; }
+  function close() {
+    clearTimeout(timer);
+    host?.remove(); toolbarHost?.remove(); host = toolbarHost = null;
+    placeCard = placeToolbar = renderReading = closeDetails = closeMenu = refreshFavorites = isPinned = null;
+  }
   const gap = 10;
   // Mirror the relevant design tokens inside each closed shadow root. Host-page
   // styles and CSP must not determine the palette or require a stylesheet fetch.
@@ -32,6 +36,14 @@
     article>header{background:var(--brand);color:var(--brand-ink)}
     article>header button:hover:not(:disabled){background:rgba(255,255,255,.16)}
     article>header button:focus-visible{outline-color:currentColor}
+    .popup-controls{display:flex;flex:0 0 auto;flex-wrap:wrap;justify-content:flex-end;gap:2px;max-width:100%}
+    .popup-controls button{flex:0 0 28px}
+    .popup-controls button[aria-pressed=true],.popup-controls button[aria-expanded=true]{background:rgba(255,255,255,.16)}
+    .popup-controls .pin[aria-pressed=true] svg{fill:currentColor}
+    .popup-menu{flex:0 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;
+      padding:4px 6px;border-bottom:1px solid var(--rule);background:var(--surface);color:var(--ink)}
+    .popup-menu button{display:block;width:100%;height:auto;min-height:28px;padding:4px 8px;
+      font:inherit;font-size:.85em;text-align:start;overflow-wrap:anywhere}
     .status{color:var(--muted);font:inherit;padding:0 10px 6px}
     .status:empty{display:none}
     header button{width:28px;height:28px}
@@ -44,7 +56,7 @@
       stroke-linecap:round;stroke-linejoin:round}
     .reading{min-height:0;overflow:auto;overscroll-behavior:contain;padding:8px 10px;
       white-space:normal;overflow-wrap:anywhere;line-break:strict}
-    .card-header{cursor:grab;touch-action:none;user-select:none}
+    .card-header{flex-wrap:wrap;cursor:grab;touch-action:none;user-select:none}
     .card-header.is-dragging{cursor:grabbing}
     [hidden]{display:none!important}
     .translation:not(:empty){border-top:1px solid color-mix(in srgb,var(--rule) 65%,transparent);margin-top:8px;padding:8px 0 0}
@@ -88,16 +100,15 @@
     button.favorite.favorite-pop svg{animation:favorite-pop .48s cubic-bezier(.2,.8,.25,1.3)}
     @keyframes favorite-pop{0%{transform:scale(1) rotate(0)}35%{transform:scale(1.55) rotate(-14deg)}70%{transform:scale(.88) rotate(8deg)}100%{transform:scale(1) rotate(0)}}
     @media(prefers-reduced-motion:reduce){button.favorite.favorite-pop svg{animation:none}}
-    .token-detail{position:fixed;z-index:1;display:block;padding:10px 12px;overflow:auto;overscroll-behavior:contain;overflow-wrap:anywhere}
-    .token-detail-heading{justify-content:space-between;align-items:start;padding:0;gap:8px;margin-bottom:5px}
-    .token-detail h2{font-size:1.1em;line-height:1.45;margin:0}
+    .token-detail{position:fixed;z-index:1}
+    .token-detail .reading{padding:8px 12px 10px}
+    .token-detail h2{font-size:1.1em;line-height:1.45;margin:0 0 5px}
     .token-detail dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 10px;margin:0 0 8px;font-size:.9em}
     .token-detail dt,.token-detail .source{color:var(--muted)}.token-detail dd{margin:0}
     .token-detail p{margin:4px 0}.token-detail .source,.token-detail .example{font-size:.85em}
     .token-detail .detail-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;align-items:center}
     .token-detail .detail-actions button{width:30px;height:30px;min-height:0;padding:0;border:1px solid var(--rule);border-radius:50%}
     .token-detail .detail-actions button:hover{background:var(--button)}
-    .token-detail-heading button{width:26px;height:26px;border-radius:50%}
   `;
   let panelStyles;
   try { panelStyles = new CSSStyleSheet(); panelStyles.replaceSync(panelCss); }
@@ -116,6 +127,7 @@
     if (changes[key]) { changed = true; sitePatterns = Array.isArray(changes[key].newValue) ? changes[key].newValue : []; update(); }
     if (changes[blockedKey]) { blockedChanged = true; blockedSites = Array.isArray(changes[blockedKey].newValue) ? changes[blockedKey].newValue : []; update(); }
     if (changes[preferences.key]) { preferencesChanged = true; updateDisplay(changes[preferences.key].newValue); }
+    if (changes['fudoki:texts']) refreshFavorites?.();
   });
   api.storage.local.get([key, blockedKey, preferences.key]).then((data) => {
     if (!changed) sitePatterns = Array.isArray(data[key]) ? data[key] : [];
@@ -134,6 +146,88 @@
     shape.setAttribute('d', path); svg.append(shape); button.append(svg);
     return button;
   }
+  function popupControls(text, status, { menuId, onClose, closeLabel = '閉じる', onPin, afterOpen, onLayout, isCurrent }) {
+    const controls = element('div', '', 'popup-controls');
+    controls.setAttribute('role', 'group'); controls.setAttribute('aria-label', 'ポップアップの操作');
+    const menu = element('div', '', 'popup-menu'); menu.id = menuId; menu.hidden = true;
+    const menuButton = iconButton('メニュー', 'M4 6h16M4 12h16M4 18h16');
+    menuButton.setAttribute('aria-expanded', 'false'); menuButton.setAttribute('aria-controls', menu.id);
+    const favorite = iconButton('お気に入り', 'm12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-2.9-5.6 2.9 1.1-6.2L3 9.6l6.2-.9L12 3Z');
+    favorite.classList.add('favorite');
+    const notebook = iconButton('単語帳を開く', 'M6 3h13a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM8 3v18M11 8h5m-5 4h5');
+    const pin = iconButton('ピン留め', 'M9 4h6l-1 6 3 4v2H7v-2l3-4-1-6ZM12 16v5');
+    pin.classList.add('pin');
+    const dismiss = iconButton(closeLabel, 'm6 6 12 12M18 6 6 18');
+    controls.append(menuButton, favorite, notebook, pin, dismiss);
+
+    function hideMenu(restoreFocus = false) {
+      if (menu.hidden) return false;
+      menu.hidden = true; menuButton.setAttribute('aria-expanded', 'false');
+      if (restoreFocus) menuButton.focus({ preventScroll:true });
+      onLayout();
+      return true;
+    }
+    function action(button, type, errorText) {
+      let busy = false;
+      button.addEventListener('click', async event => {
+        if (!event.isTrusted || busy) return;
+        busy = true; status.textContent = '';
+        try {
+          const result = await api.runtime.sendMessage({ type });
+          if (!result?.ok) throw new Error();
+          if (isCurrent()) { hideMenu(true); afterOpen?.(); }
+        } catch { if (isCurrent()) { status.textContent = errorText; onLayout(); } }
+        finally { busy = false; }
+      });
+    }
+    for (const [label, type, errorText] of [
+      ['記事一覧を開く', 'fudoki:open-library', '記事一覧を開けませんでした。'],
+      ['表示設定', 'fudoki:open-options', '設定を開けませんでした。']
+    ]) {
+      const item = element('button', label); item.type = 'button'; item.setAttribute('aria-label', label);
+      menu.append(item); action(item, type, errorText);
+    }
+    menuButton.addEventListener('click', event => {
+      if (!event.isTrusted || hideMenu(true)) return;
+      closeMenu?.();
+      menu.hidden = false; menuButton.setAttribute('aria-expanded', 'true'); onLayout();
+      menu.firstElementChild.focus({ preventScroll:true });
+    });
+    action(notebook, 'fudoki:open-wordbook', '単語帳を開けませんでした。');
+    pin.addEventListener('click', event => { if (event.isTrusted) onPin(); });
+    dismiss.addEventListener('click', event => { if (event.isTrusted) onClose(); });
+
+    let revision = 0, saving = false;
+    function showFavorite(value, animate = false) {
+      favorite.setAttribute('aria-pressed', String(value));
+      favorite.title = value ? 'お気に入りから外す' : 'お気に入りに追加';
+      favorite.classList.remove('favorite-pop');
+      if (animate && value) { void favorite.offsetWidth; favorite.classList.add('favorite-pop'); }
+    }
+    showFavorite(false);
+    async function refreshFavorite() {
+      if (favorite.disabled || saving) return;
+      const request = ++revision;
+      try {
+        const result = await api.runtime.sendMessage({ type:'fudoki:favorite-status', text });
+        if (isCurrent() && request === revision && result?.ok) showFavorite(result.favorite);
+      } catch { /* The toggle can still be tried if the status read failed. */ }
+    }
+    favorite.disabled = text.length > 12000;
+    favorite.addEventListener('click', async event => {
+      if (!event.isTrusted || saving) return;
+      saving = true; revision++; status.textContent = '';
+      try {
+        const result = await api.runtime.sendMessage({ type:'fudoki:save', text, toggleFavorite:true });
+        if (!result?.ok) throw new Error(result?.error || 'お気に入りを変更できませんでした。');
+        if (isCurrent()) showFavorite(result.favorite, true);
+      } catch (error) { if (isCurrent()) status.textContent = error.message || 'お気に入りを変更できませんでした。'; }
+      finally { saving = false; if (isCurrent()) onLayout(); }
+    });
+    return { controls, menu, hideMenu, refreshFavorite, updatePin(pinned) {
+      pin.setAttribute('aria-pressed', String(pinned)); pin.title = pinned ? 'ピン留めを解除' : 'ピン留め';
+    } };
+  }
   // Reuse the last selection in this page, including a request still in flight.
   // Nothing is persisted, and a failed request can be retried.
   function getReading(text) {
@@ -151,7 +245,7 @@
     return request.promise;
   }
   // A word card needs only its own lexical entries, never a second segmentation.
-  function showTokenDetails(panel, token, status, isCurrent, onUpdate, onClose) {
+  function showTokenDetails(panel, token, status, isCurrent, onUpdate) {
     const terms = element('dl');
     for (const [label, value] of [
       ['基本形', token.lemma || token.surface], ['読み', token.reading], ['ローマ字', token.romaji],
@@ -159,14 +253,9 @@
       ['活用', (token.conjugation || []).join(' / ')]
     ]) if (value) terms.append(element('dt', label), element('dd', value));
 
-    const heading = element('header');
-    heading.className = 'token-detail-heading';
-    const dismiss = iconButton('単語の詳細を閉じる','m15 5-7 7 7 7');
-    dismiss.addEventListener('click', onClose);
-    heading.append(element('h2', token.surface), dismiss);
     const definitions = element('div'); definitions.setAttribute('aria-live', 'polite');
     const actions = element('div'); actions.className = 'detail-actions';
-    panel.append(heading, terms, definitions, actions);
+    panel.append(element('h2', token.surface), terms, definitions, actions);
 
     const synthesis = window.speechSynthesis;
     const voice = synthesis?.getVoices().find(item => item.localService && /^ja(?:[-_]|$)/i.test(item.lang));
@@ -312,11 +401,7 @@
     // Keep pointer interaction with controls from clearing the page's native selection.
     shadow.addEventListener('mousedown', (event) => { if (event.target.closest('button')) event.preventDefault(); });
     const article = element('article'); article.lang = language === 'ja' ? 'ja' : 'en'; article.setAttribute('aria-label','Fudoki の選択テキスト解析');
-    const header = element('header');
-    const notebook = iconButton('記事一覧を開く','M6 3h13a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM8 3v18M11 8h5m-5 4h5');
-    const save = iconButton('お気に入りに保存して開く','m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-2.9-5.6 2.9 1.1-6.2L3 9.6l6.2-.9L12 3Z');
-    save.classList.add('favorite'); save.setAttribute('aria-pressed','false');
-    const dismiss = iconButton('閉じる','m6 6 12 12M18 6 6 18');
+    const header = element('header'); header.className = 'card-header';
     const reading = element('div');
     reading.className = 'reading'; reading.tabIndex = 0;
     reading.setAttribute('aria-label','選択したテキストの解析結果');
@@ -391,50 +476,29 @@
     };
     const status = element('small'); status.className = 'status'; status.setAttribute('role','status');
     if (language === 'en') void lookupEnglish();
-    void api.runtime.sendMessage({ type:'fudoki:favorite-status', text }).then(result => {
-      if (host !== card || !result?.ok) return;
-      savedId = result.id;
-      save.setAttribute('aria-pressed', String(result.favorite));
-    }).catch(() => {});
     const analysisError = element('small'); analysisError.className = 'status'; analysisError.setAttribute('role','status');
-    dismiss.addEventListener('click',close);
-    let savedId, busy = false;
-    function openOnClick(button, action, fallback, { closeAfter = true } = {}) {
-      button.addEventListener('click', async (event) => {
-        if (!event.isTrusted || busy || button.disabled) return;
-        busy = true; button.disabled = true; status.textContent = '';
-        try {
-          await action();
-          if (closeAfter && host === card) close();
-        } catch (error) {
-          status.textContent = error?.message || fallback;
-          if (host === card) placeCard?.();
-        } finally { busy = false; button.disabled = false; }
-      });
-    }
-    async function openLibrary(id) {
-      const result = await api.runtime.sendMessage({ type:'fudoki:open-library', id });
-      if (!result?.ok) throw new Error(id ? '記事を開けませんでした。' : '記事一覧を開けませんでした。');
-    }
-    openOnClick(notebook, () => openLibrary(), '記事一覧を開けませんでした。');
-    openOnClick(save, async () => {
-      if (!savedId) {
-        const result = await api.runtime.sendMessage({ type:'fudoki:save', text, favorite:true });
-        if (!result?.ok) throw new Error(result?.error || '記事を保存できませんでした。');
-        savedId = result.id;
-      }
-      save.setAttribute('aria-pressed', 'true');
-      save.classList.remove('favorite-pop');
-      void save.offsetWidth;
-      save.classList.add('favorite-pop');
-      save.title = 'お気に入りに保存済み';
-    }, 'お気に入りを保存できませんでした。', { closeAfter: false });
-    header.className = 'card-header';
-    header.append(translateActions,notebook,save,dismiss);
+    let drag, floating, pinned = false, detailControls;
+    const layout = () => { if (host === card) placeCard?.(); };
+    const afterOpen = () => { if (!pinned) close(); };
+    const mainControls = popupControls(text, status, { menuId:'fudoki-card-menu', onClose:close,
+      onPin:togglePin, afterOpen, onLayout:layout, isCurrent:() => host === card });
+    header.append(translateActions, mainControls.controls);
     reading.append(lookupSection,translationSection,analysisError,status);
-    article.append(header,reading); shadow.append(article,tokenDetail);
+    article.append(header, mainControls.menu, reading); shadow.append(article,tokenDetail);
     document.documentElement.append(card);
-    let drag, pinned;
+    mainControls.updatePin(false);
+    isPinned = () => pinned;
+    refreshFavorites = () => { void mainControls.refreshFavorite(); void detailControls?.refreshFavorite(); };
+    refreshFavorites();
+    closeMenu = restoreFocus => Boolean(detailControls?.hideMenu(restoreFocus) || mainControls.hideMenu(restoreFocus));
+    function togglePin() {
+      closeMenu?.();
+      pinned = !pinned;
+      const { left, top } = card.getBoundingClientRect();
+      floating = pinned ? { left, top } : undefined;
+      mainControls.updatePin(pinned); detailControls?.updatePin(pinned);
+      layout();
+    }
     header.addEventListener('pointerdown', event => {
       if (!event.isTrusted || !event.isPrimary || event.button !== 0 || event.target.closest('button')) return;
       const { left, top } = card.getBoundingClientRect();
@@ -447,7 +511,7 @@
       const dx = event.clientX - drag.x, dy = event.clientY - drag.y;
       if (!header.classList.contains('is-dragging') && Math.hypot(dx, dy) < 3) return;
       header.classList.add('is-dragging');
-      pinned = { left:drag.left + dx, top:drag.top + dy };
+      floating = { left:drag.left + dx, top:drag.top + dy };
       placeCard?.();
     });
     header.addEventListener('lostpointercapture', event => {
@@ -465,7 +529,7 @@
       const viewport = document.compatMode === 'BackCompat' ? document.body : document.documentElement;
       const width = viewport.clientWidth || window.innerWidth;
       const height = viewport.clientHeight || window.innerHeight;
-      if (!range.startContainer.isConnected || (!pinned && (rect.bottom <= 0 || rect.top >= height))) { close(); return; }
+      if (!pinned && (!range.startContainer.isConnected || (!floating && (rect.bottom <= 0 || rect.top >= height)))) { close(); return; }
       const below = height - rect.bottom - 2 * gap;
       const above = rect.top - 2 * gap;
       const cardWidth = Math.min(width - 2 * gap, 760, Math.max(540, rect.width));
@@ -475,9 +539,9 @@
       card.style.left = `${left}px`;
       card.style.setProperty('--available', `${limit}px`);
       const desired = card.getBoundingClientRect().height;
-      if (pinned) {
-        card.style.left = `${Math.max(gap, Math.min(pinned.left, width - cardWidth - gap))}px`;
-        card.style.top = `${Math.max(gap, Math.min(pinned.top, height - desired - gap))}px`;
+      if (floating) {
+        card.style.left = `${Math.max(gap, Math.min(floating.left, width - cardWidth - gap))}px`;
+        card.style.top = `${Math.max(gap, Math.min(floating.top, height - desired - gap))}px`;
         return;
       }
       const useBelow = below >= desired || below >= above;
@@ -492,7 +556,6 @@
     }
     if (text.length > 12000) {
       words.textContent = '選択テキストは12,000文字以内にしてください。';
-      save.disabled = true;
       placeCard();
       return;
     }
@@ -518,7 +581,7 @@
       if (!activeWord) return false;
       const word = activeWord;
       word.setAttribute('aria-expanded', 'false');
-      activeWord = undefined;
+      activeWord = undefined; detailControls = undefined;
       tokenDetail.hidden = true;
       tokenDetail.replaceChildren();
       if (restoreFocus) word.focus({ preventScroll:true });
@@ -533,10 +596,19 @@
       tokenDetail.style.setProperty('--card-size', `${display.fontSize}pt`);
       const detailStatus = element('small', '', 'status');
       detailStatus.setAttribute('role','status');
-      showTokenDetails(tokenDetail, token, detailStatus, () => host === card && activeWord === word, placeDetails, () => clearWord(true));
-      tokenDetail.append(detailStatus);
+      const isCurrent = () => host === card && activeWord === word && detailStatus.isConnected;
+      mainControls.hideMenu();
+      detailControls = popupControls(token.lemma || token.surface, detailStatus, { menuId:'fudoki-detail-menu',
+        onClose:() => clearWord(true), closeLabel:'単語の詳細を閉じる', onPin:togglePin, afterOpen,
+        onLayout:placeDetails, isCurrent });
+      detailControls.updatePin(pinned);
+      const heading = element('header'); heading.append(detailControls.controls);
+      const detailBody = element('div', '', 'reading'); detailBody.tabIndex = 0;
+      showTokenDetails(detailBody, token, detailStatus, isCurrent, placeDetails);
+      detailBody.append(detailStatus);
+      tokenDetail.append(heading, detailControls.menu, detailBody);
+      void detailControls.refreshFavorite();
       placeDetails();
-      tokenDetail.scrollTop = 0;
       tokenDetail.focus({ preventScroll:true });
     }
     renderReading = () => {
@@ -563,11 +635,11 @@
     }).catch(() => showAnalysisError('テキストを解析できませんでした。ページを再読み込みしてください。'));
   }
   function schedule(event) {
-    if (!event.isTrusted || !enabled || event.composedPath().includes(host) || event.composedPath().includes(toolbarHost) || editable(event.target)) return;
+    if (!event.isTrusted || !enabled || isPinned?.() || event.composedPath().includes(host) || event.composedPath().includes(toolbarHost) || editable(event.target)) return;
     if (event.type === 'pointerup' ? event.button !== 0 : !event.shiftKey && event.key !== 'Shift') return;
     // Let the browser finish updating the selection, without a fixed delay.
     clearTimeout(timer); timer = setTimeout(() => {
-      if (!enabled || display.selectionMode === 'off') return;
+      if (!enabled || isPinned?.() || display.selectionMode === 'off') return;
       if (display.selectionMode === 'icon') showToolbar(); else show();
     }, 0);
   }
@@ -581,10 +653,14 @@
   document.addEventListener('keydown', event => {
     if (!event.isTrusted || event.key !== 'Escape') return;
     clearTimeout(timer);
-    if (closeDetails?.()) {
+    if (closeMenu?.(true) || closeDetails?.()) {
       event.preventDefault(); event.stopPropagation();
     } else close();
   },true);
-  document.addEventListener('pointerdown',(event) => { if (event.isTrusted && (host || toolbarHost) && event.button === 0 && !event.composedPath().includes(host) && !event.composedPath().includes(toolbarHost)) close(); },true);
-  api.runtime.onMessage.addListener((message) => { if (message?.type === 'fudoki:show-selection') show(); });
+  document.addEventListener('pointerdown', event => {
+    if (!event.isTrusted || event.button !== 0 || event.composedPath().includes(host) || event.composedPath().includes(toolbarHost)) return;
+    if (isPinned?.()) closeMenu?.();
+    else if (host || toolbarHost) close();
+  }, true);
+  api.runtime.onMessage.addListener((message) => { if (message?.type === 'fudoki:show-selection' && !isPinned?.()) show(); });
 })();

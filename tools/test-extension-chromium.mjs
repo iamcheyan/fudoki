@@ -35,7 +35,8 @@ async function run() {
   for (const path of ['worker.js', 'index.html', 'static', 'extension']) await cp(join(root, path), join(testDir, path), { recursive: true });
   await writeFile(join(testDir, 'manifest.json'), JSON.stringify({ ...manifest, host_permissions: ['http://*/*', 'https://*/*'] }));
   context = await chromium.launchPersistentContext('', {
-    executablePath, args: ['--enable-unsafe-extension-debugging', '--disable-dev-shm-usage'], ignoreDefaultArgs: ['--disable-extensions'],
+    executablePath, args: ['--enable-unsafe-extension-debugging', '--disable-dev-shm-usage', '--no-proxy-server',
+      '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1'], ignoreDefaultArgs: ['--disable-extensions'],
     ...(process.env.FUDOKI_NARROW ? { viewport: { width: 390, height: 844 }, colorScheme: 'dark' } : {})
   });
   const session = await context.browser().newBrowserCDPSession();
@@ -459,7 +460,7 @@ async function run() {
     ...(node.nodeName === 'BUTTON' ? [node] : []), ...(node.children ?? []).flatMap(allButtons)
   ] : [];
   shadow = await waitForReading(n => !findNode(n, (item) => item.nodeName === 'BUTTON' && hasClass(item, 'word') && item.attributes?.some((attr, i) => attr === 'data-pos' && item.attributes[i + 1])));
-  const labels = ['記事一覧を開く', 'お気に入りに保存して開く', '閉じる'];
+  const labels = ['メニュー', 'お気に入り', '単語帳を開く', 'ピン留め', '閉じる'];
   const buttons = allButtons(shadow);
   const iconButtons = buttons.filter((button) => labels.includes(value(button, 'aria-label')));
   assert.deepEqual(iconButtons.map((button) => value(button, 'aria-label')), labels);
@@ -468,19 +469,21 @@ async function run() {
   assert.doesNotMatch(toText(shadow), /日本語の単語を辞書で調べる/);
   assert.equal(toText(findNode(shadow, (node) => node.nodeName === 'HEADER')), '');
   assert.equal(findNode(shadow, (node) => node.nodeName === 'FOOTER'), undefined);
-  async function clickCard(label) {
-    const button = allButtons(await snapshot()).find((node) => value(node, 'aria-label') === label);
+  async function clickCard(label, scope = node => node) {
+    const button = allButtons(scope(await snapshot())).find((node) => value(node, 'aria-label') === label);
     assert.ok(button, label);
-    const { model: { border } } = await cdp.send('DOM.getBoxModel', { nodeId: button.nodeId });
+    const { model: { border } } = await cdp.send('DOM.getBoxModel', { backendNodeId:button.backendNodeId });
     await page.mouse.click((border[0] + border[4]) / 2, (border[1] + border[5]) / 2);
   }
   await page.bringToFront();
-  await clickCard(labels[2]);
+  await verifySelectionControls();
+  await clickCard('閉じる');
   await card.waitFor({ state: 'detached' });
   await select();
   await card.waitFor();
   const listOpened = context.waitForEvent('page');
-  await clickCard(labels[0]);
+  await clickCard('メニュー');
+  await clickCard('記事一覧を開く');
   const list = await listOpened;
   await list.waitForURL(`chrome-extension://${id}/index.html?view=list`);
   await list.locator('#documentList').waitFor();
@@ -553,5 +556,106 @@ async function run() {
   assert.ok(shortcut.some(command => command.name === 'open-wordbook' && command.shortcut === 'Ctrl+Shift+Y'));
   assert.equal(await worker.evaluate(() => chrome.commands.onCommand.hasListeners()), true);
   assert.deepEqual(errors, []);
+  async function verifySelectionControls() {
+    const scope = node => findNode(node, item => hasClass(item, 'token-detail'));
+    const anchor = '「行った」の語句情報を表示';
+    const detailLabels = [...labels.slice(0, 4), '単語の詳細を閉じる'];
+    const stored = () => popup.evaluate(async () => (await chrome.storage.local.get('fudoki:texts'))['fudoki:texts'] ?? []);
+    const waitState = (label, name, expected) => waitForReading(node => allButtons(scope(node)).some(
+      button => value(button, 'aria-label') === label && value(button, name) === expected));
+    const focused = async () => {
+      const { object } = await cdp.send('DOM.resolveNode', { backendNodeId:(await snapshot()).backendNodeId });
+      const { result } = await cdp.send('Runtime.callFunctionOn', { objectId:object.objectId,
+        functionDeclaration:`function () { return this.activeElement?.getAttribute('aria-label'); }`, returnByValue:true });
+      return result.value;
+    };
+    const originalViewport = page.viewportSize();
+    await page.keyboard.press('Escape');
+    await card.waitFor({ state:'detached' });
+    if (process.env.FUDOKI_NARROW) await page.setViewportSize({ width:320, height:640 });
+    await page.evaluate(() => scrollTo(0, 0));
+    await select();
+    const findAnchor = node => findNode(node, item => value(item, 'aria-label') === anchor);
+    const word = findAnchor(await waitForReading(findAnchor));
+    await cdp.send('DOM.scrollIntoViewIfNeeded', { backendNodeId:word.backendNodeId });
+    await clickCard(anchor);
+    const ready = await waitForReading(node => toText(scope(node)).includes('to go'));
+    const controls = allButtons(findNode(scope(ready), node => hasClass(node, 'popup-controls')));
+    assert.deepEqual(controls.map(button => value(button, 'aria-label')), detailLabels);
+    const { object } = await cdp.send('DOM.resolveNode', { backendNodeId:scope(ready).backendNodeId });
+    const { result } = await cdp.send('Runtime.callFunctionOn', { objectId:object.objectId, returnByValue:true,
+      functionDeclaration:`function () {
+        const header = this.querySelector('header').getBoundingClientRect();
+        const reading = this.querySelector('.reading');
+        let previous = header.left;
+        return reading.scrollWidth === reading.clientWidth && header.bottom <= reading.getBoundingClientRect().top &&
+          [...this.querySelectorAll('header button')].every(button => {
+            const {left, right, top, bottom, width, height} = button.getBoundingClientRect();
+            const target = this.getRootNode().elementFromPoint(left + width/2, top + height/2);
+            const fits = left >= previous && right <= header.right && top >= 0 && bottom <= innerHeight && button.contains(target);
+            previous = right;
+            return fits;
+          });
+      }` });
+    assert.equal(result.value, true, 'the five right-side controls are visible, separated, and do not cover the definition');
+    if (process.env.FUDOKI_CONTROLS_SCREENSHOT) await page.screenshot({ path:process.env.FUDOKI_CONTROLS_SCREENSHOT });
+    for (const label of detailLabels) {
+      await page.keyboard.press('Tab');
+      assert.equal(await focused(), label, `Tab reaches ${label} in order`);
+    }
+    await page.keyboard.press('Enter');
+    assert.equal(await focused(), anchor, 'closing the detail restores word focus');
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Space');
+    await waitState('メニュー', 'aria-expanded', 'true');
+    assert.equal(await focused(), '記事一覧を開く');
+    await page.keyboard.press('Escape');
+    await waitState('メニュー', 'aria-expanded', 'false');
+    assert.equal(await focused(), 'メニュー');
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Space');
+    await waitState('お気に入り', 'aria-pressed', 'true');
+    const [savedWord] = await stored();
+    assert.equal(savedWord.content, '行く', 'save the current base word, not the selection');
+    await clickCard(detailLabels[4], scope);
+    await clickCard(anchor);
+    await waitState('お気に入り', 'aria-pressed', 'true');
+    await clickCard('お気に入り', scope);
+    await waitState('お気に入り', 'aria-pressed', 'false');
+    assert.deepEqual((await stored()).map(({ id, favorite }) => [id, favorite]), [[savedWord.id, false]], 'unfavorite without deleting or duplicating the entry');
+    await popup.evaluate(async () => chrome.storage.local.remove('fudoki:texts'));
+
+    await clickCard('メニュー', scope);
+    await page.keyboard.press('Tab');
+    assert.equal(await focused(), '表示設定');
+    await page.keyboard.press('Escape');
+    for (const label of detailLabels.slice(1, 4)) {
+      await page.keyboard.press('Tab');
+      assert.equal(await focused(), label);
+    }
+    await page.keyboard.press('Enter');
+    await waitState('ピン留め', 'aria-pressed', 'true');
+    const at = await card.boundingBox();
+    await page.mouse.click(2, 2);
+    await page.evaluate(() => scrollTo(0, 750));
+    await selectFrom('#en');
+    await waitForReading(node => toText(scope(node)).includes('to go'));
+    assert.deepEqual(await card.boundingBox(), at, 'pin survives outside click, scrolling and another selection');
+    const [wordbook] = await Promise.all([context.waitForEvent('page'), clickCard('単語帳を開く', scope)]);
+    await wordbook.waitForURL(`chrome-extension://${id}/extension/dictionary.html#wordbook`);
+    await wordbook.getByRole('heading', { name:'単語帳', exact:true }).waitFor();
+    await wordbook.close();
+    await page.bringToFront();
+    await page.evaluate(() => scrollTo(0, 0));
+    await clickCard('ピン留め', scope);
+    await waitState('ピン留め', 'aria-pressed', 'false');
+    await page.mouse.click(2, 2);
+    await card.waitFor({ state:'detached' });
+    if (process.env.FUDOKI_NARROW) await page.setViewportSize(originalViewport);
+    await select();
+    await waitForReading(findAnchor);
+    console.log(`${flavor} five popup controls PASS: keyboard, word favorite, wordbook, pin/unpin, and ${process.env.FUDOKI_NARROW ? '320px' : 'desktop'} layout`);
+  }
   console.log(`${flavor} PASS: offline kana/settings, in-place favorite, and registered Ctrl+Shift+Y wordbook shortcut`);
 }
