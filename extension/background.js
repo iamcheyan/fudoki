@@ -36,7 +36,11 @@
     return api.tabs.create({ url: url.href });
   }
 
-  async function save(text, sender, favorite) {
+  function openWordbook() {
+    return api.tabs.create({ url: api.runtime.getURL('extension/dictionary.html') + '#wordbook' });
+  }
+
+  async function save(text, sender, favorite, toggleFavorite = false) {
     const url = httpUrl(sender.url);
     // Context-menu data in embedded pages is intentionally not captured in v0.1.
     if (!url || sender.frameId !== 0 || !sender.tab) return { ok: false, error: '通常のウェブページで選択したテキストのみ保存できます。' };
@@ -45,21 +49,23 @@
     return navigator.locks.request('fudoki:articles', async () => {
       const stored = (await api.storage.local.get(TEXTS))[TEXTS];
       const docs = Array.isArray(stored) ? stored : [];
-      const existing = favorite && docs.find(doc => !doc.locked && doc.sourceUrl === url.href && doc.content === content);
+      const matches = doc => !doc.locked && doc.sourceUrl === url.href && doc.content === content;
+      const existing = favorite && (docs.find(doc => matches(doc) && doc.favorite === true) || docs.find(matches));
       if (existing) {
-        if (!existing.favorite) {
-          existing.favorite = true;
+        const next = toggleFavorite ? existing.favorite !== true : true;
+        if (existing.favorite !== next) {
+          existing.favorite = next;
           existing.updatedAt = Date.now();
           await api.storage.local.set({ [TEXTS]: docs });
         }
-        return { ok: true, id: existing.id };
+        return { ok: true, id: existing.id, ...(toggleFavorite && { favorite:next }) };
       }
       const now = Date.now(), id = crypto.randomUUID();
       await api.storage.local.set({ [TEXTS]: [...docs, {
         id, content, title: (sender.tab.title || url.hostname).trim().slice(0, 180) || url.hostname,
         sourceUrl: url.href, createdAt: now, updatedAt: now, locked: false, favorite
       }] });
-      return { ok: true, id };
+      return { ok: true, id, ...(toggleFavorite && { favorite:true }) };
     });
   }
 
@@ -103,9 +109,7 @@
   api.permissions.onRemoved.addListener(() => queueSites().catch(console.warn));
   api.commands?.onCommand.addListener((command) => {
     if (command !== 'open-wordbook') return;
-    const url = new URL(api.runtime.getURL('extension/dictionary.html'));
-    url.hash = 'wordbook';
-    api.tabs.create({ url: url.href }).catch(error => console.warn('単語帳を開けませんでした。', error));
+    openWordbook().catch(error => console.warn('単語帳を開けませんでした。', error));
   });
   api.contextMenus.onClicked.addListener(async (info, tab) => {
     if (info.menuItemId !== MENU || info.frameId || !tab?.id) return;
@@ -121,6 +125,12 @@
       case 'fudoki:open-library':
         if (!fromPopup(sender) && (!httpUrl(sender.url) || sender.frameId !== 0)) break;
         await openLibrary(message.id);
+        return { ok: true };
+      case 'fudoki:open-wordbook':
+      case 'fudoki:open-options':
+        if (!httpUrl(sender.url) || sender.frameId !== 0) break;
+        if (message.type === 'fudoki:open-wordbook') await openWordbook();
+        else await api.runtime.openOptionsPage();
         return { ok: true };
       case 'fudoki:reading': {
         if (!httpUrl(sender.url) || sender.frameId !== 0) break;
@@ -202,7 +212,7 @@
       }
       case 'fudoki:save':
         if (!allowedText(message.text)) return { ok: false, error: LENGTH_ERROR };
-        return await save(message.text, sender, message.favorite === true);
+        return await save(message.text, sender, message.favorite === true || message.toggleFavorite === true, message.toggleFavorite === true);
       case 'fudoki:set-all-sites':
         if (!fromPopup(sender) || typeof message.enabled !== 'boolean') break;
         return await queueSites(async () => {
