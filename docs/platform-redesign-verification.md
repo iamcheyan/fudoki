@@ -12,6 +12,10 @@
 
 Chromium 脚本需要 `playwright-core`，可用 `PLAYWRIGHT_CORE` 指向其 `index.mjs`；若 `/tmp` 空间不足，可把 `TMPDIR` 指向本仓库下的 `dist/platform-qa-tmp/`。截图存于 `dist/platform-review/`：官网、工作区、登录页的四种宽度/主题组合，以及 390px 断网译文。使用的是合成测试原文，未发给第三方。
 
+## Google 登录历史回归
+
+[旧版实现与复用边界](firebase-auth-history.md)记录了为何不恢复登录门禁和 Firestore 同步。运行 `node tools/test-platform-chromium.mjs`：Chromium 模拟 Firebase 登录、刷新、退出通过；拦截本地账号脚本后仍可点访客链接进入工作区；SDK 导入或账号初始化挂起时，登录在 8 秒后恢复可重试，迟到的导入不会触发弹窗。
+
 ## 发布前仍需验证
 
 - 以实际授权域名、历史 Firebase 项目和测试账号完成真实 OAuth 登录。确认站点托管了 `firebase-auth-config.json` 并开启 Google provider；本地配置由 Git 忽略。Google 登录不绑定 GitHub 仓库，也不触发同步。

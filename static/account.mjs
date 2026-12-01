@@ -5,21 +5,42 @@ const status = $('authStatus') || $('profile');
 const logout = $('logout');
 const sessionKey = 'fudoki:account-session';
 const sdkRoot = 'https://www.gstatic.com/firebasejs/12.4.0/';
-let authPromise;
+const startupTimeout = 8000;
+let authPromise, initialized;
 
-function authContext() {
-  return authPromise ??= (async () => {
-    const response = await fetch('firebase-auth-config.json', { cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(8000) });
+async function loadAuth(signal) {
+  if (!initialized) {
+    const response = await fetch('firebase-auth-config.json', { cache: 'no-store', redirect: 'error', signal });
     if (!response.ok) throw new Error('unconfigured');
     const { apiKey, authDomain, projectId, appId } = await response.json();
     if (![apiKey, authDomain, projectId, appId].every(value => typeof value === 'string' && value && !value.startsWith('replace-')) || authDomain !== `${projectId}.firebaseapp.com`) throw new Error('unconfigured');
     const [{ initializeApp }, sdk] = await Promise.all([import(`${sdkRoot}firebase-app.js`), import(`${sdkRoot}firebase-auth.js`)]);
+    // Dynamic imports cannot be aborted; a late module must not initialize Auth.
+    if (signal.aborted) throw signal.reason;
     const auth = sdk.initializeAuth(initializeApp({ apiKey, authDomain, projectId, appId }), {
       persistence: sdk.browserSessionPersistence, popupRedirectResolver: sdk.browserPopupRedirectResolver
     });
-    await auth.authStateReady();
-    return { auth, sdk };
-  })().catch(error => { authPromise = undefined; throw error; });
+    initialized = { auth, sdk };
+  }
+  await initialized.auth.authStateReady();
+  return initialized;
+}
+
+function authContext() {
+  if (authPromise) return authPromise;
+  const controller = new AbortController();
+  let timer;
+  const deadline = new Promise((_, reject) => {
+    timer = setTimeout(() => {
+      const error = new DOMException('Firebase startup timed out', 'TimeoutError');
+      reject(error);
+      controller.abort(error);
+    }, startupTimeout);
+  });
+  authPromise = Promise.race([loadAuth(controller.signal), deadline])
+    .catch(error => { authPromise = undefined; throw error; })
+    .finally(() => clearTimeout(timer));
+  return authPromise;
 }
 
 function showGuest(message = '当前未登录。文章仍保存在本地。') {
@@ -27,7 +48,6 @@ function showGuest(message = '当前未登录。文章仍保存在本地。') {
   if (logout) logout.hidden = true;
 }
 
-$('guestModeBtn')?.addEventListener('click', () => location.assign('app.html'));
 login?.addEventListener('click', async () => {
   login.disabled = true;
   status.textContent = '正在打开 Google 登录…';
@@ -37,7 +57,10 @@ login?.addEventListener('click', async () => {
     sessionStorage.setItem(sessionKey, '1');
     location.replace('account.html');
   } catch (error) {
-    status.textContent = error?.message === 'unconfigured' ? '此站点尚未配置 Google 登录。工作区和手动同步仍可使用。' : error?.code === 'auth/popup-closed-by-user' ? '登录已取消。' : 'Google 登录不可用，请检查网络、弹窗权限或授权域名。';
+    if (error?.message === 'unconfigured') status.textContent = '此站点尚未配置 Google 登录。工作区和手动同步仍可使用。';
+    else if (error?.name === 'TimeoutError') status.textContent = 'Google 登录服务加载超时。你可以重试，或不登录直接打开工作区。';
+    else if (error?.code === 'auth/popup-closed-by-user') status.textContent = '登录已取消。';
+    else status.textContent = 'Google 登录不可用，请检查网络、弹窗权限或授权域名。';
     login.disabled = false;
   }
 });

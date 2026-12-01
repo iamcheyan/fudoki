@@ -14,7 +14,7 @@ const server = createServer(async (req, res) => {
   const path = new URL(req.url, 'http://localhost').pathname;
   try {
     if (path === '/firebase-auth-config.json') {
-      return res.writeHead(200, { 'Content-Type':'application/json' }).end(JSON.stringify({ apiKey:'test-web-key', authDomain:'fixture.firebaseapp.com', projectId:'fixture', appId:'test-app-id' }));
+      return res.writeHead(200, { 'Content-Type':'application/json' }).end(JSON.stringify({ apiKey:`fixture-${crypto.randomUUID()}`, authDomain:'fixture.firebaseapp.com', projectId:'fixture', appId:'test-app-id' }));
     }
     const file = resolve(root, `.${decodeURIComponent(path === '/' ? '/index.html' : path)}`);
     if (!file.startsWith(resolve(root) + sep)) throw new Error();
@@ -71,6 +71,46 @@ try {
   await page.getByText(/本地文章没有变动/).waitFor();
   assert.ok(!requests.some(url => url.startsWith('https://api.github.com')));
   console.log('PASS: Chromium desktop/390px, both themes, links and mock Google session/reload/logout; no external request before explicit login.');
+
+  const sdkUrl = 'https://www.gstatic.com/firebasejs/12.4.0/firebase-auth.js';
+  const fallback = await context.newPage();
+  await fallback.route('**/static/account.mjs', route => route.abort());
+  await fallback.goto(`${origin}/login.html`, { waitUntil:'domcontentloaded' });
+  await fallback.locator('#guestModeBtn').click();
+  await fallback.waitForURL('**/app.html');
+  await fallback.close();
+
+  for (const phase of ['import', 'initialization']) {
+    const stalled = await browser.newContext({ viewport:{width:390,height:844} });
+    let release;
+    const gate = new Promise(resolve => { release = resolve; });
+    try {
+      await stalled.route('https://www.gstatic.com/firebasejs/12.4.0/firebase-app.js', route => route.fulfill({
+        contentType:'text/javascript', body:'export const initializeApp = config => config;'
+      }));
+      await stalled.route(sdkUrl, async route => {
+        if (phase === 'import') await gate;
+        await route.fulfill({ contentType:'text/javascript', body:`
+          export const initializeAuth = () => {
+            window.authInitialized = true;
+            return { authStateReady: () => ${phase === 'initialization' ? 'new Promise(() => {})' : 'Promise.resolve()'} };
+          };
+          export const signInWithPopup = () => { window.latePopup = true; };
+          export class GoogleAuthProvider {}` });
+      });
+      const offlineLogin = await stalled.newPage();
+      await offlineLogin.goto(`${origin}/login.html`);
+      await offlineLogin.locator('#googleLoginBtn').click();
+      await offlineLogin.locator('#authStatus').getByText(/登录服务加载超时/).waitFor({ timeout:11000 });
+      assert.equal(await offlineLogin.locator('#googleLoginBtn').isEnabled(), true);
+      release();
+      if (phase === 'import') await offlineLogin.evaluate(async url => { await import(url); }, sdkUrl);
+      assert.deepEqual(await offlineLogin.evaluate(() => [window.authInitialized === true, window.latePopup === true]), [phase === 'initialization', false]);
+      await offlineLogin.locator('#guestModeBtn').click();
+      await offlineLogin.waitForURL('**/app.html');
+    } finally { release(); await stalled.close(); }
+  }
+  console.log('PASS: login guest link without JS; stalled SDK import and initialization time out without starting a popup.');
 
   if (process.argv.includes('--models')) {
     await page.goto(`${origin}/app.html`);
