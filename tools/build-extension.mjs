@@ -12,7 +12,8 @@ if (!/^(?:0|[1-9]\d*)(?:\.(?:0|[1-9]\d*)){2}$/.test(version) ||
     version.split('.').some((part) => Number(part) > 65535) || version === '0.0.0') {
   throw new Error(`Invalid extension version: ${version}`);
 }
-const source = await readFile(join(root, 'index.html'), 'utf8');
+// The public root is the marketing page; extensions package the full workspace entry.
+const source = await readFile(join(root, 'app.html'), 'utf8');
 const index = source
   .replace(/<html lang="[^"]+">/, '<html lang="ja">')
   .replace(/\s*<!-- PWA Manifest -->\s*<link rel="manifest" href="manifest.json">/, '')

@@ -2,7 +2,7 @@
   "name": "Fudoki - 日本語解析ツール",
   "short_name": "Fudoki",
   "description": "言葉の「風土」を記す、日本語解析ツール",
-  "start_url": "/index.html",
+  "start_url": "/app.html",
   "display": "standalone",
   "background_color": "#f4f2e8",
   "theme_color": "#26795e",

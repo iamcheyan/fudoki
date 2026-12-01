@@ -30,15 +30,19 @@ Fudoki is a browser-based, fully local tool that segments Japanese text, shows p
 - **Markdown editor**: EasyMDE with a minimal toolbar (bold, italic, heading, quote, lists, link, preview, full-screen side-by-side preview; desktop and mobile entry points).
 - UI: coordinated article, dictionary and wordbook surfaces with a warm-paper palette, a green brand bar, shared controls and dark/light themes; custom dropdowns and dialogs (no native controls), multilingual interface (ja/en/zh/es).
 - Data: JSON export/import backup; PWA offline pack for full offline use.
+- Optional offline phrase translation: Chinese, English and Japanese directions are configured in Settings, disabled by default, and use only the bundled phrase resource. No text is sent anywhere by this feature.
 - Mobile-first: doc drawer, bottom dock, safe-area aware at 390×844.
 
 ### Usage
 Online: https://fudoki.iamcheyan.com
 
+The public root is now a product landing page. Open `app.html` for the full article workspace; the landing page keeps that application entry explicit and does not initialize the analysis engine.
+
 Local:
 ```bash
 python3 -m http.server 8000
-# then open http://localhost:8000
+# then open http://localhost:8000 (landing page)
+# or http://localhost:8000/app.html (article workspace)
 ```
 
 ### Part-of-Speech Colors
@@ -52,6 +56,10 @@ Each token pill carries a small color dot and a matching underline.
 | Adverb | purple |
 | Particle | red |
 | Interjection | yellow |
+
+### Product redesign and staged implementation
+
+The current staged design is documented in [`docs/PLATFORM_REDESIGN_DESIGN.md`](docs/PLATFORM_REDESIGN_DESIGN.md). The landing page, workspace entry and published extension links are intentionally separate. Login remains optional; the account page currently provides the Google identity entry only, and synchronization is not enabled merely by signing in.
 
 ### Development
 ```

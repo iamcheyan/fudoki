@@ -1053,11 +1053,23 @@
       sources: readTranslationSources()
     };
   }
+  function refreshTranslationSettingsControls() {
+    const settings = readTranslationSettings();
+    const enabled = document.getElementById('translationEnabled');
+    if (enabled) enabled.checked = settings.enabled;
+    const sourceIds = { ja: 'translationSourceJa', en: 'translationSourceEn', zh: 'translationSourceZh' };
+    Object.entries(sourceIds).forEach(([lang, id]) => {
+      const checkbox = document.getElementById(id);
+      if (checkbox) checkbox.checked = settings.sources.includes(lang);
+    });
+    if (translationTargetFdSelect) translationTargetFdSelect.setValue(settings.target);
+  }
   function writeTranslationSettings(change) {
     const next = { ...readTranslationSettings(), ...change };
     localStorage.setItem(LS.translationEnabled, String(Boolean(next.enabled)));
     localStorage.setItem(LS.translationTarget, ['ja', 'en', 'zh'].includes(next.target) ? next.target : translationDefaults.target);
     localStorage.setItem(LS.translationSources, JSON.stringify(Array.isArray(next.sources) ? next.sources : []));
+    refreshTranslationSettingsControls();
     updateTranslationButtons();
   }
   function translationButtonState(text) {
@@ -4906,7 +4918,7 @@ Try Fudoki and enjoy Japanese language analysis!`;
       modal.classList.add('show');
       document.body.style.overflow = 'hidden';
       // Re-read stored preferences when the dialog opens so the controls never show stale values.
-      try { initDisplayControls(); initFontSizeControls(); applyFontFamilyFromStorage(); } catch (_) {}
+      try { initDisplayControls(); initFontSizeControls(); applyFontFamilyFromStorage(); refreshTranslationSettingsControls(); } catch (_) {}
       requestAnimationFrame(() => closeBtn?.focus());
     };
     const closeModal = () => {

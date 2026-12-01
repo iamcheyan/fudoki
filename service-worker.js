@@ -10,11 +10,11 @@
 const CACHE_PREFIX = 'fudoki-cache';
 // 发版必改：每次发布静态资源变更时递增版本号（v1 → v2 → …），
 // activate 阶段会自动清理所有旧版本缓存。
-const CACHE_VERSION = 'v14';
+const CACHE_VERSION = 'v15';
 const CACHE_NAME = `${CACHE_PREFIX}-${CACHE_VERSION}`;
 
 // Resolve fallback HTML relative to SW scope
-const FALLBACK_HTML_URL = new URL('index.html', self.registration.scope).toString();
+const FALLBACK_HTML_URL = new URL('app.html', self.registration.scope).toString();
 
 self.addEventListener('install', (event) => {
   event.waitUntil(self.skipWaiting());
