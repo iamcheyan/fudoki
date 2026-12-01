@@ -1,7 +1,7 @@
 # Fudoki 平台化改造设计
 
 > 状态：下文保留初始设计；首版实际取舍以本节为准。
-> 分支：`feat/platform-redesign`  
+> 分支：`feat/platform-redesign`
 > 日期：2026-12-01
 
 ## 首版落地（已确认）
