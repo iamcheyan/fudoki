@@ -67,8 +67,18 @@ try {
   await page.getByText('Test Reader', {exact:true}).waitFor();
   await page.reload();
   await page.getByText('Test Reader', {exact:true}).waitFor();
+  const workspace = await page.evaluate(() => localStorage.getItem('fudoki:texts'));
+  await page.locator('a[href="sync.html"]').click();
+  await page.locator('#repo').fill('fixture/articles');
+  await page.locator('#queue-save').click();
+  await page.locator('#queue-label').getByText(/fixture\/articles/).waitFor();
+  await page.locator('a[href="account.html"]').click();
+  await page.getByText('Test Reader', {exact:true}).waitFor();
   await page.locator('#logout').click();
   await page.getByText(/本地文章没有变动/).waitFor();
+  await page.locator('a[href="sync.html"]').click();
+  await page.locator('#queue-label').getByText(/fixture\/articles/).waitFor();
+  assert.equal(await page.evaluate(() => localStorage.getItem('fudoki:texts')), workspace);
   assert.ok(!requests.some(url => url.startsWith('https://api.github.com')));
   console.log('PASS: Chromium desktop/390px, both themes, links and mock Google session/reload/logout; no external request before explicit login.');
 

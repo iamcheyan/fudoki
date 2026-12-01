@@ -116,9 +116,17 @@ try {
   await book.waitForURL(/#wordbook$/);
   assert.equal(await book.locator('#due-words').textContent(), '1');
   assert.equal(await book.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+  const sync = await context.newPage();
+  const syncResponse = await sync.goto(`${origin}/sync.html`);
+  assert.equal(syncResponse.fromServiceWorker(), true);
+  await sync.locator('#repo').fill('fixture/articles');
+  await sync.locator('#queue-save').click();
+  await sync.locator('#queue-label').getByText(/fixture\/articles/).waitFor();
+  await sync.reload();
+  assert.equal(await sync.locator('#repo').inputValue(), 'fixture/articles');
   assert.deepEqual(errors, []);
   assert.deepEqual(external, []);
-  console.log('PWA PASS: static-site dictionary, uncached query offline, and shared article/dictionary wordbook on mobile');
+  console.log('PWA PASS: offline dictionary, shared wordbook and persistent offline sync intent on mobile');
 } finally {
   await browser.close();
   server.close();

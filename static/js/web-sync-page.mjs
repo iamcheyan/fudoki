@@ -1,5 +1,6 @@
 import { preferenceKeys, syncFile } from '../../extension/sync-core.mjs';
 import { prepareWebSync } from './web-sync.mjs';
+import { mountSyncQueue } from '../../extension/sync-queue.mjs';
 
 const $ = id => document.getElementById(id);
 const status = message => { $('status').textContent = message; };
@@ -14,13 +15,15 @@ function clearPreview() {
 }
 
 function busy(value) {
-  for (const id of ['repo', 'token', 'password', 'prepare', 'confirm', 'cancel']) $(id).disabled = value;
+  for (const id of ['repo', 'token', 'password', 'prepare', 'confirm', 'cancel', 'queue-save', 'queue-discard']) $(id).disabled = value;
 }
 
 function showError(error) {
   status(error instanceof Error && /[ぁ-んァ-ン]/u.test(error.message) ? error.message
     : '同期できませんでした。接続と GitHub の権限を確認し、同期内容をもう一度確認してください。');
 }
+
+const queue = mountSyncQueue({ repo: $('repo'), save: $('queue-save'), discard: $('queue-discard'), label: $('queue-label'), status, clearPreview, clearCredentials });
 
 $('form').addEventListener('input', () => {
   if (!pending) return;
@@ -51,6 +54,7 @@ $('form').addEventListener('submit', async event => {
   clearPreview();
   busy(true);
   const repo = $('repo').value.trim();
+  const intentId = queue.capture(repo);
   const token = $('token').value.trim();
   const password = $('password').value;
   const current = ++generation;
@@ -59,7 +63,7 @@ $('form').addEventListener('submit', async event => {
   try {
     const preview = await prepareWebSync({ storage: window.localStorage, repo, token, password });
     if (current !== generation) { preview.cancel(); return; }
-    pending = preview;
+    pending = { ...preview, intentId };
     $('details').textContent = [
       `${repo} / ${syncFile}`,
       `この端末：${preview.localCount}件、リポジトリ：${preview.remoteCount}件、統合後：${preview.mergedCount}件（対象外：${preview.excludedCount}件）。`,
@@ -84,12 +88,14 @@ $('confirm').addEventListener('click', async () => {
   status('同期中…');
   try {
     const { localApplied } = await action.confirm();
-    status(localApplied ? '同期が完了しました。結果を反映するには記事一覧を開き直してください。'
+    const cleared = !localApplied || await queue.completed(action.intentId);
+    status(localApplied ? `同期が完了しました。結果を反映するには記事一覧を開き直してください。${cleared ? '' : ' 同期待ちを消去できませんでした。'}`
       : 'GitHub は更新されましたが、同期中に行ったこの端末の編集は上書きしていません。同期内容をもう一度確認してください。');
   } catch (error) { showError(error); }
   finally { busy(false); }
 });
 
+if (globalThis.crypto?.randomUUID) $('queue-save').disabled = false;
 if (globalThis.crypto?.subtle && navigator.locks) {
   $('prepare').disabled = false;
   status('');

@@ -18,14 +18,16 @@
   </header>
   <main>
     <h1>GitHub 手動同期</h1>
-    <p>このブラウザーの記事と閲覧設定を、拡張機能と同じ暗号化ファイルで双方向に同期します。ログインは不要です。自動同期は行いません。</p>
+    <p>このブラウザーの記事と閲覧設定を、拡張機能と同じ暗号化ファイルで双方向に同期します。<a href="account.html">Google アカウント</a>は任意で、GitHub の権限とは別です。自動同期は行いません。</p>
     <form id="form" class="credentials" autocomplete="off">
       <label>リポジトリ（所有者/名前）<input id="repo" placeholder="owner/repository" autocapitalize="none" spellcheck="false" required></label>
       <label>GitHub のきめ細かいアクセス トークン<input id="token" type="password" autocomplete="off" required></label>
       <label>同期用パスフレーズ<input id="password" type="password" autocomplete="off" minlength="16" required></label>
       <p>対象リポジトリの Contents の読み取り・書き込み権限だけを付与してください。16文字以上の強いパスフレーズをすべての端末で使ってください。トークンとパスフレーズはこのページに保存されません。</p>
-      <div class="actions"><button id="prepare" class="primary" type="submit" disabled>同期内容を確認</button></div>
+      <div class="actions"><button id="prepare" class="primary" type="submit" disabled>同期内容を確認</button><button id="queue-save" type="button" disabled>後で同期する</button></div>
     </form>
+    <p id="queue-label" role="status"></p>
+    <button id="queue-discard" type="button" hidden>同期待ちを取り消す</button>
     <p id="status" role="status">同期機能を読み込み中…</p>
     <section id="preview" aria-labelledby="preview-heading" hidden>
       <h2 id="preview-heading" tabindex="-1">同期プレビュー</h2>
