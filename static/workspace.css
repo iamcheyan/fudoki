@@ -67,6 +67,19 @@
 .article-empty { padding-block: 32px; color: var(--text-3); }
 #readPlayBtn { margin-bottom: 14px; gap: 6px; }
 #readPlayBtn[hidden] { display: none; }
+.article-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.offline-translate-trigger { min-height: 28px; padding: 3px 8px; border: 1px solid var(--border); border-radius: 999px; background: transparent; color: var(--text-3); font: 11px/1.2 var(--font-ui); cursor: pointer; }
+.offline-translate-trigger:hover { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
+.offline-translate-trigger--compact { flex: none; }
+.offline-translation-result { margin: 0 0 14px; padding: 8px 10px; border-inline-start: 2px solid var(--accent); background: var(--bg-btn); color: var(--text-1); font-size: 13px; line-height: 1.6; }
+.offline-translation-result--analysis { margin: 0 16px; }
+.offline-translation-label { color: var(--text-3); font-size: 11px; }
+.offline-translation-text { margin-top: 2px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.settings-section-subtitle { margin: 14px 0 3px; color: var(--text-2); font-size: 12px; font-weight: 650; }
+.settings-row-multi { align-items: flex-start; }
+.settings-source-switches { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+.settings-source-switches label { display: inline-flex; align-items: center; gap: 7px; color: var(--text-3); font-size: 11px; }
+.settings-help { margin: 4px 0 0; color: var(--text-4); font-size: 11px; line-height: 1.5; }
 .editor-scroll { padding-inline: var(--workspace-gutter); }
 .editor-scroll .input-group { max-width: var(--content-max-width); margin-inline: auto; }
 .editor-pane .EasyMDEContainer .editor-preview,

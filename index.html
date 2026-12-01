@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
-  <title>フドキ ― 日本語テキスト解析ツール</title>
+  <title>Fudoki — 文章ワークスペース</title>
 
   <!-- PWA Manifest -->
   <link rel="manifest" href="manifest.json">
@@ -91,9 +91,10 @@
   </div>
 
   <header class="product-bar">
-    <a class="product-brand" href="index.html?view=list"><img src="static/brand-mark.svg" width="20" height="20" alt="">Fudoki</a>
+    <a class="product-brand" href="index.html"><img src="static/brand-mark.svg" width="20" height="20" alt="">Fudoki</a>
     <nav class="product-links" aria-label="主要機能">
-      <a href="index.html?view=list" aria-current="page" data-i18n="navArticles">記事</a>
+      <a href="app.html" aria-current="page" data-i18n="navArticles">記事</a>
+      <a href="index.html#features" data-i18n="navHome">ホーム</a>
       <a href="extension/dictionary.html" target="_blank" rel="noopener" data-i18n="navDictionary">辞書</a>
       <a href="extension/dictionary.html#wordbook" target="_blank" rel="noopener" data-i18n="navWordbook">単語帳</a>
       <a href="extension/dictionary.html#review" target="_blank" rel="noopener" data-i18n="navReview">復習</a>
@@ -170,6 +171,7 @@
         </div>
 
         <div class="topbar-right">
+          <a class="icon-btn account-link" href="login.html" aria-label="登录 / 用户中心" title="登录 / 用户中心">◎</a>
           <span class="topbar-meta-item" id="editorDocDate" title="最終更新"></span>
           <span class="topbar-meta-item mono" id="editorCharCount" title="文字数">0 字</span>
           <button type="button" class="icon-btn" id="editorStarToggle" aria-pressed="false" title="お気に入り">
@@ -205,9 +207,13 @@
         <section class="article-pane" id="readPane" role="tabpanel" aria-labelledby="modeReadBtn" hidden>
           <div class="article-scroll">
             <div class="article-inner">
-              <button type="button" class="btn" id="readPlayBtn">
-                <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg><span data-i18n="playAll">全文を読み上げる</span>
-              </button>
+              <div class="article-actions">
+                <button type="button" class="btn" id="readPlayBtn">
+                  <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg><span data-i18n="playAll">全文を読み上げる</span>
+                </button>
+                <button type="button" class="offline-translate-trigger" id="articleTranslateBtn" data-i18n="translateAction" hidden></button>
+              </div>
+              <div class="offline-translation-result" id="articleTranslation" hidden aria-live="polite"></div>
               <p class="article-empty" id="articleEmpty" data-i18n="emptyReading">記事を選ぶか、新しく作成してください。</p>
               <article id="articleText" class="article-text"></article>
             </div>
@@ -239,12 +245,14 @@
               <div class="tts-progress-fill" id="headerPlayProgressFill"></div>
             </div>
             <div class="fd-select fd-select-compact" id="headerVoiceSelect" data-fd-select></div>
+            <button type="button" class="offline-translate-trigger offline-translate-trigger--compact" id="analysisTranslateBtn" data-i18n="translateAction" hidden></button>
             <div class="tts-speed">
               <input type="range" id="headerSpeedRange" min="0.5" max="2" step="0.1" value="1" aria-label="話速">
               <span class="mono" id="headerSpeedValue">1.0x</span>
             </div>
             <input type="range" id="headerVolume" class="tts-volume" min="0" max="1" step="0.05" value="1" aria-label="音量" title="音量">
           </div>
+          <div class="offline-translation-result offline-translation-result--analysis" id="analysisTranslation" hidden aria-live="polite"></div>
 
           <div class="content-scroll-area" id="content">
             <div class="empty-state">
@@ -311,6 +319,7 @@
   <script src="static/js/ui-utils.js"></script>
   <script src="static/js/tts.js"></script>
   <script src="static/js/i18n.js"></script>
+  <script src="static/js/offline-translation.js"></script>
   <script src="static/main-js.js"></script>
   <script src="static/js/mobile-ux.js"></script>
 </body>
