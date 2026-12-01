@@ -220,6 +220,8 @@
     "static/libs/dict/word_id.dat.gz",
     "static/icons/icon-192x192.png",
     "static/icons/icon-512x512.png",
+    "static/icons/icon-maskable-192x192.png",
+    "static/icons/icon-maskable-512x512.png",
     "static/logo.png",
     "static/logo.svg",
     "static/favicon.svg"
