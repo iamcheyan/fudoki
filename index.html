@@ -3,77 +3,92 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Fudoki — 让日语结构显形</title>
-  <meta name="description" content="Fudoki 是离线优先的日语文本分析、词典与朗读工具。">
+  <title>Fudoki — 读懂日语</title>
+  <meta name="description" content="Fudoki 是离线优先的日语阅读、词典与朗读工作区。">
   <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/svg+xml" href="static/favicon.svg">
   <link rel="apple-touch-icon" href="static/logo.png">
   <script src="static/theme-bootstrap.js"></script>
-  <link rel="stylesheet" href="static/design-tokens.css">
   <link rel="stylesheet" href="static/landing.css">
 </head>
-<body class="landing-page">
-  <header class="landing-nav">
-    <a class="landing-brand" href="index.html" aria-label="Fudoki home"><img src="static/brand-mark.svg" width="24" height="24" alt="">Fudoki</a>
-    <nav class="landing-nav-links" aria-label="页面导航">
-      <a href="#features" data-i18n="features">功能</a>
-      <a href="#downloads" data-i18n="downloads">扩展下载</a>
-      <a href="app.html" data-i18n="openWorkspace">打开工作区</a>
-    </nav>
-    <div class="landing-nav-actions">
-      <button type="button" class="landing-icon-button" id="themeToggle" aria-label="切换主题" title="切换主题">◐</button>
-      <a class="landing-account-link" href="login.html" data-i18n="login">登录 / 用户中心</a>
+<body class="site home-page">
+  <a class="skip-link" href="#main" data-i18n="skip">跳到正文</a>
+  <header class="site-header">
+    <div class="site-wrap header-inner">
+      <a class="site-brand" href="index.html"><img src="static/brand-mark.svg" width="38" height="38" alt="">Fudoki</a>
+      <nav class="site-nav" aria-label="网站导航" data-i18n-label="navLabel">
+        <a href="#features" data-i18n="features">功能</a>
+        <a href="#downloads" data-i18n="downloads">浏览器扩展</a>
+        <a href="account.html" data-i18n="account">用户中心</a>
+      </nav>
+      <button class="theme-button" id="themeToggle" type="button" aria-label="深色模式" aria-pressed="false"><span aria-hidden="true" class="theme-glyph"></span></button>
     </div>
   </header>
 
-  <main>
-    <section class="landing-hero" aria-labelledby="hero-title">
+  <main id="main">
+    <section class="site-wrap hero" aria-labelledby="hero-title">
       <div class="hero-copy">
-        <p class="eyebrow" data-i18n="eyebrow">日本語の風土を記す</p>
-        <h1 id="hero-title"><span data-i18n="heroTitle">让日语的结构显形。</span><em data-i18n="heroAccent">读懂每一个词。</em></h1>
-        <p class="hero-lede" data-i18n="heroLede">Fudoki 把文章拆成读音、词性与节奏，让你在自己的浏览器里阅读、编辑、朗读和复习。</p>
-        <div class="hero-actions">
-          <a class="landing-button landing-button-primary" href="app.html" data-i18n="tryLocal">直接开始使用</a>
-          <a class="landing-button landing-button-secondary" href="#downloads" data-i18n="getExtension">获取浏览器扩展</a>
+        <p class="site-kicker" data-i18n="eyebrow">日语阅读工作区</p>
+        <h1 id="hero-title"><span data-i18n="heroTitle">读懂日语，</span><em data-i18n="heroAccent">从一句开始。</em></h1>
+        <p class="hero-lede" data-i18n="heroLede">把日文贴进工作区，一边读，一边看假名、查词义和听朗读。</p>
+        <div class="site-actions">
+          <a class="site-button primary" href="app.html"><span data-i18n="openWorkspace">打开工作区</span><span aria-hidden="true">→</span></a>
+          <a class="site-link" href="#downloads" data-i18n="downloads">浏览器扩展</a>
         </div>
-        <p class="hero-note" data-i18n="heroNote">无需注册。文章默认只保存在本地。</p>
+        <p class="hero-note" data-i18n="heroNote">无需注册 · 文章默认保存在这台设备</p>
       </div>
-      <div class="hero-preview" aria-label="Fudoki workspace preview">
-        <div class="preview-top"><span>Fudoki</span><span class="preview-status">LOCAL / READY</span></div>
-        <div class="preview-body">
-          <div class="preview-sidebar"><span class="preview-dot"></span><span></span><span></span><span></span><span></span></div>
-          <div class="preview-content"><p class="preview-kicker">ANALYZE</p><h2>言葉の風土を読む</h2><p class="preview-line"><b>日本語</b><i>にほんご</i><b>の</b><b>文章</b><i>ぶんしょう</i><b>を</b></p><div class="preview-rule"></div><div class="preview-pills"><span>名詞</span><span>助詞</span><span>名詞</span><span>助詞</span></div></div>
+
+      <div class="reading-cover">
+        <div class="cover-heading"><span lang="ja">ふりがな</span><span data-i18n="sampleHeading">读句示例</span></div>
+        <div class="reading-sheet">
+          <p class="reading-line" lang="ja"><button type="button" data-word="rain" aria-pressed="true"><ruby>雨<rt>あめ</rt></ruby></button>の<button type="button" data-word="sound" aria-pressed="false"><ruby>音<rt>おと</rt></ruby></button>を<button type="button" data-word="listen" aria-pressed="false"><ruby>聞<rt>き</rt></ruby>く</button>。</p>
+          <p class="reading-translation" data-i18n="sampleTranslation">听雨声。</p>
+          <div class="word-note" aria-live="polite" aria-atomic="true">
+            <p class="word-heading"><strong id="wordTerm" lang="ja">雨</strong><span id="wordReading" lang="ja">あめ</span></p>
+            <p id="wordGloss">名词 · 雨</p>
+          </div>
         </div>
+        <p class="cover-caption" data-i18n="sampleHint">点按带注音的词，查看词义。</p>
       </div>
     </section>
 
-    <section class="landing-section" id="features" aria-labelledby="features-title">
-      <div class="section-heading"><p class="eyebrow">01 / WHY FUDOKI</p><h2 id="features-title" data-i18n="featuresTitle">一个安静、可掌控的学习工作区</h2><p data-i18n="featuresLede">把分析、词典和朗读放在同一条阅读路径上，不让你的文章离开浏览器。</p></div>
-      <div class="feature-list">
-        <article class="feature-row"><span class="feature-index">01</span><div><h3 data-i18n="featureAnalysis">结构化分析</h3><p data-i18n="featureAnalysisBody">Kuromoji 分词、假名、罗马音与词性标记，帮助你看见句子的骨架。</p></div><span class="feature-tag">TOKENS</span></article>
-        <article class="feature-row"><span class="feature-index">02</span><div><h3 data-i18n="featureOffline">离线优先</h3><p data-i18n="featureOfflineBody">下载 PWA 资源包后，文章、词典和朗读仍能在没有网络时工作。</p></div><span class="feature-tag">LOCAL</span></article>
-        <article class="feature-row"><span class="feature-index">03</span><div><h3 data-i18n="featureExtension">随处查词</h3><p data-i18n="featureExtensionBody">在网页中选中文字，用浏览器扩展打开同一套离线词典与单词本。</p></div><span class="feature-tag">BROWSER</span></article>
+    <section class="site-wrap section-grid" id="features" aria-labelledby="features-title">
+      <div class="section-intro">
+        <p class="site-kicker" data-i18n="features">功能</p>
+        <h2 id="features-title" data-i18n="featuresTitle">按自己的节奏读</h2>
       </div>
+      <ul class="feature-list">
+        <li><h3 data-i18n="analysisTitle">看懂句子</h3><p data-i18n="analysisText">按词拆解文章，查看假名、罗马字和词性。也可以听整段朗读。</p></li>
+        <li><h3 data-i18n="dictionaryTitle">把新词留下</h3><p data-i18n="dictionaryText">用离线词典查词，把值得记住的词放进单词本，之后再复习。</p></li>
+        <li><h3 data-i18n="offlineTitle">带到离线</h3><p data-i18n="offlineText">在工作区下载离线资源包，断网时也能阅读和查词。</p></li>
+      </ul>
     </section>
 
-    <section class="download-section" id="downloads" aria-labelledby="downloads-title">
-      <div class="section-heading"><p class="eyebrow">02 / EXTENSIONS</p><h2 id="downloads-title" data-i18n="downloadsTitle">把 Fudoki 带到阅读现场</h2><p data-i18n="downloadsLede">以下链接指向已发布的 v0.1.21 构建产物。安装包是未签名的开发包，扩展商店版本尚未发布。</p></div>
-      <div class="download-grid">
-        <a class="download-item" href="https://github.com/iamcheyan/fudoki/releases/download/v0.1.21/fudoki-chrome-0.1.21.zip"><span>Chrome</span><small>ZIP · v0.1.21 ↗</small></a>
-        <a class="download-item" href="https://github.com/iamcheyan/fudoki/releases/download/v0.1.21/fudoki-edge-0.1.21.zip"><span>Edge</span><small>ZIP · v0.1.21 ↗</small></a>
-        <a class="download-item" href="https://github.com/iamcheyan/fudoki/releases/download/v0.1.21/fudoki-firefox-0.1.21.zip"><span>Firefox</span><small>ZIP · v0.1.21 ↗</small></a>
-        <a class="download-item" href="https://github.com/iamcheyan/fudoki/releases/download/v0.1.21/fudoki-safari-0.1.21.zip"><span>Safari</span><small>ZIP · v0.1.21 ↗</small></a>
+    <section class="site-wrap section-grid" id="downloads" aria-labelledby="downloads-title">
+      <div class="section-intro">
+        <p class="site-kicker" data-i18n="downloads">浏览器扩展</p>
+        <h2 id="downloads-title" data-i18n="downloadsTitle">在网页上直接查词</h2>
+        <p data-i18n="downloadsLede">选中网页里的日文，即可查看读音和词义。下方是 v0.1.21 的未签名开发包，需手动安装。</p>
       </div>
-      <p class="download-footnote" data-i18n="downloadFootnote">也可以在本地运行 <code>npm run package:extension</code>，产物会写入 <code>dist/</code>。</p>
+      <ul class="download-list">
+        <li><a href="https://github.com/iamcheyan/fudoki/releases/download/v0.1.21/fudoki-chrome-0.1.21.zip"><strong>Chrome</strong><span>ZIP <span aria-hidden="true">↓</span></span></a></li>
+        <li><a href="https://github.com/iamcheyan/fudoki/releases/download/v0.1.21/fudoki-edge-0.1.21.zip"><strong>Edge</strong><span>ZIP <span aria-hidden="true">↓</span></span></a></li>
+        <li><a href="https://github.com/iamcheyan/fudoki/releases/download/v0.1.21/fudoki-firefox-0.1.21.zip"><strong>Firefox</strong><span>ZIP <span aria-hidden="true">↓</span></span></a></li>
+        <li><a href="https://github.com/iamcheyan/fudoki/releases/download/v0.1.21/fudoki-safari-0.1.21.zip"><strong>Safari</strong><span>ZIP <span aria-hidden="true">↓</span></span></a></li>
+        <li class="download-help"><a href="https://github.com/iamcheyan/fudoki/blob/master/docs/browser-extension.md" data-i18n="installHelp">查看扩展安装说明 ↗</a></li>
+      </ul>
     </section>
 
-    <section class="account-section" aria-labelledby="account-title">
-      <div><p class="eyebrow">03 / YOUR SPACE</p><h2 id="account-title" data-i18n="accountTitle">登录是可选的，不是使用门槛</h2><p data-i18n="accountLede">不登录时，Fudoki 完全离线可用。登录入口已保留，后续同步只会在你明确开启后处理。</p></div>
-      <a class="landing-button landing-button-secondary" href="login.html" data-i18n="loginNow">前往登录 / 用户中心</a>
+    <section class="site-wrap local-section" aria-labelledby="local-title">
+      <div><h2 id="local-title" data-i18n="localTitle">文章由你保管</h2><p data-i18n="localText">登录和同步是独立操作。需要跨设备时，可以在用户中心发起手动加密同步。</p></div>
+      <a class="site-button outline" href="account.html"><span data-i18n="account">用户中心</span><span aria-hidden="true">→</span></a>
     </section>
   </main>
-
-  <footer class="landing-footer"><span>Fudoki · 2026</span><a href="app.html" data-i18n="openWorkspace">打开文章工作区</a><a href="https://github.com/iamcheyan/fudoki" rel="noopener">GitHub ↗</a></footer>
-  <script src="static/landing.js"></script>
+  <footer class="site-wrap site-footer">
+    <span>Fudoki <span class="footer-name" lang="ja">フドキ</span></span>
+    <a href="app.html" data-i18n="openWorkspace">打开工作区</a>
+    <a href="https://github.com/iamcheyan/fudoki" rel="noopener">GitHub ↗</a>
+  </footer>
+  <script src="static/landing.js" defer></script>
 </body>
 </html>

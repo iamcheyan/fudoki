@@ -1,29 +1,99 @@
 (() => {
-  // Preserve old article, list and cache-maintenance links without making the home page a redirect.
+  // Keep old article, list and cache-maintenance links working from the public root.
   const params = new URLSearchParams(location.search);
-  if (['doc', 'view', 'clear', 'read'].some(key => params.has(key))) {
+  if (document.body.classList.contains('home-page') && ['doc', 'view', 'clear', 'read'].some(key => params.has(key))) {
     location.replace(`app.html${location.search}${location.hash}`);
     return;
   }
+
   const translations = {
     zh: {
-      features: '功能', downloads: '扩展下载', openWorkspace: '打开工作区', login: '登录 / 用户中心', eyebrow: '日本語の風土を記す', heroTitle: '让日语的结构显形。', heroAccent: '读懂每一个词。', heroLede: 'Fudoki 把文章拆成读音、词性与节奏，让你在自己的浏览器里阅读、编辑、朗读和复习。', tryLocal: '直接开始使用', getExtension: '获取浏览器扩展', heroNote: '无需注册。文章默认只保存在本地。', featuresTitle: '一个安静、可掌控的学习工作区', featuresLede: '把分析、词典和朗读放在同一条阅读路径上，不让你的文章离开浏览器。', featureAnalysis: '结构化分析', featureAnalysisBody: 'Kuromoji 分词、假名、罗马音与词性标记，帮助你看见句子的骨架。', featureOffline: '离线优先', featureOfflineBody: '下载 PWA 资源包后，文章、词典和朗读仍能在没有网络时工作。', featureExtension: '随处查词', featureExtensionBody: '在网页中选中文字，用浏览器扩展打开同一套离线词典与单词本。', downloadsTitle: '把 Fudoki 带到阅读现场', downloadsLede: '以下链接指向已发布的 v0.1.21 构建产物。安装包是未签名的开发包，扩展商店版本尚未发布。', downloadFootnote: '也可以在本地运行 npm run package:extension，产物会写入 dist/。', accountTitle: '登录是可选的，不是使用门槛', accountLede: '不登录时，Fudoki 完全离线可用。登录入口已保留，后续同步只会在你明确开启后处理。', loginNow: '前往登录 / 用户中心'
+      skip: '跳到正文', navLabel: '网站导航', features: '功能', downloads: '浏览器扩展', account: '用户中心',
+      eyebrow: '日语阅读工作区', heroTitle: '读懂日语，', heroAccent: '从一句开始。',
+      heroLede: '把日文贴进工作区，一边读，一边看假名、查词义和听朗读。',
+      openWorkspace: '打开工作区', heroNote: '无需注册 · 文章默认保存在这台设备',
+      sampleHeading: '读句示例', sampleTranslation: '听雨声。', sampleHint: '点按带注音的词，查看词义。',
+      featuresTitle: '按自己的节奏读', analysisTitle: '看懂句子',
+      analysisText: '按词拆解文章，查看假名、罗马字和词性。也可以听整段朗读。',
+      dictionaryTitle: '把新词留下', dictionaryText: '用离线词典查词，把值得记住的词放进单词本，之后再复习。',
+      offlineTitle: '带到离线', offlineText: '在工作区下载离线资源包，断网时也能阅读和查词。',
+      downloadsTitle: '在网页上直接查词', downloadsLede: '选中网页里的日文，即可查看读音和词义。下方是 v0.1.21 的未签名开发包，需手动安装。',
+      installHelp: '查看扩展安装说明 ↗', localTitle: '文章由你保管',
+      localText: '登录和同步是独立操作。需要跨设备时，可以在用户中心发起手动加密同步。',
+      title: 'Fudoki — 读懂日语', darkMode: '深色模式'
     },
     ja: {
-      features: '機能', downloads: '拡張機能', openWorkspace: 'ワークスペースを開く', login: 'ログイン / アカウント', eyebrow: '日本語の風土を記す', heroTitle: '日本語の構造を、', heroAccent: 'ひとつずつ読む。', heroLede: 'Fudoki は文章を読み、品詞とリズムを見える化します。編集、辞書、朗読をブラウザーで静かに続けられます。', tryLocal: 'すぐに使う', getExtension: '拡張機能を入手', heroNote: '登録不要。記事は初期状態では端末内だけに保存されます。', featuresTitle: '自分でコントロールできる学習ワークスペース', featuresLede: '解析、辞書、朗読をひとつの読書の流れにまとめました。', featureAnalysis: '構造を解析', featureAnalysisBody: '分かち書き、かな、ローマ字、品詞から文章の骨格を読み取れます。', featureOffline: 'オフライン優先', featureOfflineBody: 'リソースを保存すれば、ネットワークがなくても利用できます。', featureExtension: 'どこでも辞書', featureExtensionBody: 'ウェブページの選択テキストを、同じ辞書と単語帳で調べられます。', downloadsTitle: '読む場所へ Fudoki を', downloadsLede: '以下は公開済み v0.1.21 の実在するビルドです。未署名の開発用パッケージです。', downloadFootnote: 'ローカルでは npm run package:extension で dist/ に生成できます。', accountTitle: 'ログインは任意です', accountLede: 'ログインしなくても完全オフラインで使えます。同期は明示的に有効にしたときだけ行います。', loginNow: 'ログイン / アカウントへ'
+      skip: '本文へ移動', navLabel: 'サイトナビゲーション', features: '機能', downloads: '拡張機能', account: 'アカウント',
+      eyebrow: '日本語の読解ツール', heroTitle: '日本語を、', heroAccent: '一文ずつ。',
+      heroLede: '日本語の文章を貼り付けて、ふりがなや語義を確かめながら読んでみましょう。朗読も聞けます。',
+      openWorkspace: 'ワークスペースを開く', heroNote: '登録不要 · 記事は初期状態でこの端末に保存',
+      sampleHeading: '例文', sampleTranslation: '雨が降る音に耳を傾ける。', sampleHint: 'ふりがなの付いた語を選ぶと、意味を確認できます。',
+      featuresTitle: '自分のペースで読む', analysisTitle: '文の仕組みを知る',
+      analysisText: '文章を語に分け、かな、ローマ字、品詞を表示。文や段落の読み上げもできます。',
+      dictionaryTitle: '新しい語を残す', dictionaryText: 'オフライン辞書で調べた語を単語帳に保存し、あとで復習できます。',
+      offlineTitle: 'オフラインで読む', offlineText: 'ワークスペースでオフライン用のデータを保存すると、接続なしで読んだり調べたりできます。',
+      downloadsTitle: 'ウェブでそのまま調べる', downloadsLede: 'ウェブ上の日本語を選択して読み方や意味を表示できます。以下は手動インストール用の未署名 v0.1.21 パッケージです。',
+      installHelp: 'インストール手順を見る ↗', localTitle: '記事はこの端末に',
+      localText: 'ログインと同期は別の操作です。別の端末で読むときは、アカウント画面から手動で暗号化同期ができます。',
+      title: 'Fudoki — 日本語を、一文ずつ。', darkMode: 'ダークモード'
     },
     en: {
-      features: 'Features', downloads: 'Extensions', openWorkspace: 'Open workspace', login: 'Log in / Account', eyebrow: 'A field guide to Japanese', heroTitle: 'See the structure', heroAccent: 'inside every word.', heroLede: 'Fudoki turns Japanese text into readings, parts of speech and rhythm—so you can read, edit, listen and review in your own browser.', tryLocal: 'Start locally', getExtension: 'Get the extension', heroNote: 'No registration required. Articles stay local by default.', featuresTitle: 'A calm workspace you control', featuresLede: 'Analysis, dictionary and speech belong to one reading path, without sending your article away.', featureAnalysis: 'Structured analysis', featureAnalysisBody: 'Tokenization, kana, romaji and POS labels reveal the skeleton of a sentence.', featureOffline: 'Offline first', featureOfflineBody: 'Save the PWA pack and keep reading, looking up and listening without a network.', featureExtension: 'Look up anywhere', featureExtensionBody: 'Select text on the web and open the same offline dictionary and wordbook.', downloadsTitle: 'Take Fudoki to the page', downloadsLede: 'These links point to the published v0.1.21 build artifacts. They are unsigned developer packages, not store releases.', downloadFootnote: 'You can also run npm run package:extension locally; packages are written to dist/.', accountTitle: 'Login is optional, never a gate', accountLede: 'Fudoki works fully offline without an account. Sync will only run after you explicitly enable it.', loginNow: 'Go to login / account'
+      skip: 'Skip to content', navLabel: 'Site navigation', features: 'Features', downloads: 'Extensions', account: 'Account',
+      eyebrow: 'A reading workspace for Japanese', heroTitle: 'Read Japanese', heroAccent: 'one line at a time.',
+      heroLede: 'Paste a Japanese text to see readings, look up words, and hear each sentence aloud as you read.',
+      openWorkspace: 'Open workspace', heroNote: 'No account needed · Articles stay on this device by default',
+      sampleHeading: 'Try a sentence', sampleTranslation: 'Listen to the sound of the rain.', sampleHint: 'Select an annotated word to see what it means.',
+      featuresTitle: 'Read at your own pace', analysisTitle: 'Unpack a sentence',
+      analysisText: 'Break a passage into words, see kana, romaji, and parts of speech, or hear the passage read aloud.',
+      dictionaryTitle: 'Keep the words you learn', dictionaryText: 'Look up words in the offline dictionary and save them to your wordbook for review.',
+      offlineTitle: 'Take your reading offline', offlineText: 'Download the offline pack in the workspace to keep reading and looking up words without a connection.',
+      downloadsTitle: 'Look up words on any page', downloadsLede: 'Select Japanese text on a webpage to see readings and definitions. These unsigned v0.1.21 packages require manual installation.',
+      installHelp: 'See installation instructions ↗', localTitle: 'Your articles stay with you',
+      localText: 'Sign-in and sync are separate. Open your account page to start a manual encrypted sync across devices.',
+      title: 'Fudoki — Read Japanese one line at a time', darkMode: 'Dark mode'
     }
   };
   const root = document.documentElement;
-  const apply = (lang) => { const dict = translations[lang] || translations.en; document.documentElement.lang = lang; document.querySelectorAll('[data-i18n]').forEach((node) => { const value = dict[node.dataset.i18n]; if (value) node.textContent = value; }); try { localStorage.setItem('fudoki:landingLang', lang); } catch (_) {} };
-  const browserLang = (navigator.language || '').slice(0, 2);
-  let lang = ['zh', 'ja', 'en'].includes(browserLang) ? browserLang : 'en';
-  try { if (['zh', 'ja', 'en'].includes(localStorage.getItem('fudoki:landingLang'))) lang = localStorage.getItem('fudoki:landingLang'); } catch (_) {}
-  apply(lang);
+  let locale = 'zh';
+  if (document.body.classList.contains('home-page')) {
+    const supported = ['zh', 'ja', 'en'];
+    const browserLang = (navigator.language || '').slice(0, 2);
+    locale = supported.includes(browserLang) ? browserLang : 'en';
+    try {
+      const savedLang = localStorage.getItem('fudoki:landingLang');
+      if (supported.includes(savedLang)) locale = savedLang;
+      localStorage.setItem('fudoki:landingLang', locale);
+    } catch (_) { /* The page also works with storage disabled. */ }
+    const strings = translations[locale];
+    root.lang = locale === 'zh' ? 'zh-CN' : locale;
+    document.title = strings.title;
+    for (const node of document.querySelectorAll('[data-i18n]')) node.textContent = strings[node.dataset.i18n];
+    for (const node of document.querySelectorAll('[data-i18n-label]')) node.setAttribute('aria-label', strings[node.dataset.i18nLabel]);
+
+    const words = {
+      rain: ['雨', 'あめ', { zh: '名词 · 雨', ja: '名詞 · 空から降る水滴', en: 'Noun · rain' }],
+      sound: ['音', 'おと', { zh: '名词 · 声音', ja: '名詞 · 耳に聞こえるもの', en: 'Noun · sound' }],
+      listen: ['聞く', 'きく', { zh: '动词 · 听', ja: '動詞 · 音や声を耳で感じる', en: 'Verb · to listen' }]
+    };
+    const buttons = document.querySelectorAll('[data-word]');
+    function selectWord(key) {
+      const [term, reading, gloss] = words[key];
+      document.getElementById('wordTerm').textContent = term;
+      document.getElementById('wordReading').textContent = reading;
+      document.getElementById('wordGloss').textContent = gloss[locale];
+      for (const button of buttons) button.setAttribute('aria-pressed', String(button.dataset.word === key));
+    }
+    for (const button of buttons) button.addEventListener('click', () => selectWord(button.dataset.word));
+    selectWord('rain');
+  }
+
   const themeButton = document.getElementById('themeToggle');
-  const updateThemeLabel = () => { const dark = root.dataset.theme === 'dark'; themeButton.setAttribute('aria-label', dark ? 'Switch to light theme' : 'Switch to dark theme'); };
-  themeButton.addEventListener('click', () => { const next = root.dataset.theme === 'dark' ? 'light' : 'dark'; root.dataset.theme = next; try { localStorage.setItem('fudoki:theme', next); } catch (_) {} updateThemeLabel(); });
-  updateThemeLabel();
+  themeButton.setAttribute('aria-label', translations[locale].darkMode);
+  themeButton.setAttribute('aria-pressed', String(root.dataset.theme === 'dark'));
+  themeButton.addEventListener('click', () => {
+    const next = root.dataset.theme === 'dark' ? 'light' : 'dark';
+    root.dataset.theme = next;
+    themeButton.setAttribute('aria-pressed', String(next === 'dark'));
+    try { localStorage.setItem('fudoki:theme', next); } catch (_) { /* Theme still changes on this page. */ }
+  });
 })();

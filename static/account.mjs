@@ -3,6 +3,7 @@ const $ = id => document.getElementById(id);
 const login = $('googleLoginBtn');
 const status = $('authStatus') || $('profile');
 const logout = $('logout');
+const accountLogin = $('accountLogin');
 const sessionKey = 'fudoki:account-session';
 const sdkRoot = 'https://www.gstatic.com/firebasejs/12.4.0/';
 const startupTimeout = 8000;
@@ -45,7 +46,9 @@ function authContext() {
 
 function showGuest(message = '当前未登录。文章仍保存在本地。') {
   status.textContent = message;
-  if (logout) logout.hidden = true;
+  status.dataset.state = 'guest';
+  logout.hidden = true;
+  accountLogin.hidden = false;
 }
 
 login?.addEventListener('click', async () => {
@@ -69,9 +72,12 @@ if (logout) {
   showGuest();
   if (sessionStorage.getItem(sessionKey) === '1') {
     status.textContent = '正在读取账号…';
+    status.dataset.state = 'loading';
+    accountLogin.hidden = true;
     authContext().then(({ auth, sdk }) => {
       if (!auth.currentUser) { sessionStorage.removeItem(sessionKey); showGuest(); return; }
       status.textContent = [auth.currentUser.displayName, auth.currentUser.email].filter(Boolean).join(' · ') || '已登录';
+      status.dataset.state = 'signed-in';
       logout.hidden = false;
       logout.addEventListener('click', async () => {
         logout.disabled = true;
@@ -79,6 +85,7 @@ if (logout) {
           await sdk.signOut(auth);
           sessionStorage.removeItem(sessionKey);
           showGuest('已退出。你的本地文章没有变动。');
+          accountLogin.focus();
         } catch (_) { status.textContent = '退出失败；关闭当前标签页可结束会话。'; }
         finally { logout.disabled = false; }
       });
