@@ -1,6 +1,8 @@
 /* Shared visual language for the article workspace and dictionary surfaces. */
 :root {
   color-scheme: light;
+  --fd-shell-max: 1320px;
+  --fd-footer: #22302a;
   --fd-font-ui: Inter, "Hiragino Sans", "Noto Sans JP", system-ui, sans-serif;
   --fd-page: #f4f2e8;
   --fd-panel: #fffefa;
@@ -30,6 +32,7 @@
 
 :root[data-theme="dark"] {
   color-scheme: dark;
+  --fd-footer: #101613;
   --fd-page: #151a17;
   --fd-panel: #1c231e;
   --fd-float: #252e28;

@@ -10,34 +10,37 @@
   <link rel="apple-touch-icon" href="static/logo.png">
   <script src="static/theme-bootstrap.js"></script>
   <link rel="stylesheet" href="static/design-tokens.css">
+  <link rel="stylesheet" href="static/product-nav.css">
   <link rel="stylesheet" href="static/landing.css">
 </head>
 <body class="landing-page">
-  <header class="landing-nav">
-    <a class="landing-brand" href="index.html" aria-label="Fudoki home"><img src="static/brand-mark.svg" width="24" height="24" alt="">Fudoki</a>
-    <nav class="landing-nav-links" aria-label="页面导航">
-      <a href="#features" data-i18n="features">功能</a>
-      <a href="#downloads" data-i18n="downloads">扩展下载</a>
-      <a href="app.html" data-i18n="openWorkspace">打开工作区</a>
-    </nav>
-    <div class="landing-nav-actions">
-      <button type="button" class="landing-icon-button" id="themeToggle" aria-label="切换主题" title="切换主题">◐</button>
-      <a class="landing-account-link" href="login.html" data-i18n="login">登录 / 用户中心</a>
+  <header class="product-bar">
+    <a class="product-brand" href="index.html" aria-label="Fudoki home"><img src="static/brand-mark.svg" width="24" height="24" alt="">Fudoki</a>
+    <div class="product-actions">
+      <a class="product-account" href="login.html" data-i18n="login">登录 / 用户中心</a>
+      <a class="product-cta" href="#downloads" data-i18n="getExtension">获取浏览器扩展</a>
+      <button type="button" class="product-toggle" id="themeToggle" aria-label="切换主题" title="切换主题">◐</button>
     </div>
+    <nav class="product-links" aria-label="主要ナビゲーション">
+      <a href="index.html" aria-current="page"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></svg></span><span data-i18n="navHome">首页</span></a>
+      <a href="app.html"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M5 4h11a2 2 0 0 1 2 2v14H7a2 2 0 0 1-2-2zM8 8h7M8 12h7M8 16h4"/></svg></span><span data-i18n="navArticles">文章</span></a>
+      <a href="extension/dictionary.html"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="11" cy="11" r="6"/><path d="m16 16 4 4"/></svg></span><span data-i18n="navDictionary">词典</span></a>
+      <a href="extension/dictionary.html#wordbook"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M5 5h11a3 3 0 0 1 3 3v11H8a3 3 0 0 1-3-3zM9 3v18"/></svg></span><span data-i18n="navWordbook">单词本</span></a>
+      <a href="extension/dictionary.html#review"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 12a8 8 0 1 1 3 6.2M4 12H2m2 0 2-2m-2 2 2 2"/></svg></span><span data-i18n="navReview">复习</span></a>
+    </nav>
   </header>
 
   <main>
     <section class="landing-hero" aria-labelledby="hero-title">
-      <div class="hero-copy">
-        <p class="eyebrow" data-i18n="eyebrow">日本語の風土を記す</p>
-        <h1 id="hero-title"><span data-i18n="heroTitle">让日语的结构显形。</span><em data-i18n="heroAccent">读懂每一个词。</em></h1>
-        <p class="hero-lede" data-i18n="heroLede">Fudoki 把文章拆成读音、词性与节奏，让你在自己的浏览器里阅读、编辑、朗读和复习。</p>
-        <div class="hero-actions">
-          <a class="landing-button landing-button-primary" href="app.html" data-i18n="tryLocal">直接开始使用</a>
-          <a class="landing-button landing-button-secondary" href="#downloads" data-i18n="getExtension">获取浏览器扩展</a>
-        </div>
-        <p class="hero-note" data-i18n="heroNote">无需注册。文章默认只保存在本地。</p>
+      <div class="hero-mark" aria-hidden="true"><img src="static/logo.svg" width="72" height="72" alt=""></div>
+      <p class="eyebrow" data-i18n="eyebrow">日本語の風土を記す</p>
+      <h1 id="hero-title"><span data-i18n="heroTitle">让日语的结构显形。</span><em data-i18n="heroAccent">读懂每一个词。</em></h1>
+      <p class="hero-lede" data-i18n="heroLede">Fudoki 把文章拆成读音、词性与节奏，让你在自己的浏览器里阅读、编辑、朗读和复习。</p>
+      <div class="hero-actions">
+        <a class="landing-button landing-button-primary" href="app.html" data-i18n="tryLocal">直接开始使用</a>
+        <a class="landing-button landing-button-secondary" href="#downloads" data-i18n="getExtension">获取浏览器扩展</a>
       </div>
+      <p class="hero-note" data-i18n="heroNote">无需注册。文章默认只保存在本地。</p>
       <div class="hero-preview" aria-label="Fudoki workspace preview">
         <div class="preview-top"><span>Fudoki</span><span class="preview-status">LOCAL / READY</span></div>
         <div class="preview-body">
