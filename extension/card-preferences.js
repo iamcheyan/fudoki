@@ -1,7 +1,8 @@
 (() => {
   const key = 'fudoki:cardDisplay';
   const min = 8, max = 24;
-  const defaults = Object.freeze({ fontSize: 12, kana: true, romaji: false, detailed: false, autoTranslate: false, selectionMode: 'direct' });
+  const directions = ['ja-en', 'ja-zh', 'en-ja', 'en-zh', 'zh-ja', 'zh-en'];
+  const defaults = Object.freeze({ fontSize: 12, kana: true, romaji: false, detailed: false, translationDirections: Object.freeze([]), selectionMode: 'direct' });
   function normalize(value) {
     const data = value || {};
     return {
@@ -9,7 +10,8 @@
       kana: typeof data.kana === 'boolean' ? data.kana : defaults.kana,
       romaji: typeof data.romaji === 'boolean' ? data.romaji : defaults.romaji,
       detailed: data.detailed === true,
-      autoTranslate: data.autoTranslate === true,
+      translationDirections: Array.isArray(data.translationDirections)
+        ? directions.filter(direction => data.translationDirections.includes(direction)) : defaults.translationDirections,
       selectionMode: ['icon', 'direct', 'off'].includes(data.selectionMode)
         ? data.selectionMode : data.selectionToolbar === true ? 'icon' : defaults.selectionMode
     };

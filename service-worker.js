@@ -10,7 +10,7 @@
 const CACHE_PREFIX = 'fudoki-cache';
 // 发版必改：每次发布静态资源变更时递增版本号（v1 → v2 → …），
 // activate 阶段会自动清理所有旧版本缓存。
-const CACHE_VERSION = 'v15';
+const CACHE_VERSION = 'v16';
 const CACHE_NAME = `${CACHE_PREFIX}-${CACHE_VERSION}`;
 
 // Resolve fallback HTML relative to SW scope
@@ -44,7 +44,15 @@ self.addEventListener('fetch', (event) => {
     const url = new URL(req.url);
     
     // Ignore chrome-extension, chrome://, and other special protocols
-    if (url.protocol !== 'http:' && url.protocol !== 'https:') return;
+    if (url.origin !== self.location.origin) return;
+    const modelRoot = new URL('static/libs/bergamot/', self.registration.scope);
+    if (url.href.startsWith(modelRoot.href)) {
+      if (req.headers.get('X-Fudoki-Model-Install') === '1') return;
+      const weights = url.href.startsWith(new URL('assets/v1/', modelRoot).href);
+      event.respondWith(caches.match(req, { cacheName: 'fudoki-bergamot-v1' }).then(response =>
+        response || (weights ? new Response('', { status: 404 }) : cacheFirst(req))));
+      return;
+    }
   } catch (error) {
     // Invalid URL, ignore
     return;

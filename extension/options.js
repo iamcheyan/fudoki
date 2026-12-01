@@ -3,30 +3,11 @@
   const { key, min, max, defaults, normalize } = globalThis.FudokiCardPreferences;
   const buttons = [...document.querySelectorAll('[data-option]')];
   const selectionModes = [...document.querySelectorAll('[data-selection-mode]')];
+  const directions = [...document.querySelectorAll('[data-translation-direction]')];
   const size = document.querySelector('#size');
   const smaller = document.querySelector('#smaller'), larger = document.querySelector('#larger');
   const status = document.querySelector('#status');
-  const translationPermission = document.querySelector('#translation-permission');
-  const translationStatus = document.querySelector('#translation-status');
-  const translateOrigin = 'https://translate.googleapis.com/*';
-  let state = defaults, busy = true, revision = 0, translationEnabled = false;
-  async function updateTranslationPermission() {
-    translationEnabled = await api.permissions.contains({ origins:[translateOrigin] }).catch(() => false);
-    translationPermission.textContent = translationEnabled ? 'オンライン翻訳を無効にする' : '翻訳を有効にする';
-    translationStatus.textContent = translationEnabled ? '有効です。設定に応じて選択テキストを翻訳します。' : '無効です。日英の辞書検索はオフラインで使えます。';
-  }
-  translationPermission.addEventListener('click', async () => {
-    translationPermission.disabled = true;
-    try {
-      if (translationEnabled) await api.permissions.remove({ origins:[translateOrigin] });
-      else if (!await api.permissions.request({ origins:[translateOrigin] })) translationStatus.textContent = '権限が許可されませんでした。';
-      await updateTranslationPermission();
-    } catch { translationStatus.textContent = '権限を変更できませんでした。'; }
-    finally { translationPermission.disabled = false; }
-  });
-  api.permissions.onAdded.addListener(updateTranslationPermission);
-  api.permissions.onRemoved.addListener(updateTranslationPermission);
-  void updateTranslationPermission();
+  let state = defaults, busy = true, revision = 0;
   function render() {
     size.textContent = `${state.fontSize} pt`;
     smaller.disabled = busy || state.fontSize <= min;
@@ -34,6 +15,10 @@
     for (const button of buttons) {
       button.disabled = busy;
       button.setAttribute('aria-checked', String(state[button.dataset.option]));
+    }
+    for (const button of directions) {
+      button.disabled = busy;
+      button.setAttribute('aria-checked', String(state.translationDirections.includes(button.dataset.translationDirection)));
     }
     for (const button of selectionModes) {
       button.disabled = busy;
@@ -73,15 +58,13 @@
   smaller.addEventListener('click', () => save({ fontSize: state.fontSize - 1 }));
   larger.addEventListener('click', () => save({ fontSize: state.fontSize + 1 }));
   for (const button of buttons) button.addEventListener('click', () => {
-    const option = button.dataset.option, enabled = !state[option];
-    if (option === 'autoTranslate' && enabled) {
-      button.disabled = true;
-      api.permissions.request({ origins:[translateOrigin] }).then(granted => {
-        if (!granted) { translationStatus.textContent = 'オンライン翻訳の権限が許可されませんでした。'; return; }
-        return save({ autoTranslate:true });
-      }).catch(() => { translationStatus.textContent = 'オンライン翻訳の権限を取得できませんでした。'; })
-        .finally(() => { if (!busy) render(); });
-    } else save({ [option]:enabled });
+    const option = button.dataset.option;
+    save({ [option]:!state[option] });
+  });
+  for (const button of directions) button.addEventListener('click', () => {
+    const direction = button.dataset.translationDirection;
+    const enabled = state.translationDirections;
+    save({ translationDirections: enabled.includes(direction) ? enabled.filter(item => item !== direction) : [...enabled, direction] });
   });
   for (const button of selectionModes) button.addEventListener('click', () => {
     if (button.dataset.selectionMode !== state.selectionMode) save({ selectionMode: button.dataset.selectionMode });

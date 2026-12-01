@@ -4,6 +4,12 @@
   const api = globalThis.browser ?? globalThis.chrome;
   const key = 'fudoki:sites', blockedKey = 'fudoki:blockedSites', site = `${location.protocol}//${location.hostname}/*`;
   const preferences = globalThis.FudokiCardPreferences;
+  const phrasebook = globalThis.FudokiOfflineTranslation;
+  const translationTargets = {
+    ja: { label:'日本語', button:'日訳', lang:'ja' },
+    en: { label:'英語', button:'英訳', lang:'en' },
+    zh: { label:'中国語', button:'中訳', lang:'zh-Hans' }
+  };
   let display = preferences.defaults, preferencesChanged = false, renderReading, closeDetails;
   let enabled = false, changed = false, blockedChanged = false, sitePatterns = [], blockedSites = [], host, toolbarHost, timer, placeCard, placeToolbar, lastReading;
   function close() { host?.remove(); toolbarHost?.remove(); host = null; toolbarHost = null; placeCard = null; placeToolbar = null; renderReading = null; closeDetails = null; }
@@ -47,8 +53,10 @@
     .card-header{cursor:grab;touch-action:none;user-select:none}
     .card-header.is-dragging{cursor:grabbing}
     [hidden]{display:none!important}
-    .translation:not(:empty){border-top:1px solid color-mix(in srgb,var(--rule) 65%,transparent);margin-top:8px;padding:8px 0 0}
-    .auto-translation .translate-actions{display:none}
+    .translation:not(:empty){border-top:1px solid var(--rule);margin-top:8px;padding-top:8px;white-space:pre-wrap}
+    .translation-label{color:var(--muted);font-size:.82em;font-weight:650}
+    .translate-actions{display:flex;gap:2px;margin-inline-end:auto}
+    .translate-actions button{width:auto;padding-inline:6px;font:600 .72em/1 system-ui,sans-serif;white-space:nowrap}
     .lookup-section{border-top:1px solid var(--rule);margin-top:8px;padding:6px 0 0}
     .lookup-heading{display:flex;align-items:baseline;gap:8px;font-size:.82em;font-weight:650;color:var(--muted)}
     .lookup-heading .lookup-status{flex:1;min-width:0;margin:0;font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -66,11 +74,6 @@
     .lookup-source{margin-top:5px;font-weight:600}
     .lookup-pos{display:flex;gap:4px;flex-wrap:wrap;margin:4px 0}
     .lookup-pos span{font-size:.72em;border-radius:999px;padding:1px 6px;background:var(--button);color:var(--muted)}
-    .translation{padding:6px 10px 10px;white-space:pre-wrap;overflow-wrap:anywhere}
-    .translation:empty{display:none}.translation a{color:inherit;text-decoration:underline}.translate-actions{display:flex;gap:6px;padding:6px 10px 8px;flex-wrap:wrap}
-    .translate-actions:empty{display:none}
-    .translate-actions{padding:0}
-    header .translate-actions{margin-inline-end:auto}
     .word-group{display:inline-flex;max-width:100%;flex-direction:column;align-items:center;vertical-align:bottom;margin:0 1px}
     .word-annotations{display:flex;flex-wrap:wrap;justify-content:center;gap:0 .3em;min-height:1.1em;color:var(--muted);font-size:.68em;line-height:1.2;white-space:nowrap}
     .word-annotations:empty{display:none}
@@ -298,7 +301,6 @@
     const latinCount = (text.match(/[\p{Script=Latin}]/gu) || []).length;
     const hasJapanese = kanaCount + kanjiCount > 0;
     const language = kanaCount || kanjiCount >= latinCount ? 'ja' : 'en';
-    const isMixed = hasJapanese && latinCount > 0;
     close();
     const range = selection.getRangeAt(0).cloneRange();
     const card = host = element('div'); card.id = 'fudoki-selection-card';
@@ -325,34 +327,31 @@
     tokenDetail.setAttribute('role','dialog'); tokenDetail.setAttribute('aria-label','単語の詳細');
     tokenDetail.tabIndex = -1;
     reading.append(words);
-    const translationSection = element('section'); translationSection.className = 'translation-section';
-    const translateTargets = [hasJapanese ? 'en' : 'ja'];
-    const translated = element('div'); translated.className = 'translation'; translated.lang = translateTargets[0];
-    const translateActions = element('div'); translateActions.className = 'translate-actions';
-    let translationBusy = false, translatedKey = '';
-    async function translateSelection(target) {
-      const key = `${target}\u0000${text}`;
-      if (translationBusy || translatedKey === key) return;
-      translationBusy = true; translated.textContent = '翻訳しています…'; status.textContent = '';
-      placeCard?.();
-      try {
-        const result = await api.runtime.sendMessage({ type:'fudoki:translate', text, source:isMixed ? 'auto' : language, target });
-        if (!result?.ok) throw new Error(result?.error || '翻訳に失敗しました。');
-        translatedKey = key; translated.lang = target; translated.textContent = result.translation;
-      } catch (error) {
-        translated.replaceChildren();
-        status.textContent = error?.message || 'オンライン翻訳に失敗しました。';
-        const fallback = element('a', 'Google 翻訳で開く');
-        fallback.href = `https://translate.google.com/#${isMixed ? 'auto' : language}/${target}/${encodeURIComponent(text)}`;
-        fallback.target = '_blank'; fallback.rel = 'noopener noreferrer';
-        translated.append(fallback);
-      } finally { translationBusy = false; placeCard?.(); }
-    }
+    const translated = element('div', '', 'translation');
+    translated.lang = 'ja'; translated.setAttribute('role', 'status');
+    const translateActions = element('div', '', 'translate-actions'); translateActions.hidden = true;
+    // Use phrasebook detection for translation only; keep dictionary analysis unchanged.
+    const source = text.length <= 12000 ? phrasebook?.detect(text) : null;
     const translateButtons = [];
-    for (const target of translateTargets) {
-      const button = iconButton(target === 'en' ? (isMixed ? '全文を英語に翻訳' : '英語に翻訳') : '日本語に翻訳', 'M3 5h11M8.5 3v2m4 0c0 5-4 9-8 11m1-8c1 3 4 6 7 7m1 5 4-9 4 9m-6.5-3h5');
-      button.addEventListener('click', event => { if (event.isTrusted && !button.disabled) void translateSelection(target); });
-      translateButtons.push(button); translateActions.append(button);
+    let translatedDirection;
+    if (source) for (const target of phrasebook.LANGS) {
+      if (source === target) continue;
+      const direction = `${source}-${target}`;
+      const { label, button: caption, lang } = translationTargets[target];
+      const button = element('button', caption); button.type = 'button'; button.hidden = true;
+      button.title = `オフラインで${label}に翻訳`;
+      button.setAttribute('aria-label', button.title); button.lang = 'ja';
+      button.addEventListener('click', event => {
+        if (!event.isTrusted || host !== card || !display.translationDirections.includes(direction)) return;
+        const result = phrasebook.translate(text, { target, sources:[source] });
+        const heading = element('div', `オフライン翻訳 · ${translationTargets[source].label} → ${label}`, 'translation-label');
+        const value = element('div', result.ok ? result.translation : 'この文はオフラインのフレーズ集に収録されていません。');
+        if (result.ok) value.lang = lang;
+        translatedDirection = direction;
+        translated.replaceChildren(heading, value);
+        placeCard?.();
+      });
+      translateButtons.push({ button, direction }); translateActions.append(button);
     }
     const lookupSection = element('section'); lookupSection.className = 'lookup-section'; lookupSection.hidden = language !== 'en';
     const lookupHeading = element('div'); lookupHeading.className = 'lookup-heading';
@@ -360,7 +359,6 @@
     lookupHeading.append(element('span', '英語の辞書'), lookupStatus, element('span', 'offline'));
     const lookupResults = element('ol'); lookupResults.className = 'lookup-results';
     lookupSection.append(lookupHeading, lookupResults);
-    translationSection.append(translated);
     const renderLookup = (data) => {
       lookupResults.replaceChildren();
       if (!data?.entries?.length) { lookupStatus.textContent = '一致する英語の単語が見つかりませんでした。'; return; }
@@ -431,7 +429,7 @@
     }, 'お気に入りを保存できませんでした。', { closeAfter: false });
     header.className = 'card-header';
     header.append(translateActions,notebook,save,dismiss);
-    reading.append(lookupSection,translationSection,analysisError,status);
+    reading.append(lookupSection,translated,analysisError,status);
     article.append(header,reading); shadow.append(article,tokenDetail);
     document.documentElement.append(card);
     let drag, pinned;
@@ -541,12 +539,14 @@
     }
     renderReading = () => {
       article.style.setProperty('--card-size', `${display.fontSize}pt`);
-      const translateAutomatically = display.autoTranslate && hasJapanese;
-      article.classList.toggle('auto-translation', translateAutomatically);
-      translateButtons.forEach(button => { button.hidden = translateAutomatically; });
+      for (const { button, direction } of translateButtons) button.hidden = !display.translationDirections.includes(direction);
+      translateActions.hidden = translateButtons.every(({ button }) => button.hidden);
+      if (translatedDirection && !display.translationDirections.includes(translatedDirection)) {
+        translatedDirection = undefined;
+        translated.replaceChildren();
+      }
       if (tokens) { clearWord(); populate(words, text, tokens, showWord); }
       placeCard?.();
-      if (translateAutomatically) void translateSelection(translateTargets[0]);
     };
     renderReading();
     function showAnalysisError(message) {

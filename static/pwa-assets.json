@@ -1,5 +1,5 @@
 {
-  "version": "v15",
+  "version": "v16",
   "assets": [
     "index.html",
     "app.html",
@@ -31,6 +31,10 @@
     "static/js/tts.js",
     "static/js/i18n.js",
     "static/js/offline-translation.js",
+    "static/libs/bergamot/install.mjs",
+    "static/libs/bergamot/assets-lock.json",
+    "static/libs/bergamot/translator.mjs",
+    "static/libs/bergamot/translator.worker.js",
     "static/js/dictionary.js",
     "static/js/ui-utils.js",
     "static/js/mobile-ux.js",

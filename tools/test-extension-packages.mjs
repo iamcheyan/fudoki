@@ -16,7 +16,14 @@ for (const browser of ['chrome', 'edge', 'firefox', 'safari']) {
     assert.equal(manifest.manifest_version, 3);
     assert.equal(manifest.version, version);
     assert.equal(manifest.host_permissions, undefined, 'no websites preauthorized');
-    assert.deepEqual(manifest.optional_host_permissions, ['http://*/*', 'https://*/*', 'https://translate.googleapis.com/*']);
+    assert.deepEqual(manifest.optional_host_permissions, ['http://*/*', 'https://*/*']);
+    assert.doesNotMatch(manifest.content_security_policy.extension_pages, /translate\.googleapis/);
+    assert.ok(files.has('static/js/offline-translation.js'));
+    const bundled = files.has('static/libs/bergamot/assets/v1/bergamot-translator.wasm');
+    assert.equal(manifest.content_security_policy.extension_pages.includes('wasm-unsafe-eval'), bundled);
+    if (bundled) {
+      for (const pair of ['jaen', 'enja', 'zhen', 'enzh']) assert.ok(files.has(`static/libs/bergamot/assets/v1/model.${pair}.intgemm.alphas.bin.gz`));
+    }
     assert.equal(manifest.commands?.['open-wordbook']?.suggested_key?.default, 'Ctrl+Shift+Y');
     const usesScripts = browser === 'firefox' || browser === 'safari';
     if (usesScripts) {
