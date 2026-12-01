@@ -29,7 +29,7 @@ try {
     if (/^https?:/.test(request.url()) && new URL(request.url()).origin !== origin) external.push(request.url());
   });
   const page = await context.newPage();
-  await page.goto(`${origin}/index.html`);
+  await page.goto(`${origin}/app.html`);
   const [dictionary] = await Promise.all([
     context.waitForEvent('page'), page.locator('a[data-i18n="navDictionary"]').first().click()
   ]);

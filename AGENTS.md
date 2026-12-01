@@ -5,8 +5,7 @@
 ## 一、这是什么 / 架构
 
 **fudoki (フドキ)** = 日语"结构可视化"Web 工具：**文本分词分析（词性色点/假名/罗马音）
-+ Web Speech API 语音朗读 + JMdict 词典 + 多文档管理**。纯前端 PWA，**纯本地运行**
-（2026-08-15 起 Firebase 登录/云同步已整体移除，文档仅存 localStorage）。
++ Web Speech API 语音朗读 + JMdict 词典 + 多文档管理**。纯前端 PWA，**本地优先**。浏览器工作区沿用 localStorage；可选 Google 登录与手动 GitHub 加密同步互相独立。
 
 在线版 https://fudoki.iamcheyan.com （GitHub Pages，CNAME）。MIT 协议（fork 自
 dethan3 的项目）。
@@ -22,8 +21,8 @@ dethan3 的项目）。
     （软键盘视口/下拉刷新/滑动切文档/安装 FAB）
   - `static/libs/`：kuromoji.js、easymde（**已打补丁：Font Awesome 走本地
     `static/libs/font-awesome/`，不再请求 maxcdn**）、dict/（词典分片，大 zip 已出库）
-  - `service-worker.js`（**CACHE_VERSION v14**；注册是按需的——设置弹窗"离线下载"触发）
-    + `static/pwa-assets.json`（离线包清单 v14，包含共享设计令牌）+ `manifest.json`
+  - `service-worker.js`（注册按需；基础离线包和可选模型包独立管理）
+    + `static/pwa-assets.json` + `manifest.json`。模型另见 `docs/OFFLINE_TRANSLATION_MODEL_EVALUATION.md`。
 - 词性 UI 约定：**色点 + 38% 透明度同色下划线**（`<span class="pos-dot pos-noun">`，
   pill 加 `pos-*` class）。emoji（🟢🔵🟠🟣🔴🟡）**只允许出现在注释/文档语义说明里，
   一律不进 UI**。
@@ -65,7 +64,7 @@ python3 -m http.server 8000        # http://localhost:8000（宣传页）
 
 ## 四、红线 / 已知遗留
 
-- **本地优先原则**：访客文章与分析仍不依赖网络；在线 Google 登录只在 `login.html` 明确点击后加载，当前阶段不自动同步原文。不要引入外网 CDN（含字体、图标）。新资源先进
+- **本地优先原则**：访客文章与分析仍不依赖网络；Google SDK 只在明确发起登录或恢复当前标签页账号会话时加载；同步只在手动确认后上传密文。不要给离线工作区引入外网 CDN（含字体、图标）。新资源先进
   `static/libs/` 并加入 `static/pwa-assets.json`，再 bump `service-worker.js`
   CACHE_VERSION。
 - main-js.js 单 IIFE：改动后必须 `node --check` + E2E（重复 ID 扫描

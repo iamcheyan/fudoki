@@ -1,4 +1,10 @@
 (() => {
+  // Preserve old article, list and cache-maintenance links without making the home page a redirect.
+  const params = new URLSearchParams(location.search);
+  if (['doc', 'view', 'clear', 'read'].some(key => params.has(key))) {
+    location.replace(`app.html${location.search}${location.hash}`);
+    return;
+  }
   const translations = {
     zh: {
       features: '功能', downloads: '扩展下载', openWorkspace: '打开工作区', login: '登录 / 用户中心', eyebrow: '日本語の風土を記す', heroTitle: '让日语的结构显形。', heroAccent: '读懂每一个词。', heroLede: 'Fudoki 把文章拆成读音、词性与节奏，让你在自己的浏览器里阅读、编辑、朗读和复习。', tryLocal: '直接开始使用', getExtension: '获取浏览器扩展', heroNote: '无需注册。文章默认只保存在本地。', featuresTitle: '一个安静、可掌控的学习工作区', featuresLede: '把分析、词典和朗读放在同一条阅读路径上，不让你的文章离开浏览器。', featureAnalysis: '结构化分析', featureAnalysisBody: 'Kuromoji 分词、假名、罗马音与词性标记，帮助你看见句子的骨架。', featureOffline: '离线优先', featureOfflineBody: '下载 PWA 资源包后，文章、词典和朗读仍能在没有网络时工作。', featureExtension: '随处查词', featureExtensionBody: '在网页中选中文字，用浏览器扩展打开同一套离线词典与单词本。', downloadsTitle: '把 Fudoki 带到阅读现场', downloadsLede: '以下链接指向已发布的 v0.1.20 构建产物。安装包是未签名的开发包，扩展商店版本尚未发布。', downloadFootnote: '也可以在本地运行 npm run package:extension，产物会写入 dist/。', accountTitle: '登录是可选的，不是使用门槛', accountLede: '不登录时，Fudoki 完全离线可用。登录入口已保留，后续同步只会在你明确开启后处理。', loginNow: '前往登录 / 用户中心'

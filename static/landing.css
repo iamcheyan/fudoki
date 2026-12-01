@@ -17,6 +17,8 @@ a { color: inherit; }
 .eyebrow { margin: 0 0 16px; color: var(--fd-accent); font: 650 11px/1.2 var(--fd-font-ui); letter-spacing: .14em; }
 .hero-copy h1 { max-width: 680px; margin: 0; font-size: clamp(44px, 7vw, 86px); line-height: .98; letter-spacing: -.075em; font-weight: 760; }
 .hero-copy h1 em { display: block; margin-top: 10px; color: var(--fd-accent); font-style: normal; }
+:lang(zh) .hero-copy h1, :lang(ja) .hero-copy h1 { font-size: clamp(36px, min(9.9vw, 5.1vw + 6px), 66px); line-height: 1.13; letter-spacing: -.045em; text-wrap: balance; }
+.landing-brand img { padding: 3px; border-radius: 5px; background: var(--fd-brand-bar); }
 .hero-lede { max-width: 520px; margin: 28px 0 0; color: var(--fd-text-2); font-size: 17px; line-height: 1.8; }
 .hero-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 32px; }
 .landing-button { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 10px 16px; border-radius: 7px; font-size: 13px; font-weight: 700; text-decoration: none; }
