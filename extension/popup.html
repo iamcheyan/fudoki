@@ -1,22 +1,22 @@
 <!doctype html>
 <html lang="ja">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Fudoki</title><script src="../static/theme-bootstrap.js"></script><link rel="stylesheet" href="../static/design-tokens.css"><link rel="stylesheet" href="extension-ui.css"><link rel="stylesheet" href="popup.css"></head>
-<body>
-  <header class="masthead masthead-inner"><img src="../static/icons/icon-192x192.png" alt=""><div><h1>Fudoki</h1><p>ウェブで日本語を読むためのツール</p></div></header>
-  <main>
+<body class="extension-utility extension-popup">
+  <header class="masthead"><div class="masthead-inner"><div class="utility-brand"><img src="../static/logo.svg" width="32" height="32" alt=""><div><h1 class="masthead-brand">Fudoki</h1><p>ウェブで日本語を読むためのツール</p></div></div></div></header>
+  <main class="utility-main">
   <nav class="dictionary-link" aria-label="学習ツール"><a href="dictionary.html" target="_blank" rel="noopener">オフライン辞書を開く</a><a href="dictionary.html#wordbook" target="_blank" rel="noopener">単語帳を開く</a></nav>
-  <section aria-labelledby="site-heading">
+  <section class="utility-panel" aria-labelledby="site-heading">
     <h2 id="site-heading">選択テキストの解析</h2>
     <p>日本語・英語を選ぶと、表示設定に応じてカードを開きます。手動で開くときは右クリックメニューの「Fudoki：選択テキストを調べる」を選びます。</p>
-    <label class="site-toggle"><span>このサイトの自動表示</span><button id="site" type="button" role="switch" aria-label="このサイトの自動表示" aria-checked="false" disabled><span></span></button></label>
-    <div class="global-auto"><label for="all-sites-mode">すべてのサイトでの動作</label><select id="all-sites-mode" disabled><option value="off">表示しない</option><option value="direct">選択したら直接表示</option><option value="icon">選択したらアイコンを表示</option></select><p id="all-status" role="status"></p></div>
+    <div class="site-toggle"><span id="site-label">このサイトの自動表示</span><button id="site" type="button" role="switch" aria-labelledby="site-label" aria-checked="false" disabled><span></span></button></div>
+    <div class="global-auto"><label for="all-sites-mode">すべてのサイトでの動作</label><div class="mode-field"><select id="all-sites-mode" disabled><option value="off">表示しない</option><option value="direct">選択したら直接表示</option><option value="icon">選択したらアイコンを表示</option></select></div><p id="all-status" role="status"></p></div>
     <p id="status" role="status"></p>
   </section>
-  <section aria-labelledby="library-heading">
-    <div class="bar"><h2 id="library-heading">最近保存した記事</h2><a href="../index.html?view=list" target="_blank" rel="noopener">記事一覧を開く</a></div>
+  <section class="utility-panel" aria-labelledby="library-heading">
+    <div class="utility-row bar"><h2 id="library-heading">最近保存した記事</h2><a href="../index.html?view=list" target="_blank" rel="noopener">記事一覧を開く</a></div>
     <ul id="recent"></ul><p id="empty" hidden>保存した記事はありません。ウェブページで日本語を選択して保存できます。</p>
   </section>
-  <footer class="bar"><a href="options.html" target="_blank" rel="noopener">表示設定</a><a href="sync.html" target="_blank" rel="noopener">GitHub 双方向同期</a></footer>
+  <footer class="utility-row bar"><a href="options.html" target="_blank" rel="noopener">表示設定</a><a href="sync.html" target="_blank" rel="noopener">GitHub 双方向同期</a></footer>
   </main>
   <script src="popup.js"></script>
 </body>

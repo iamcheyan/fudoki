@@ -2,24 +2,8 @@ import { normalizeBook, reviewWord, validateImport } from '../static/js/wordbook
 import { conjugateEntry } from './verb-grammar.mjs';
 
 const $ = id => document.getElementById(id);
-const themeToggle = $('dictionary-theme-toggle');
-function currentTheme() {
-  const saved = localStorage.getItem('fudoki:theme');
-  return saved === 'dark' || saved === 'light' ? saved : matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-}
-function applyDictionaryTheme(theme = currentTheme()) {
-  document.documentElement.dataset.theme = theme;
-  if (themeToggle) themeToggle.setAttribute('aria-label', theme === 'dark' ? 'ライトテーマに切り替える' : 'ダークテーマに切り替える');
-}
-applyDictionaryTheme();
-themeToggle?.addEventListener('click', () => {
-  const next = currentTheme() === 'dark' ? 'light' : 'dark';
-  localStorage.setItem('fudoki:theme', next);
-  applyDictionaryTheme(next);
-});
-window.addEventListener('storage', event => { if (event.key === 'fudoki:theme') applyDictionaryTheme(); });
 const form = $('lookup'), input = $('query'), status = $('status'), list = $('results'), more = $('more');
-const modes = [...form.querySelectorAll('[data-mode]')];
+const modes = [...document.querySelectorAll('#lookup [data-mode]')];
 const params = new URLSearchParams(location.search);
 let mode = modes.some(b => b.dataset.mode === params.get('lang')) ? params.get('lang') : 'auto';
 const isWeb = /^https?:$/.test(location.protocol);
@@ -231,9 +215,16 @@ function refreshSavedButtons() {
 }
 function updateBookSummary() {
   const now = Date.now(), words = book.words;
+  const due = words.filter(word => word.dueAt <= now).length;
   $('book-count').textContent = String(words.length);
+  const reviewCount = $('fdReviewCount');
+  if (reviewCount) {
+    reviewCount.textContent = String(due);
+    reviewCount.closest('a').setAttribute('aria-label', `${barCopy().review}: ${due}`);
+  }
+  if (!wordbookView) return;
   $('total-words').textContent = String(words.length);
-  $('due-words').textContent = String(words.filter(word => word.dueAt <= now).length);
+  $('due-words').textContent = String(due);
   $('learned-words').textContent = String(words.filter(word => word.reviews >= 3).length);
 }
 function wordMatches(word, query) {
@@ -275,6 +266,7 @@ function showView(name) {
   wordbookView.hidden = name !== 'wordbook';
   reviewView.hidden = name !== 'review';
   dictionaryNav.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.view === name)));
+  revealCurrentTab();
   if (name === 'wordbook') renderBook();
   document.querySelector('footer').hidden = name !== 'search';
 }
@@ -288,14 +280,21 @@ function navigate(name) {
   if (name === 'review') void startReview();
   window.scrollTo(0, 0);
 }
-dictionaryNav.forEach(button => button.addEventListener('click', () => navigate(button.dataset.view)));
-window.addEventListener('hashchange', () => {
-  const name = viewFromHash();
-  showView(name);
-  if (name === 'review' && !activeReview) void startReview();
-  window.scrollTo(0, 0);
-});
-list.addEventListener('click', async event => {
+function bindNavigation() {
+  dictionaryNav.forEach(button => button.addEventListener('click', () => navigate(button.dataset.view)));
+  document.querySelector('.bar-streak')?.addEventListener('click', event => {
+    if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    navigate('review');
+  });
+  window.addEventListener('hashchange', () => {
+    const name = viewFromHash();
+    showView(name);
+    if (name === 'review' && !activeReview) void startReview();
+    window.scrollTo(0, 0);
+  });
+}
+list?.addEventListener('click', async event => {
   const button = event.target.closest('[data-action="save"]');
   if (!button || button.disabled) return;
   const row = button.closest('[data-entry]'), entry = row?._entry;
@@ -306,7 +305,7 @@ list.addEventListener('click', async event => {
   try { await writeBook(); button.disabled = true; button.textContent = '登録済み'; button.setAttribute('aria-label', '単語帳に登録済み'); bookStatus.textContent = `${entry[1][0] || entry[2][0]}を単語帳に追加しました。`; }
   catch { status.textContent = '単語帳に保存できませんでした。空き容量を確認してください。'; }
 });
-bookList.addEventListener('click', async event => {
+bookList?.addEventListener('click', async event => {
   const button = event.target.closest('[data-action]');
   if (!button) return;
   const row = button.closest('[data-saved-id]'), id = row?.dataset.savedId;
@@ -322,21 +321,21 @@ bookList.addEventListener('click', async event => {
     await writeBook(); renderBook(); bookStatus.textContent = 'メモとタグを保存しました。';
   }
 });
-$('book-filter').addEventListener('input', renderBook);
+$('book-filter')?.addEventListener('input', renderBook);
 document.querySelectorAll('[data-book-filter]').forEach(button => button.addEventListener('click', () => {
   bookFilter = button.dataset.bookFilter;
   document.querySelectorAll('[data-book-filter]').forEach(item => item.setAttribute('aria-pressed', String(item === button)));
   renderBook();
 }));
-$('export-book').addEventListener('click', () => {
+$('export-book')?.addEventListener('click', () => {
   const data = JSON.stringify({ app: 'Fudoki', wordbookVersion: 1, exportedAt: new Date().toISOString(), words: book.words }, null, 2);
   const url = URL.createObjectURL(new Blob([data], { type: 'application/json;charset=utf-8' }));
   const anchor = element('a'); anchor.href = url; anchor.download = `fudoki-wordbook-${new Date().toISOString().slice(0, 10)}.json`; anchor.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
   bookStatus.textContent = '単語帳を書き出しました。';
 });
-$('import-book-button').addEventListener('click', () => $('import-book').click());
-$('import-book').addEventListener('change', async event => {
+$('import-book-button')?.addEventListener('click', () => $('import-book').click());
+$('import-book')?.addEventListener('change', async event => {
   const file = event.target.files?.[0]; if (!file) return;
   try {
     if (file.size > 10_000_000) throw new Error('ファイルが大きすぎます。');
@@ -380,49 +379,154 @@ async function startReview() {
   }
   renderReview();
 }
-$('start-review').addEventListener('click', () => navigate('review'));
-$('end-review').addEventListener('click', () => {
+$('start-review')?.addEventListener('click', () => navigate('review'));
+$('end-review')?.addEventListener('click', () => {
   reviewQueue = []; activeReview = null; $('review').hidden = true;
   navigate('wordbook');
   $('start-review').focus({ preventScroll: true });
 });
-$('show-answer').addEventListener('click', () => {
+$('show-answer')?.addEventListener('click', () => {
   const word = activeReview; if (!word) return;
   const answer = $('review-answer'); answer.replaceChildren();
   if (word.entry[4].length) answer.append(senses('中文释义', 'zh-Hans', word.entry[4], true));
   if (word.entry[3].length) answer.append(senses('English definitions', 'en', word.entry[3]));
   $('show-answer').hidden = true; answer.hidden = false; $('review-ratings').hidden = false;
 });
-$('review-ratings').addEventListener('click', async event => {
+$('review-ratings')?.addEventListener('click', async event => {
   const button = event.target.closest('[data-rating]'); if (!button || !activeReview) return;
   book = await readBook();
   const index = book.words.findIndex(word => word.id === activeReview.id);
   if (index >= 0) book.words[index] = reviewWord(book.words[index], button.dataset.rating);
   await writeBook(); reviewIndex++; renderReview();
 });
-window.addEventListener('storage', event => {
-  if (event.key === BOOK_KEY) readBook().then(value => { book = value; updateBookSummary(); if (!wordbookView.hidden) renderBook(); });
-});
-$('start-review').disabled = false;
-readBook().then(value => { book = value; updateBookSummary(); if (!wordbookView.hidden) renderBook(); }).catch(() => { bookStatus.textContent = '単語帳を読み込めませんでした。'; });
+async function refreshBook() {
+  book = await readBook();
+  if (wordbookView && !wordbookView.hidden) renderBook();
+  else updateBookSummary();
+}
 
 function updateMode() {
   modes.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.mode === mode)));
 }
-updateMode();
-form.addEventListener('submit', event => { event.preventDefault(); lookup(); });
-input.addEventListener('input', event => {
-  if (event.isComposing) return;
-  clearTimeout(timer); generation++; more.hidden = true;
-  if (!input.value.trim()) { list.removeAttribute('aria-busy'); clearResults(); return; }
-  timer = setTimeout(() => lookup(), 160);
-});
-input.addEventListener('compositionend', () => { clearTimeout(timer); timer = setTimeout(() => lookup(), 160); });
-modes.forEach(button => button.addEventListener('click', () => { mode = button.dataset.mode; updateMode(); lookup(); }));
-more.addEventListener('click', () => lookup(true));
-call('meta').then(applyMetadata).catch(() => {});
-input.value = (params.get('q') || '').slice(0, 80);
-const initialView = viewFromHash();
-showView(initialView);
-if (initialView === 'review') void startReview();
-lookup();
+function initDictionary() {
+  bindNavigation();
+  updateMode();
+  form.addEventListener('submit', event => { event.preventDefault(); lookup(); });
+  input.addEventListener('input', event => {
+    if (event.isComposing) return;
+    clearTimeout(timer); generation++; more.hidden = true;
+    if (!input.value.trim()) { list.removeAttribute('aria-busy'); clearResults(); return; }
+    timer = setTimeout(() => lookup(), 160);
+  });
+  input.addEventListener('compositionend', () => { clearTimeout(timer); timer = setTimeout(() => lookup(), 160); });
+  modes.forEach(button => button.addEventListener('click', () => { mode = button.dataset.mode; updateMode(); lookup(); }));
+  more.addEventListener('click', () => lookup(true));
+  call('meta').then(applyMetadata).catch(() => {});
+  input.value = (params.get('q') || '').slice(0, 80);
+  const initialView = viewFromHash();
+  showView(initialView);
+  if (initialView === 'review') void startReview();
+  lookup();
+}
+
+// Use the homepage's preferences but leave dictionary content and search modes independent.
+const barStrings = {
+  ja: { display: '表示', translation: '翻訳', home: 'ホーム', articles: '記事', dictionary: '辞書', wordbook: '単語帳', review: '復習', download: '拡張機能を入手', account: 'ログイン / アカウント', nav: '主要ナビゲーション', light: 'ライトテーマに切り替える', dark: 'ダークテーマに切り替える' },
+  zh: { display: '显示', translation: '翻译', home: '首页', articles: '文章', dictionary: '词典', wordbook: '单词本', review: '复习', download: '获取浏览器扩展', account: '登录 / 用户中心', nav: '主要导航', light: '切换到浅色主题', dark: '切换到深色主题' },
+  en: { display: 'Language', translation: 'Translate', home: 'Home', articles: 'Library', dictionary: 'Dictionary', wordbook: 'Wordbook', review: 'Review', download: 'Get the extension', account: 'Log in / Account', nav: 'Primary navigation', light: 'Switch to light theme', dark: 'Switch to dark theme' }
+};
+const languages = [{ value: 'ja', label: '日本語' }, { value: 'zh', label: '中文' }, { value: 'en', label: 'English' }];
+function preference(key) {
+  try { return localStorage.getItem(key); } catch { return null; }
+}
+function savePreference(key, value) {
+  try { localStorage.setItem(key, value); } catch { /* The control still updates for this page. */ }
+}
+function displayLanguage() {
+  return [preference('fudoki:lang'), preference('fudoki:landingLang')].find(value => Object.hasOwn(barStrings, value)) || 'ja';
+}
+let barLanguage = displayLanguage();
+const barCopy = () => barStrings[barLanguage];
+const bar = document.querySelector('body > .product-bar');
+const tabStrip = bar.querySelector('.product-links');
+function revealCurrentTab() {
+  const current = tabStrip.querySelector('[aria-pressed="true"], [aria-current="location"]');
+  if (!current) return;
+  const tab = current.getBoundingClientRect(), strip = tabStrip.getBoundingClientRect();
+  if (tab.right > strip.right) tabStrip.scrollLeft += Math.ceil(tab.right - strip.right);
+  else if (tab.left < strip.left) tabStrip.scrollLeft -= Math.ceil(strip.left - tab.left);
+}
+function currentTheme() {
+  const saved = preference('fudoki:theme');
+  return saved === 'dark' || saved === 'light' ? saved : matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+}
+function initProductBar() {
+  const themeToggle = $('dictionary-theme-toggle');
+  const avatar = bar.querySelector('.bar-avatar');
+  const applyTheme = (theme = currentTheme()) => {
+    document.documentElement.dataset.theme = theme;
+    const label = barCopy()[theme === 'dark' ? 'light' : 'dark'];
+    themeToggle.setAttribute('aria-label', label);
+    themeToggle.title = label;
+  };
+  function localize() {
+    const copy = barCopy();
+    bar.lang = barLanguage;
+    bar.querySelectorAll('[data-bar-text]').forEach(node => { node.textContent = copy[node.dataset.barText]; });
+    tabStrip.setAttribute('aria-label', copy.nav);
+    avatar?.setAttribute('aria-label', copy.account);
+    applyTheme(document.documentElement.dataset.theme || currentTheme());
+    updateBookSummary();
+    revealCurrentTab();
+  }
+  if (isWeb) {
+    bar.querySelectorAll('[data-web-only]').forEach(link => { link.hidden = false; });
+    bar.querySelectorAll('[data-web-href]').forEach(link => { link.href = link.dataset.webHref; });
+  }
+  const languageRow = bar.querySelector('.bar-langs');
+  let display, translation;
+  const targetLanguage = () => {
+    const value = preference('fudoki:translationTarget');
+    return languages.some(option => option.value === value) ? value : 'en';
+  };
+  if (window.FDSelect) {
+    function mount(id, label, value, onChange) {
+      const node = $(id);
+      const control = window.FDSelect.create(node, { options: languages, value, onChange });
+      node.querySelector('.fd-select-value').id = `${id}-value`;
+      node.querySelector('button').setAttribute('aria-labelledby', `${label} ${id}-value`);
+      node.querySelector('[role="listbox"]').setAttribute('aria-labelledby', label);
+      return control;
+    }
+    display = mount('fdLangSelect', 'display-language-label', barLanguage, value => {
+      barLanguage = value;
+      savePreference('fudoki:lang', value);
+      savePreference('fudoki:landingLang', value);
+      localize();
+    });
+    translation = mount('fdTranslationSelect', 'translation-language-label', targetLanguage(), value => {
+      savePreference('fudoki:translationTarget', value);
+    });
+    languageRow.hidden = false;
+  }
+  themeToggle.addEventListener('click', () => {
+    const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+    savePreference('fudoki:theme', next);
+    applyTheme(next);
+  });
+  window.addEventListener('storage', event => {
+    if (event.key === 'fudoki:theme') applyTheme();
+    else if (event.key === BOOK_KEY) void refreshBook();
+    else if (event.key === 'fudoki:lang' || event.key === 'fudoki:landingLang') {
+      barLanguage = displayLanguage();
+      display?.setValue(barLanguage);
+      localize();
+    } else if (event.key === 'fudoki:translationTarget') translation?.setValue(targetLanguage());
+  });
+  window.addEventListener('resize', revealCurrentTab);
+  localize();
+}
+
+initProductBar();
+if (form) initDictionary();
+void refreshBook();

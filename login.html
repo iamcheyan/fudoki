@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="zh-CN" data-theme="light">
 <head>
-  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>登录 / 用户中心 — Fudoki</title>
   <link rel="icon" href="static/favicon.svg"><script src="static/theme-bootstrap.js"></script>
   <link rel="stylesheet" href="static/design-tokens.css"><link rel="stylesheet" href="static/product-nav.css">
@@ -11,7 +11,7 @@
   <header class="product-bar">
     <div class="bar-top">
       <a class="product-brand" href="index.html"><img src="static/logo.svg" width="32" height="32" alt="">Fudoki</a>
-      <div class="bar-langs">
+      <div class="bar-langs" lang="ja">
         <label class="bar-select"><span>表示</span>
           <select id="fdLangSelect" aria-label="表示言語"><option value="ja">日本語</option><option value="zh">中文</option><option value="en">English</option></select>
         </label>
@@ -22,33 +22,36 @@
       <div class="bar-meta">
         <button type="button" class="bar-toggle" id="themeToggle" aria-label="切换主题" title="切换主题">◐</button>
         <a class="bar-streak" href="extension/dictionary.html#review"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c3 4 5 6.2 5 9.2a5 5 0 0 1-10 0c0-1.1.3-2.1.9-3.1.6 1 1.4 1.6 2.1 1.6-.4-2.6.2-5.2 2-7.7z"/></svg><span id="fdReviewCount">0</span></a>
-        <a class="bar-avatar" href="login.html" aria-label="ログイン / アカウント"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="9" r="3.4"/><path d="M5.4 20c.8-3.4 3.4-5.2 6.6-5.2s5.8 1.8 6.6 5.2"/></svg><svg viewBox="0 0 12 12" aria-hidden="true" width="10" height="10"><path d="M2 4.5 6 8.5l4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+        <a class="bar-avatar" href="login.html" aria-label="登录 / 用户中心" aria-current="page" data-web-only><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="9" r="3.4"/><path d="M5.4 20c.8-3.4 3.4-5.2 6.6-5.2s5.8 1.8 6.6 5.2"/></svg><svg viewBox="0 0 12 12" aria-hidden="true" width="10" height="10"><path d="M2 4.5 6 8.5l4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
       </div>
     </div>
     <div class="bar-tabs">
-      <nav class="product-links" aria-label="主要ナビゲーション">
+      <nav class="product-links" lang="ja" aria-label="主要ナビゲーション">
         <a href="index.html"><span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></svg></span><span>ホーム</span></a>
         <a href="app.html"><span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M5 4h11a2 2 0 0 1 2 2v14H7a2 2 0 0 1-2-2zM8 8h7M8 12h7M8 16h4"/></svg></span><span>記事</span></a>
         <a href="extension/dictionary.html"><span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="m16 16 4 4"/></svg></span><span>辞書</span></a>
         <a href="extension/dictionary.html#wordbook"><span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M5 5h11a3 3 0 0 1 3 3v11H8a3 3 0 0 1-3-3zM9 3v18"/></svg></span><span>単語帳</span></a>
         <a href="extension/dictionary.html#review"><span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c3 4 5 6.2 5 9.2a5 5 0 0 1-10 0c0-1.1.3-2.1.9-3.1.6 1 1.4 1.6 2.1 1.6-.4-2.6.2-5.2 2-7.7z"/></svg></span><span>復習</span></a>
       </nav>
+      <a class="product-cta" href="index.html#downloads" data-web-only>获取浏览器扩展</a>
     </div>
   </header>
 
-  <main class="site-main">
-    <section class="site-card" aria-labelledby="auth-title">
-      <p class="site-eyebrow">ACCOUNT</p>
+  <main class="site-main" aria-labelledby="auth-title">
+    <header class="site-heading">
+      <p class="site-eyebrow" lang="en">ACCOUNT</p>
       <h1 id="auth-title">登录 / 用户中心</h1>
-      <p>登录是可选的。未登录时，Fudoki 仍然可以完全离线使用。</p>
-      <div class="site-actions" style="flex-direction:column">
-        <button class="site-button site-button-primary site-button-block" id="googleLoginBtn" type="button">使用 Google 账号登录</button>
-        <a class="site-button site-button-block" id="guestModeBtn" href="app.html">不登录，打开工作区</a>
+      <p class="site-lede">登录是可选的。未登录时，Fudoki 仍然可以完全离线使用。</p>
+    </header>
+    <div class="site-panel">
+      <div class="site-actions">
+        <button class="site-button site-button-primary" id="googleLoginBtn" type="button">使用 Google 账号登录</button>
+        <a class="site-button" id="guestModeBtn" href="app.html">不登录，打开工作区</a>
       </div>
-      <p class="site-status" id="authStatus" role="status" aria-live="polite"></p>
+      <p class="site-status" id="authStatus" role="status"></p>
       <p class="site-note">登录不会上传文章。<a href="sync.html">手动加密同步</a>需另行确认。</p>
-      <a class="site-back" href="index.html">← 返回产品介绍</a>
-    </section>
+    </div>
+    <a class="site-back" href="index.html">← 返回产品介绍</a>
   </main>
   <script src="static/site-bar.js"></script>
   <script type="module" src="static/account.mjs"></script>

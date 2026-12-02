@@ -9,7 +9,9 @@
     catch (error) { console.error(error); document.body.textContent = '拡張機能の記事を読み込めませんでした。開き直してお試しください。'; return; }
   }
   const readOnlyLibrary = extensionLibrary?.readOnly;
+  const siteArticles = !extensionLibrary && !!document.getElementById('libraryTitle');
   const openArticleList = extensionLibrary && new URLSearchParams(location.search).get('view') === 'list';
+  if (siteArticles) document.body.dataset.articleView = 'library';
   const localStorage = readOnlyLibrary ? (() => {
     const data = new Map(Object.entries(extensionLibrary.settings || {}));
     return { getItem: (key) => data.get(key) ?? null, setItem: (key, value) => data.set(key, String(value)), removeItem: (key) => data.delete(key) };
@@ -298,9 +300,14 @@
     });
     try {
       if (documentManager) {
-        documentManager.render();
-        documentManager.setActiveId(activeId);
-        documentManager.loadActiveDocument();
+        if (siteArticles) {
+          documentManager.setActiveId(activeId);
+          syncArticleRoute({ initial: true });
+        } else {
+          documentManager.render();
+          documentManager.setActiveId(activeId);
+          documentManager.loadActiveDocument();
+        }
       }
     } catch (_) {}
     try { if (settings[LS.theme]) setThemePreference(settings[LS.theme]); } catch (_) {}
@@ -1830,7 +1837,7 @@
 
   function applyI18n() {
     document.documentElement.lang = currentLang;
-    document.title = t('title');
+    document.title = siteArticles ? `Fudoki — ${t('docListTitle')}` : t('title');
 
     // 通用的 data-i18n 属性处理
     document.querySelectorAll('[data-i18n]').forEach(element => {
@@ -1854,6 +1861,16 @@
     if (emptyTextEl) emptyTextEl.textContent = t('emptyText');
     const storageLabel = $('workspaceStorageLabel');
     if (storageLabel) storageLabel.textContent = t(extensionLibrary ? 'workspaceLocal' : 'workspaceBrowser');
+
+    if (siteArticles) {
+      docSearchInput.placeholder = articleLabel('search');
+      docSearchInput.setAttribute('aria-label', articleLabel('search'));
+      $('backToLibrary').setAttribute('aria-label', articleLabel('back'));
+      documentManager.updateSortToggleLabel();
+      documentManager.render();
+      updateEditorToolbar();
+      updateLibraryNotice();
+    }
 
     // 设置弹窗内动态生成的控件文案
     try { if (typeof updateSettingsModalTexts === 'function') updateSettingsModalTexts(); } catch (_) {}
@@ -2402,6 +2419,13 @@ Try Fudoki and enjoy Japanese language analysis!`;
 
   // 删除确认对话框已抽离至 static/js/ui-utils.js（window.showDeleteConfirm）
 
+  const articleLabels = {
+    ja: { search: '記事を検索', back: '記事一覧へ戻る', noMatches: '検索条件に一致する記事がありません。', empty: 'この一覧にはまだ記事がありません。', missing: 'このブラウザーに記事が見つかりませんでした。', ascending: '作成順：古い順', descending: '作成順：新しい順' },
+    en: { search: 'Search articles', back: 'Back to articles', noMatches: 'No articles match your search.', empty: 'No articles in this list yet.', missing: 'This article was not found in this browser.', ascending: 'Date created: oldest first', descending: 'Date created: newest first' },
+    zh: { search: '搜索文章', back: '返回文章列表', noMatches: '没有符合搜索条件的文章。', empty: '此列表暂无文章。', missing: '在此浏览器中找不到该文章。', ascending: '创建日期：最早优先', descending: '创建日期：最新优先' },
+    es: { search: 'Buscar artículos', back: 'Volver a los artículos', noMatches: 'No hay artículos que coincidan con la búsqueda.', empty: 'Todavía no hay artículos en esta lista.', missing: 'No se encontró este artículo en este navegador.', ascending: 'Fecha de creación: más antiguos primero', descending: 'Fecha de creación: más recientes primero' }
+  };
+
   // 文档管理类
   class DocumentManager {
     constructor() {
@@ -2417,11 +2441,14 @@ Try Fudoki and enjoy Japanese language analysis!`;
         if (openArticleList) setActiveFolderId('all');
         const docs = this.getAllDocuments();
         this.activeId = docs.some((doc) => doc.id === deepLink) ? deepLink : docs[0]?.id || '';
-      } else this.seedDefaultDocument();
+      } else {
+        this.activeId = localStorage.getItem(this.activeIdKey) || '';
+        this.seedDefaultDocument();
+      }
       this.bindEvents();
       this.render();
       this.updateSortToggleLabel();
-      this.loadActiveDocument();
+      if (!siteArticles) this.loadActiveDocument();
     }
 
     // 生成唯一ID
@@ -2450,13 +2477,13 @@ Try Fudoki and enjoy Japanese language analysis!`;
 
     // 获取活动文档ID
     getActiveId() {
-      return extensionLibrary ? (this.activeId || '') : (localStorage.getItem(this.activeIdKey) || '');
+      return this.activeId || '';
     }
 
     // 设置活动文档ID
     setActiveId(id) {
-      if (extensionLibrary) this.activeId = id || '';
-      else localStorage.setItem(this.activeIdKey, id || '');
+      this.activeId = id || '';
+      if (!extensionLibrary) localStorage.setItem(this.activeIdKey, this.activeId);
       this.updateDeleteButtonState();
     }
 
@@ -2615,7 +2642,12 @@ Try Fudoki and enjoy Japanese language analysis!`;
             this.saveAllDocuments(docs);
 
             // 如果删除的是当前活动文档，切换到第一个文档
-            if (id === this.getActiveId()) {
+            if (siteArticles && id === articleRouteId()) {
+              this.setActiveId(nextActiveId);
+              this.hasEdits = false;
+              navigateArticle(null, { replace: true });
+              return;
+            } else if (id === this.getActiveId()) {
               if (nextActiveId) {
                 this.setActiveId(nextActiveId);
               } else {
@@ -2662,6 +2694,7 @@ Try Fudoki and enjoy Japanese language analysis!`;
 
     // 切换文档
     switchToDocument(id) {
+      if (siteArticles) return navigateArticle(id);
       const docs = this.getAllDocuments();
       const doc = docs.find(d => d.id === id);
       
@@ -2693,7 +2726,7 @@ Try Fudoki and enjoy Japanese language analysis!`;
 
     // 保存当前文档（正常保存，不处理空文档删除）
     saveCurrentDocument() {
-      if (readOnlyLibrary) return;
+      if (readOnlyLibrary || (siteArticles && !this.hasEdits)) return;
       const activeId = this.getActiveId();
       if (!activeId) return; // 没有活动文档则不保存
 
@@ -2702,6 +2735,13 @@ Try Fudoki and enjoy Japanese language analysis!`;
       if (docIndex === -1) return;
 
       const doc = docs[docIndex];
+      if (siteArticles) {
+        const stored = Array.isArray(doc.content) ? doc.content.join('\n') : (doc.content || '');
+        if (String(stored).replace(/\r\n?/g, '\n') === textInput.value) {
+          this.hasEdits = false;
+          return;
+        }
+      }
       
       // 如果是示例文档，创建一个新副本而不是修改原文档
       if (doc.folder === 'samples') {
@@ -2722,6 +2762,8 @@ Try Fudoki and enjoy Japanese language analysis!`;
         
         // 切换到新文档
         this.setActiveId(newDoc.id);
+        this.hasEdits = false;
+        if (siteArticles && articleRouteId() === activeId) history.replaceState(history.state, '', articleUrl(newDoc.id));
         
         // 刷新列表和工具栏
         this.render();
@@ -2745,6 +2787,7 @@ Try Fudoki and enjoy Japanese language analysis!`;
       doc.content = textInput.value;
       doc.updatedAt = Date.now();
       this.saveAllDocuments(docs);
+      this.hasEdits = false;
       // 保存后刷新顶部工具栏的日期显示（改为显示最后保存时间）
       try { updateEditorToolbar(); } catch (_) {}
       // 同步刷新文档列表中该条目的标题/字数/时间：此前只更新顶栏，
@@ -2763,7 +2806,7 @@ Try Fudoki and enjoy Japanese language analysis!`;
       if (!documentList) return;
       const activeId = this.getActiveId();
       if (!activeId) return;
-      const item = documentList.querySelector(`.doc-item[data-doc-id="${activeId}"]`);
+      const item = documentList.querySelector(`.doc-item[data-doc-id="${CSS.escape(activeId)}"]`);
       if (!item) return;
       const doc = this.getAllDocuments().find(d => d.id === activeId);
       if (!doc) return;
@@ -2775,7 +2818,7 @@ Try Fudoki and enjoy Japanese language analysis!`;
       const titleEl = item.querySelector('.doc-item-title');
       if (titleEl) {
         const cleanTitle = this.stripMarkdown(title);
-        titleEl.textContent = this.truncateTitle(title, 24);
+        titleEl.textContent = siteArticles ? (cleanTitle || t('untitledDocument')) : this.truncateTitle(title, 24);
         titleEl.setAttribute('title', cleanTitle);
       }
       const meta = item.querySelector('.doc-item-meta');
@@ -2864,15 +2907,15 @@ Try Fudoki and enjoy Japanese language analysis!`;
       const activeId = this.getActiveId();
       const doc = docs.find(d => d.id === activeId);
       
-      if (doc) {
-        if (Array.isArray(doc.content)) {
-          textInput.value = doc.content.join('\n');
-        } else {
-          textInput.value = doc.content || '';
+      const value = Array.isArray(doc?.content) ? doc.content.join('\n') : (doc?.content || '');
+      this.loadingDocument = true;
+      try {
+        if (siteArticles) {
+          clearTimeout(this.saveTimer);
+          this.hasEdits = false;
         }
-      } else {
-        textInput.value = '';
-      }
+        textInput.value = value;
+      } finally { this.loadingDocument = false; }
       // 更新顶部工具栏显示
       try { updateEditorToolbar(); } catch (_) {}
     }
@@ -2888,7 +2931,7 @@ Try Fudoki and enjoy Japanese language analysis!`;
     updateSortToggleLabel() {
       if (!docSortToggle) return;
       const asc = this.getSortAsc();
-      const label = asc ? '並び替え：古→新' : '並び替え：新→古';
+      const label = siteArticles ? articleLabel(asc ? 'ascending' : 'descending') : (asc ? '並び替え：古→新' : '並び替え：新→古');
       // 仅更新无障碍与提示文本；图标通过类切换高亮
       docSortToggle.title = label;
       docSortToggle.setAttribute('aria-label', label);
@@ -2933,25 +2976,28 @@ Try Fudoki and enjoy Japanese language analysis!`;
         const contentText = Array.isArray(doc.content) ? doc.content.join('\n') : String(doc.content || '');
         const charCount = contentText.replace(/\s/g, '').length;
         const isFav = !!doc.favorite;
-        const cleanTitle = this.stripMarkdown(title);
+        const cleanTitle = this.stripMarkdown(title) || t('untitledDocument');
+        const mainTag = siteArticles ? 'a' : 'div';
+        const mainAttrs = siteArticles ? ` href="${escapeHtml(articleUrl(doc.id))}"` : '';
+        const displayTitle = siteArticles ? cleanTitle : this.truncateTitle(title, 24);
 
         const docItem = document.createElement('div');
-        docItem.className = 'doc-item' + (doc.id === activeId ? ' active' : '');
+        docItem.className = 'doc-item' + (!siteArticles && doc.id === activeId ? ' active' : '');
         docItem.dataset.docId = doc.id;
         docItem.innerHTML = `
-          <div class="doc-item-main">
-            <div class="doc-item-title" title="${escapeHtml(cleanTitle)}">${escapeHtml(this.truncateTitle(title, 24))}</div>
+          <${mainTag} class="doc-item-main"${mainAttrs}>
+            <div class="doc-item-title" title="${escapeHtml(cleanTitle)}">${escapeHtml(displayTitle)}</div>
             <div class="doc-item-meta">
               <span class="doc-item-count">${charCount}</span>
               <span aria-hidden="true">·</span>
               <span>${this.formatShortTime(doc.updatedAt || doc.createdAt)}</span>
             </div>
-          </div>
+          </${mainTag}>
           <div class="doc-item-actions">
-            <button type="button" class="doc-action-btn fav-btn ${isFav ? 'active' : ''}" title="${isFav ? t('unfavorite') : t('favorite')}" aria-label="${isFav ? t('unfavorite') : t('favorite')}">
+            <button type="button" class="doc-action-btn fav-btn ${isFav ? 'active' : ''}" aria-pressed="${isFav}" title="${isFav ? t('unfavorite') : t('favorite')}" aria-label="${isFav ? t('unfavorite') : t('favorite')}">
               <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M12 17.3l6.2 3.7-1.6-7 5.4-4.7-7.2-.6L12 2 9.2 8.6 2 9.3l5.5 4.7-1.7 7z"/></svg>
             </button>
-            <button type="button" class="doc-action-btn delete-btn" title="${t('deleteDoc')}" aria-label="${t('deleteDoc')}">
+            <button type="button" class="doc-action-btn delete-btn"${siteArticles && doc.locked ? ' disabled' : ''} title="${t('deleteDoc')}" aria-label="${t('deleteDoc')}">
               <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M9 3h6l1 2h4v2H4V5h4l1-2zM6 9h12l-.9 10.1a2 2 0 0 1-2 1.9H8.9a2 2 0 0 1-2-1.9L6 9zm3.4 2.2v7.1h1.2v-7.1H9.4zm3.8 0v7.1h1.2v-7.1h-1.2z"/></svg>
             </button>
           </div>
@@ -2973,6 +3019,11 @@ Try Fudoki and enjoy Japanese language analysis!`;
           } else if (delBtn) {
             e.stopPropagation();
             this.deleteDocument(doc.id, false, docItem);
+          } else if (siteArticles) {
+            if (isPlainArticleClick(e) && e.target.closest('.doc-item-main')) {
+              e.preventDefault();
+              navigateArticle(doc.id);
+            }
           } else {
             this.switchToDocument(doc.id);
             // 移动端：选中文档后收起抽屉
@@ -2987,12 +3038,12 @@ Try Fudoki and enjoy Japanese language analysis!`;
       if (filtered.length === 0) {
         const empty = document.createElement('div');
         empty.className = 'docbar-empty';
-        empty.textContent = '—';
+        empty.textContent = siteArticles ? articleLabel(queryLower ? 'noMatches' : 'empty') : '—';
         documentList.appendChild(empty);
       }
 
       // 如果没有活动文档且有文档存在，激活第一个
-      if (!activeId && docs.length > 0) {
+      if (!siteArticles && !activeId && docs.length > 0) {
         this.setActiveId(docs[0].id);
         this.loadActiveDocument();
         this.render();
@@ -3034,7 +3085,7 @@ Try Fudoki and enjoy Japanese language analysis!`;
     async seedSampleDocumentsIfNeeded(force = false) {
       try {
         const docs = this.getAllDocuments();
-        const url = force ? `/static/samples.json?v=${Date.now()}` : '/static/samples.json';
+        const url = force ? `static/samples.json?v=${Date.now()}` : 'static/samples.json';
         const resp = await fetch(url, { cache: force ? 'no-store' : 'default' });
         if (!resp.ok) return;
         const data = await resp.json();
@@ -3136,13 +3187,15 @@ Try Fudoki and enjoy Japanese language analysis!`;
     // 绑定事件
     bindEvents() {
       // Reopening an article loads it directly into the reading surface.
-      if (extensionLibrary && document.body.dataset.mode === 'read') switchWorkspaceMode('read');
+      if (extensionLibrary && document.body.dataset.mode === 'read') setAppMode('read');
       // 新建文档按钮：立即创建空文档并设为活动；若保持为空，保存时会自动删除
       if (newDocBtn) {
         newDocBtn.addEventListener('click', () => {
-          this.createDocument('');
-          switchWorkspaceMode('edit');
-          if (textInput) textInput.focus();
+          if (siteArticles) leaveArticle();
+          const doc = this.createDocument('');
+          if (siteArticles) navigateArticle(doc.id, { mode: 'edit' });
+          else setAppMode('edit');
+          textInput?.focus();
         });
       }
 
@@ -3173,7 +3226,7 @@ Try Fudoki and enjoy Japanese language analysis!`;
         editorDeleteBtn.addEventListener('click', () => {
           const activeId = this.getActiveId();
           if (activeId) {
-            const activeDocItem = document.querySelector(`.doc-item[data-doc-id="${activeId}"]`);
+            const activeDocItem = siteArticles ? editorDeleteBtn : document.querySelector(`.doc-item[data-doc-id="${CSS.escape(activeId)}"]`);
             this.deleteDocument(activeId, false, activeDocItem);
           }
         });
@@ -3191,9 +3244,11 @@ Try Fudoki and enjoy Japanese language analysis!`;
 
       // 自动保存当前文档内容
       if (textInput) {
-        let saveTimeout;
         textInput.addEventListener('input', () => {
-          clearTimeout(saveTimeout);
+          if (siteArticles && this.loadingDocument) return;
+          clearTimeout(this.saveTimer);
+          if (siteArticles && document.body.dataset.articleView !== 'reader') return;
+          this.hasEdits = true;
 
           // 如果当前没有活动文档，且输入了非空内容，则先创建文档
           if (!this.getActiveId() && textInput.value.trim().length > 0) {
@@ -3201,7 +3256,7 @@ Try Fudoki and enjoy Japanese language analysis!`;
             // createDocument 会设置 activeId 与渲染
           }
 
-          saveTimeout = setTimeout(() => {
+          this.saveTimer = setTimeout(() => {
             this.saveCurrentDocument();
           }, 1000); // 1秒后自动保存
           // 同步更新顶部工具栏字数
@@ -3671,7 +3726,9 @@ Try Fudoki and enjoy Japanese language analysis!`;
   }
 
   // 文本分析功能
+  let analysisRequest = 0;
   async function analyzeText() {
+    const request = ++analysisRequest;
     let text = textInput.value.trim();
     
     if (!text) {
@@ -3689,8 +3746,9 @@ Try Fudoki and enjoy Japanese language analysis!`;
       const result = await seg.segment(text);
       
       // 使用原来的分词逻辑，按行显示结果
-      displayResults(result);
+      if (request === analysisRequest) displayResults(result);
     } catch (error) {
+      if (request !== analysisRequest) return;
       console.error('分析错误:', error);
       showErrorState(error.message);
     }
@@ -4614,6 +4672,10 @@ Try Fudoki and enjoy Japanese language analysis!`;
       lastStructureSignature = computeStructureSignature(textInput.value);
     });
     textInput.addEventListener('blur', () => {
+      if (siteArticles) {
+        if (document.body.dataset.articleView === 'reader') documentManager.saveCurrentDocument();
+        return;
+      }
       const currentSig = computeStructureSignature(textInput.value);
       
       // 先检查是否需要删除空文档
@@ -4644,7 +4706,8 @@ Try Fudoki and enjoy Japanese language analysis!`;
       switch (e.key) {
         case 'Enter':
           e.preventDefault();
-          analyzeText();
+          if (!siteArticles) analyzeText();
+          else if (document.body.dataset.articleView === 'reader') setAppMode('analyze');
           break;
         case 's':
           e.preventDefault();
@@ -4777,7 +4840,8 @@ Try Fudoki and enjoy Japanese language analysis!`;
         editorStarToggle.setAttribute('aria-pressed', String(isFav));
       }
       if (topbarDocTitle) {
-        topbarDocTitle.textContent = doc ? documentManager.truncateTitle(documentManager.getArticleTitle(doc), 32) : '';
+        const title = doc && documentManager.getArticleTitle(doc);
+        topbarDocTitle.textContent = !title ? '' : siteArticles ? (documentManager.stripMarkdown(title) || t('untitledDocument')) : documentManager.truncateTitle(title, 32);
         if (extensionLibrary) {
           let source = $('extensionArticleSource');
           if (!source) {
@@ -4822,6 +4886,7 @@ Try Fudoki and enjoy Japanese language analysis!`;
           docs.push(newDoc);
           documentManager.saveAllDocuments(docs);
           documentManager.setActiveId(newDoc.id);
+          if (siteArticles) history.replaceState(history.state, '', articleUrl(newDoc.id));
           documentManager.render();
           updateEditorToolbar();
           
@@ -4944,7 +5009,7 @@ Try Fudoki and enjoy Japanese language analysis!`;
   }
   // 设置弹窗：仅负责打开/关闭已有模态（不做内容注入）
   function initSettingsModal() {
-    const btn = document.getElementById('settingsButton');
+    const buttons = [$('settingsButton'), $('librarySettingsButton')].filter(Boolean);
     const modal = document.getElementById('settingsModal');
     const closeBtn = document.getElementById('settingsModalClose');
     if (!modal) return;
@@ -4961,13 +5026,10 @@ Try Fudoki and enjoy Japanese language analysis!`;
     const closeModal = () => {
       modal.classList.remove('show');
       document.body.style.overflow = '';
-      (previousFocus?.isConnected ? previousFocus : btn)?.focus();
+      if (previousFocus?.isConnected) previousFocus.focus();
     };
-    
-    // 如果设置按钮存在，绑定其点击事件
-    if (btn) {
-    btn.addEventListener('click', () => modal.classList.contains('show') ? closeModal() : openModal());
-    }
+
+    for (const button of buttons) button.addEventListener('click', () => modal.classList.contains('show') ? closeModal() : openModal());
     
     // 绑定关闭按钮
     if (closeBtn) closeBtn.addEventListener('click', closeModal);
@@ -5203,41 +5265,8 @@ Try Fudoki and enjoy Japanese language analysis!`;
       try { refreshVoices(); } catch (_) {}
     }
   }
-  // 编辑 ⇄ 分析 模式切换（分段控件与底部坞共用；状态持久化到 fudoki:mode）
-  function switchWorkspaceMode(mode) {
-    if (!['read', 'edit', 'analyze'].includes(mode)) return;
-    document.body.dataset.mode = mode;
-    const readPane = document.getElementById('readPane');
-    const editPane = document.getElementById('editorPane');
-    const analyzePane = document.getElementById('analysisPane');
-    if (readPane) readPane.hidden = mode !== 'read';
-    if (editPane) editPane.hidden = mode !== 'edit';
-    if (analyzePane) analyzePane.hidden = mode !== 'analyze';
-    if (modeReadBtn) {
-      modeReadBtn.classList.toggle('active', mode === 'read');
-      modeReadBtn.setAttribute('aria-selected', String(mode === 'read'));
-    }
-    if (modeEditBtn) {
-      modeEditBtn.classList.toggle('active', mode === 'edit');
-      modeEditBtn.setAttribute('aria-selected', String(mode === 'edit'));
-    }
-    if (modeAnalyzeBtn) {
-      modeAnalyzeBtn.classList.toggle('active', mode === 'analyze');
-      modeAnalyzeBtn.setAttribute('aria-selected', String(mode === 'analyze'));
-    }
-    if (modeEditBtn) {
-      modeEditBtn.classList.toggle('active', mode === 'edit');
-      modeEditBtn.setAttribute('aria-selected', String(mode === 'edit'));
-    }
-    if (modeAnalyzeBtn) {
-      modeAnalyzeBtn.classList.toggle('active', mode === 'analyze');
-      modeAnalyzeBtn.setAttribute('aria-selected', String(mode === 'analyze'));
-    }
-    if (mode === 'read') renderArticleText();
-    try { localStorage.setItem(LS.mode, mode); } catch (_) {}
-  }
-
-  function setAppMode(mode, { persist = true } = {}) {
+  // Shared Read / Edit / Analyze panes. The website starts each article in Read.
+  function setAppMode(mode, { persist = !siteArticles } = {}) {
     const m = mode === 'analyze' || mode === 'read' ? mode : 'edit';
     document.body.setAttribute('data-mode', m);
     if (persist) { try { localStorage.setItem(LS.mode, m); } catch (_) {} }
@@ -5268,17 +5297,103 @@ Try Fudoki and enjoy Japanese language analysis!`;
     }
     if (m === 'analyze') {
       try { analyzeText(); } catch (_) {}
+    } else if (m === 'edit' && siteArticles) {
+      easymde?.codemirror.refresh();
     }
+  }
+
+  // Website routes share the same local document store and workspace panes.
+  // The extension and synced reader keep their existing entry points and layout.
+  function articleLabel(key) {
+    return (articleLabels[currentLang] || articleLabels.ja)[key];
+  }
+
+  function articleRouteId() {
+    const params = new URLSearchParams(location.search);
+    return params.get('view') === 'list' ? null : params.get('doc');
+  }
+
+  function articleUrl(id) {
+    return id ? `app.html?${new URLSearchParams({ doc: id })}` : 'app.html';
+  }
+
+  function isPlainArticleClick(event) {
+    return !event.defaultPrevented && event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
+  }
+
+  let samplesReady = false;
+
+  function updateLibraryNotice() {
+    const notice = $('libraryNotice');
+    notice.hidden = !(samplesReady && articleRouteId() !== null && document.body.dataset.articleView === 'library');
+    notice.textContent = notice.hidden ? '' : articleLabel('missing');
+  }
+
+  function syncArticleRoute({ initial = false, mode = 'read' } = {}) {
+    const id = articleRouteId();
+    const doc = id && documentManager.getAllDocuments().find(item => item.id === id);
+    const body = document.body;
+
+    body.dataset.articleView = doc ? 'reader' : 'library';
+    updateLibraryNotice();
+    if (doc) {
+      documentManager.setActiveId(doc.id);
+      documentManager.loadActiveDocument();
+      setAppMode(mode, { persist: false });
+    } else {
+      documentManager.render();
+    }
+    if (!initial) {
+      const heading = doc ? topbarDocTitle : $('libraryTitle');
+      heading.focus({ preventScroll: true });
+      window.scrollTo(0, 0);
+    }
+  }
+
+  function leaveArticle() {
+    if (document.body.dataset.articleView !== 'reader') return;
+    documentManager.saveCurrentDocument();
+    if (isPlaying) stopSpeaking();
+    if (isReadingMode) setReadingMode(false, { updateUrl: false });
+    analysisRequest++;
+    showEmptyState();
+  }
+
+  function navigateArticle(id, { replace = false, mode = 'read' } = {}) {
+    if (id && !documentManager.getAllDocuments().some(doc => doc.id === id)) return false;
+    leaveArticle();
+    history[replace ? 'replaceState' : 'pushState'](null, '', articleUrl(id));
+    syncArticleRoute({ mode });
+    return true;
   }
 
   // 壳层交互：抽屉 / 搜索 / 模式 / 底部坞
   function initShell() {
-    const savedMode = localStorage.getItem(LS.mode);
-    setAppMode(!savedMode ? 'read' : savedMode === 'analyze' || savedMode === 'read' ? savedMode : 'edit', { persist: false });
+    if (siteArticles) {
+      $('docbar').setAttribute('role', 'main');
+      syncArticleRoute({ initial: true });
+      for (const link of [$('backToLibrary'), document.querySelector('.product-links a[aria-current="page"]')]) {
+        link?.addEventListener('click', (event) => {
+          if (!isPlainArticleClick(event)) return;
+          event.preventDefault();
+          if (articleRouteId() !== null) navigateArticle(null);
+        });
+      }
+      window.addEventListener('popstate', () => {
+        leaveArticle();
+        syncArticleRoute();
+      });
+      window.addEventListener('pagehide', () => {
+        if (document.body.dataset.articleView === 'reader') documentManager.saveCurrentDocument();
+      });
+    } else {
+      const savedMode = localStorage.getItem(LS.mode);
+      setAppMode(!savedMode ? 'read' : savedMode === 'analyze' || savedMode === 'read' ? savedMode : 'edit', { persist: false });
+    }
 
     if (modeEditBtn) modeEditBtn.addEventListener('click', () => setAppMode('edit'));
     if (modeAnalyzeBtn) modeAnalyzeBtn.addEventListener('click', () => setAppMode('analyze'));
-    if (modeReadBtn) modeReadBtn.addEventListener('click', () => switchWorkspaceMode('read'));
+    if (modeReadBtn) modeReadBtn.addEventListener('click', () => setAppMode('read'));
     if (readPlayBtn) readPlayBtn.addEventListener('click', () => {
       const body = articleText?.textContent?.trim();
       if (!body) return;
@@ -5347,6 +5462,10 @@ Try Fudoki and enjoy Japanese language analysis!`;
       if (!extensionLibrary) documentManager.seedSampleDocumentsIfNeeded().then(() => {
         documentManager.render();
         renderFolderFilters();
+        if (siteArticles) {
+          samplesReady = true;
+          if (articleRouteId() !== null && document.body.dataset.articleView === 'library') syncArticleRoute({ initial: true });
+        }
       }).catch(() => {});
     } catch (_) {}
 
@@ -5356,7 +5475,8 @@ Try Fudoki and enjoy Japanese language analysis!`;
     // 恢复字号缩放
     try { applyFontScaleFromStorage(); } catch (_) {}
 
-    // 初始化时若有文本则自动分析，否则显示空状态
+    // The website initializes analysis only when requested in the reader.
+    if (siteArticles) return;
     if (textInput && textInput.value.trim()) {
       setTimeout(() => { try { analyzeText(); } catch (_) {} }, 100);
     } else if (typeof showEmptyState === 'function') {

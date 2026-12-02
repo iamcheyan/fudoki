@@ -2,14 +2,31 @@
 *{box-sizing:border-box}
 body{margin:0;background:var(--paper);color:var(--ink)}
 button,input,textarea{font:inherit;color:inherit}
-button{cursor:pointer;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:8px 14px;min-height:40px;transition:background .15s,border-color .15s,transform .15s}
-button:hover{border-color:var(--accent)}
-button:active{transform:translateY(1px)}
+main button{cursor:pointer;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:8px 14px;min-height:40px;transition:background .15s,border-color .15s,transform .15s}
+main button:hover{border-color:var(--accent)}
+main button:active{transform:translateY(1px)}
 a{color:var(--accent);text-underline-offset:3px}
 :focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 [hidden]{display:none!important}
+.product-bar .product-links > button{border:0;cursor:pointer}
+.product-bar .product-links > :focus-visible{outline-offset:-4px}
+.product-bar .product-links > [aria-current=location],
+.product-bar .product-links > [aria-current=location]:hover{background:var(--paper);color:var(--ink)}
+.product-bar .product-links > [aria-current=location]:focus-visible{outline-color:var(--accent)}
 .product-links #book-count{background:#ffffff33}
 .product-links button[aria-pressed=true] #book-count{background:var(--accent-soft)}
+
+/* Match the site's language chips using the workspace's custom dropdown. */
+.product-bar .bar-select::after{content:none}
+.product-bar .fd-select-btn{display:inline-flex;align-items:center;gap:6px;min-height:inherit;border:0;background:transparent;color:inherit;padding:4px 2px;font:inherit;cursor:pointer}
+.product-bar .bar-select .fd-select-btn{min-height:36px}
+.product-bar .fd-select-menu{display:none;position:fixed;z-index:5;min-width:140px;padding:4px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);box-shadow:var(--shadow)}
+.product-bar .open .fd-select-menu{display:block}
+.product-bar .fd-select-item{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 10px;border-radius:4px;cursor:pointer}
+.product-bar .fd-select-item.focused,.product-bar .fd-select-item:hover{background:var(--accent-soft)}
+.product-bar .fd-select-item .fd-check{visibility:hidden}
+.product-bar .fd-select-item.selected .fd-check{visibility:visible}
+@media(max-width:620px){.product-bar .bar-select .fd-select-btn{min-height:32px}}
 #review-view{max-width:42rem;margin-inline:auto}
 #review-status:not(:empty){padding:16px 20px;background:var(--surface);border:1px solid var(--line);border-radius:var(--fd-radius-surface);color:var(--muted)}
 .book-filters button{background:transparent;border-color:transparent;font-size:.88rem}

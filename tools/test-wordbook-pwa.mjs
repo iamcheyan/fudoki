@@ -54,6 +54,7 @@ try {
   assert.equal(await results.locator('li.result').count(), 0);
   assert.equal(await dictionary.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
   await dictionary.close();
+  await page.locator('a.doc-item-main').first().click();
   await page.locator('#modeEditBtn').click({ force: true });
   const editor = page.locator('.CodeMirror');
   await editor.waitFor({ state: 'visible' });

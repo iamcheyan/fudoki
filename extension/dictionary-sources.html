@@ -4,14 +4,26 @@
 <body>
   <header class="product-bar">
     <div class="bar-top">
-      <a class="product-brand" href="../index.html?view=list"><img src="../static/logo.svg" width="32" height="32" alt="">Fudoki</a>
+      <a class="product-brand" href="../index.html?view=list" data-web-href="../index.html"><img src="../static/logo.svg" width="32" height="32" alt="">Fudoki</a>
+      <div class="bar-langs" hidden>
+        <div class="bar-select"><span id="display-language-label" data-bar-text="display">表示</span><div id="fdLangSelect"></div></div>
+        <div class="bar-select"><span id="translation-language-label" data-bar-text="translation">翻訳</span><div id="fdTranslationSelect"></div></div>
+      </div>
+      <div class="bar-meta">
+        <button class="bar-toggle" id="dictionary-theme-toggle" type="button" aria-label="テーマを切り替える" title="テーマを切り替える">◐</button>
+        <a class="bar-streak" href="dictionary.html#review" aria-label="復習: 0"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c3 4 5 6.2 5 9.2a5 5 0 0 1-10 0c0-1.1.3-2.1.9-3.1.6 1 1.4 1.6 2.1 1.6-.4-2.6.2-5.2 2-7.7z"/></svg><span id="fdReviewCount">0</span></a>
+        <a class="bar-avatar" href="../login.html" aria-label="ログイン / アカウント" data-web-only hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="9" r="3.4"/><path d="M5.4 20c.8-3.4 3.4-5.2 6.6-5.2s5.8 1.8 6.6 5.2"/></svg><svg viewBox="0 0 12 12" aria-hidden="true" width="10" height="10"><path d="M2 4.5 6 8.5l4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+      </div>
     </div>
     <div class="bar-tabs">
-      <nav class="product-links" aria-label="主要機能">
-        <a href="../index.html?view=list"><span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M5 4h11a2 2 0 0 1 2 2v14H7a2 2 0 0 1-2-2zM8 8h7M8 12h7M8 16h4"/></svg></span><span>記事</span></a>
-        <a href="dictionary.html"><span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="m16 16 4 4"/></svg></span><span>辞書</span></a>
-        <a href="dictionary.html#wordbook"><span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M5 5h11a3 3 0 0 1 3 3v11H8a3 3 0 0 1-3-3zM9 3v18"/></svg></span><span>単語帳</span></a>
+      <nav class="product-links" aria-label="主要ナビゲーション">
+        <a href="../index.html" data-web-only hidden><span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></svg></span><span data-bar-text="home">ホーム</span></a>
+        <a href="../index.html?view=list" data-web-href="../app.html"><span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M5 4h11a2 2 0 0 1 2 2v14H7a2 2 0 0 1-2-2zM8 8h7M8 12h7M8 16h4"/></svg></span><span data-bar-text="articles">記事</span></a>
+        <a href="dictionary.html" aria-current="location"><span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="m16 16 4 4"/></svg></span><span data-bar-text="dictionary">辞書</span></a>
+        <a href="dictionary.html#wordbook"><span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M5 5h11a3 3 0 0 1 3 3v11H8a3 3 0 0 1-3-3zM9 3v18"/></svg></span><span data-bar-text="wordbook">単語帳</span><span id="book-count">0</span></a>
+        <a href="dictionary.html#review"><span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c3 4 5 6.2 5 9.2a5 5 0 0 1-10 0c0-1.1.3-2.1.9-3.1.6 1 1.4 1.6 2.1 1.6-.4-2.6.2-5.2 2-7.7z"/></svg></span><span data-bar-text="review">復習</span></a>
       </nav>
+      <a class="product-cta" href="../index.html#downloads" data-bar-text="download" data-web-only hidden>拡張機能を入手</a>
     </div>
   </header>
   <main>
@@ -26,5 +38,7 @@
     <p>Fudoki extracts plain text, groups entries by JMdict ID, consolidates identical Chinese senses, and builds a local search index. Chinese and English senses are displayed separately because the two editions do not use identical sense ordering. The derived dictionary data remains available under CC BY-SA 4.0, with the original Tatoeba sentences under CC BY 2.0 FR. The app code and dictionary data have separate licenses.</p>
     <p>外部リンクは出典を確認するためのものです。検索にはネット接続は不要です。</p>
   </main>
+  <script src="../static/js/ui-utils.js"></script>
+  <script type="module" src="dictionary-page.mjs"></script>
 </body>
 </html>

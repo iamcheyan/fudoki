@@ -1,22 +1,26 @@
 <!doctype html>
 <html lang="ja">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Fudoki · GitHub 同期</title><script src="../static/theme-bootstrap.js"></script><link rel="stylesheet" href="../static/design-tokens.css"><link rel="stylesheet" href="extension-ui.css"><link rel="stylesheet" href="backup.css"></head>
-<body>
-<header class="masthead"><div class="masthead-inner"><span class="masthead-brand">Fudoki</span><a href="../index.html">記事一覧に戻る</a></div></header>
-<main>
-  <h1>GitHub 双方向同期</h1>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Fudoki · GitHub 同期</title><script src="../static/theme-bootstrap.js"></script><link rel="stylesheet" href="../static/design-tokens.css"><link rel="stylesheet" href="extension-ui.css"></head>
+<body class="extension-utility">
+<header class="masthead"><div class="masthead-inner"><div class="utility-brand"><img src="../static/logo.svg" width="32" height="32" alt=""><span class="masthead-brand">Fudoki</span></div><a class="utility-back" href="../index.html?view=list">記事一覧に戻る</a></div></header>
+<main class="utility-main utility-data">
+  <h1 class="utility-title">GitHub 双方向同期</h1>
   <p>記事・出典 URL・閲覧設定は、ブラウザー内で暗号化してからアップロードします。公開リポジトリでは、暗号化されたファイルやそのサイズ、コミット履歴を誰でも確認できます。</p>
-  <form id="form" class="credentials" autocomplete="off">
-    <label>リポジトリ（所有者/名前）<input id="repo" spellcheck="false" required></label>
-    <label>GitHub のきめ細かいアクセス トークン<input id="token" type="password" required></label>
-    <label>同期用パスフレーズ<input id="password" type="password" required minlength="16"></label>
+  <form id="form" class="utility-panel" autocomplete="off">
+    <label class="utility-field">リポジトリ（所有者/名前）<input id="repo" placeholder="owner/repository" spellcheck="false" required></label>
+    <label class="utility-field">GitHub のきめ細かいアクセストークン<input id="token" type="password" required></label>
+    <label class="utility-field">同期用パスフレーズ<input id="password" type="password" required minlength="16"></label>
     <p>トークンには対象リポジトリの Contents の読み取り・書き込み権限だけを付与してください。パスワード管理ツールで長いランダムなパスフレーズを生成し、すべての端末で同じものを使ってください。紛失すると復元できません。トークンとパスフレーズは永続保存されません。</p>
-    <div class="actions"><button id="prepare" class="primary" type="submit" disabled>同期内容を確認</button><button id="queue-save" type="button" disabled>後で同期する</button></div>
+    <div class="utility-row utility-actions"><button id="prepare" class="primary" type="submit" disabled>同期内容を確認</button><button id="queue-save" type="button" disabled>後で同期する</button></div>
   </form>
-  <p id="queue-label" role="status"></p>
-  <button id="queue-discard" type="button" hidden>同期待ちを取り消す</button>
-  <p id="status" role="status" aria-live="polite"></p>
-  <section id="preview" hidden><p id="details"></p><div class="actions"><button id="confirm" class="primary" type="button">同期する</button><button id="cancel" type="button">キャンセル</button></div></section>
-  <p>同期は確認ボタンを押したときだけ行います。自動アップロードは行いません。</p>
-  <p class="related"><a href="https://iamcheyan.com/fudoki-data/" target="_blank" rel="noopener">スマートフォン向けリーダーを開く</a><a href="backup.html">従来のバックアップ（非公開リポジトリ）</a></p>
+  <p class="utility-status" id="queue-label" role="status"></p>
+  <button class="utility-queue-action" id="queue-discard" type="button" hidden>同期待ちを取り消す</button>
+  <p class="utility-status" id="status" role="status" aria-live="polite"></p>
+  <section class="utility-panel" id="preview" aria-labelledby="preview-heading" hidden>
+    <h2 id="preview-heading">同期プレビュー</h2>
+    <p id="details" class="utility-details"></p>
+    <div class="utility-row utility-actions"><button id="confirm" class="primary" type="button">同期する</button><button id="cancel" type="button">キャンセル</button></div>
+  </section>
+  <p class="utility-note">同期は確認ボタンを押したときだけ行います。自動アップロードは行いません。</p>
+  <p class="utility-row utility-related"><a href="https://iamcheyan.com/fudoki-data/" target="_blank" rel="noopener">スマートフォン向けリーダーを開く</a><a href="backup.html">従来のバックアップ（非公開リポジトリ）</a></p>
 </main><script type="module" src="sync-page.mjs"></script></body></html>

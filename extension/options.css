@@ -1,17 +1,6 @@
-.masthead-inner, main { max-width: 38rem; margin-inline: auto; }
-main { padding: clamp(16px, 4vw, 28px) 16px 36px; }
-h1 { font-size: 1.75rem; line-height: 1.35; }
-h2 { font-size: 1rem; }
-section {
-  margin-top: 12px;
-  padding: 14px 16px;
-  border: 1px solid var(--fd-border);
-  border-radius: var(--fd-radius-surface);
-  background: var(--fd-panel);
-  font-size: .875rem;
-}
-section p { margin-top: 5px; }
-.bar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px 10px; }
+.utility-panel { margin-top: 12px; font-size: .875rem; }
+.utility-panel p { margin-top: 5px; }
+.bar { justify-content: space-between; }
 .stepper { display: flex; align-items: center; gap: 8px; }
 .stepper button { min-width: 40px; }
 #size { min-width: 4ch; text-align: center; font-variant-numeric: tabular-nums; }

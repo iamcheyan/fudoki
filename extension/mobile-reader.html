@@ -1,42 +1,65 @@
 <!doctype html>
-<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src https://raw.githubusercontent.com; frame-src 'self'; form-action 'none'; base-uri 'none'"><title>Fudoki · 記事一覧</title>
-<!-- The mobile build already bundles the tokens for the embedded reader. -->
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self'; connect-src https://raw.githubusercontent.com; frame-src 'self'; form-action 'none'; base-uri 'none'"><title>Fudoki · 記事一覧</title>
+<!-- Reuse the assets already bundled for the embedded reader. -->
+<script src="reader/static/theme-bootstrap.js"></script>
 <link rel="stylesheet" href="reader/static/design-tokens.css">
 <style>
-:root{font:16px/1.6 var(--fd-font-ui,system-ui,sans-serif);color:var(--fd-text-1);background:var(--fd-page)}
-*{box-sizing:border-box}body{margin:0}
-.masthead{background:var(--fd-brand-bar);color:#fff}
-.masthead p{max-width:38rem;margin:0 auto;padding:14px 16px;color:inherit;font-size:1.08rem;font-weight:750}
-main{max-width:38rem;margin:auto;padding:clamp(16px,4vw,28px) 16px}
-h1{margin:0 0 .3em;font-size:clamp(1.6rem,5vw,2rem);line-height:1.35}
-p{margin:0;color:var(--fd-text-3)}
-form{margin-top:18px;padding:clamp(14px,4vw,20px);border:1px solid var(--fd-border);border-radius:var(--fd-radius-surface);background:var(--fd-panel)}
-label{font-size:.9rem;font-weight:650}
-input,button{min-height:42px;max-width:100%;padding:.5rem .75rem;border:1px solid var(--fd-border-strong);border-radius:var(--fd-radius-control);color:inherit;font:inherit}
-input{display:block;width:100%;margin:.35rem 0 .75rem;background:var(--fd-input)}
+:root{font:16px/1.55 var(--fd-font-ui,system-ui,sans-serif);color:var(--fd-text-1);background:var(--fd-page)}
+*,*::before,*::after{box-sizing:border-box}body{margin:0}
+.masthead{background:var(--fd-brand-bar);color:#fff;padding-top:env(safe-area-inset-top)}
+.masthead-brand{display:flex;align-items:center;gap:10px;padding-block:12px;color:inherit;font-size:20px;line-height:1.25;font-weight:750;letter-spacing:-.02em}
+.masthead-brand img{flex:none;border-radius:var(--fd-radius-control)}
+.masthead-brand,main{max-width:38rem;margin-inline:auto;padding-inline:max(16px,env(safe-area-inset-left)) max(16px,env(safe-area-inset-right))}
+main{padding-block:clamp(16px,4vw,28px) max(16px,env(safe-area-inset-bottom));overflow-wrap:anywhere}
+h1{margin:0 0 6px;font-size:clamp(1.5rem,4vw,1.875rem);line-height:1.25;letter-spacing:-.02em}
+p{margin:0;color:var(--fd-text-3);font-size:.9375rem}
+form{margin-top:16px;padding:14px 16px;border:1px solid var(--fd-border);border-radius:var(--fd-radius-surface);background:var(--fd-panel)}
+label{display:grid;gap:5px;margin-bottom:14px;font-size:.9rem;font-weight:650}
+input,button{min-height:40px;max-width:100%;padding:7px 12px;border:1px solid var(--fd-border-strong);border-radius:var(--fd-radius-control);color:inherit;font:inherit}
+input{width:100%;min-width:0;background:var(--fd-input);font-size:1rem;font-weight:400}
 button{cursor:pointer;background:var(--fd-button)}button:hover{background:var(--fd-button-hover)}
-button[type=submit]{background:var(--fd-accent);border-color:transparent;color:var(--fd-accent-on);font-weight:650}
-button[type=submit]:hover{background:color-mix(in srgb,var(--fd-accent-hover) 85%,var(--fd-text-1))}
+button:active{background:var(--fd-active)}
+button.primary{background:var(--fd-accent);border-color:transparent;color:var(--fd-accent-on);font-weight:650}
+button.primary:hover{background:color-mix(in srgb,var(--fd-accent-hover) 85%,var(--fd-text-1))}
+button.primary:active{background:var(--fd-accent-press)}
 :focus-visible{outline:2px solid var(--fd-accent);outline-offset:2px}
-form p,#status{font-size:.875rem;overflow-wrap:anywhere}
-form p,#status:not(:empty){margin-top:.65rem}
-.bar{display:flex;gap:.5rem;flex-wrap:wrap}
-body.open main{max-width:none;padding:8px}body.open header{display:none}
-#reader iframe{display:block;width:100%;height:calc(100dvh - 96px);border:0;border-radius:var(--fd-radius-control);margin-top:8px}
+form p,#status:not(:empty){margin-top:8px}
+.bar{display:flex;align-items:center;gap:6px 10px;flex-wrap:wrap}
+body.open main{max-width:none;padding:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left))}
+body.open .masthead,body.open .intro{display:none}
+body.open main{display:flex;flex-direction:column;height:100vh;height:100dvh;gap:8px}
+body.open #status:not(:empty){margin:0}
+#library,#reader{display:flex;flex-direction:column;flex:1;min-height:0;gap:8px}
+#library .bar{flex:none}
+#reader iframe{display:block;width:100%;height:100%;border:1px solid var(--fd-border);border-radius:var(--fd-radius-control)}
 [hidden]{display:none!important}
-</style></head><body><header class="masthead"><p>Fudoki</p></header><main><header><h1>日本語の記事一覧</h1><p>パソコンで保存した記事を、スマートフォンで読み続けられます。</p></header>
-<form id="unlock"><label for="pass">同期用パスフレーズ</label><input id="pass" type="password" required autocomplete="off"><button type="submit">記事一覧のロックを解除</button><p>GitHub へのログインは不要です。記事はこのブラウザー内でのみ復号されます。</p></form><p id="status" role="status" aria-live="polite"></p>
-<section id="library" hidden><div class="bar"><button id="refresh">記事を更新</button><button id="lock">ロックする</button></div><div id="reader"></div></section></main>
+</style></head><body><header class="masthead"><p class="masthead-brand"><img src="reader/static/logo.svg" width="32" height="32" alt="">Fudoki</p></header><main><header class="intro"><h1>日本語の記事一覧</h1><p>パソコンで保存した記事を、スマートフォンで読み続けられます。</p></header>
+<form id="unlock"><label>同期用パスフレーズ<input id="pass" type="password" required autocomplete="off"></label><button type="submit" class="primary">記事一覧のロックを解除</button><p>GitHub へのログインは不要です。記事はこのブラウザー内でのみ復号されます。</p></form><p id="status" role="status" aria-live="polite"></p>
+<section id="library" hidden><div class="bar"><button id="refresh" type="button">記事を更新</button><button id="lock" type="button">ロックする</button></div><div id="reader"></div></section></main>
 <script type="module">
 /* SYNC_CORE */
 const $ = (id) => document.getElementById(id);
 const feed = `https://raw.githubusercontent.com/${defaultRepo}/master/${syncFile}`;
-let password = '', snapshot, generation = 0, loading;
+const root = document.documentElement;
+const lockedTheme = root.dataset.theme;
+let password = '', snapshot, generation = 0, loading, readerTheme;
 window.fudokiReaderSnapshot = () => snapshot && structuredClone(snapshot);
 function mountReader(){
   const frame = document.createElement('iframe');
   frame.title = 'Fudoki リーダーとテキスト解析';
   frame.src = 'reader/?v=build';
+  readerTheme?.disconnect();
+  frame.addEventListener('load', () => {
+    const readerRoot = frame.contentDocument?.documentElement;
+    if (!frame.isConnected || !readerRoot) return;
+    const matchReader = () => {
+      const theme = readerRoot.dataset.theme;
+      if (theme === 'light' || theme === 'dark') root.dataset.theme = theme;
+    };
+    readerTheme = new MutationObserver(matchReader);
+    readerTheme.observe(readerRoot, { attributes:true, attributeFilter:['data-theme'] });
+    matchReader();
+  });
   $('reader').replaceChildren(frame);
 }
 async function load(secret){
@@ -60,6 +83,9 @@ async function load(secret){
 function lock(){
   generation++; loading?.abort(); password=''; snapshot=undefined;
   $('reader').querySelector('iframe')?.contentWindow?.speechSynthesis?.cancel();
+  readerTheme?.disconnect();
+  if (lockedTheme) root.dataset.theme = lockedTheme;
+  else delete root.dataset.theme;
   $('reader').replaceChildren(); $('pass').value=''; $('status').textContent='';
   $('library').hidden=true; $('unlock').hidden=false; document.body.classList.remove('open');
 }

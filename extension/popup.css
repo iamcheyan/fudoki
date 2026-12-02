@@ -1,11 +1,17 @@
 /* The browser measures an action popup before it has its final viewport.
    Give it a definite preferred size; a percentage here shrinks to min-content. */
-body { width: 360px; max-width: 100%; font-size: 14px; overflow-wrap: anywhere; }
-.masthead h1 { font-size: 20px; line-height: 1.25; }
+.extension-popup {
+  --utility-gutter: 14px;
+  --utility-panel-padding: 12px;
+  width: 360px;
+  max-width: 100%;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
 .masthead p { font-size: 12px; }
-main { padding: 12px 14px; }
-h2 { font-size: 14px; }
-.bar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px 10px; }
+.utility-main { padding-block: 12px; }
+.utility-panel h2 { font-size: 14px; }
+.bar { justify-content: space-between; }
 .dictionary-link { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
 .dictionary-link a {
   display: grid;
@@ -23,15 +29,9 @@ h2 { font-size: 14px; }
   text-decoration: none;
 }
 .dictionary-link a:hover { background: var(--fd-active); text-decoration: underline; }
-section {
-  padding: 12px;
-  border: 1px solid var(--fd-border);
-  border-radius: var(--fd-radius-surface);
-  background: var(--fd-panel);
-}
-section + section { margin-top: 10px; }
-section p { margin-top: 5px; font-size: 13px; overflow-wrap: anywhere; }
-section a, footer { font-size: 13px; }
+.utility-panel + .utility-panel { margin-top: 10px; }
+.utility-panel p { margin-top: 5px; font-size: 13px; }
+.utility-panel a, footer { font-size: 13px; }
 footer { padding: 10px 2px 0; }
 ul { list-style: none; margin: 5px 0 0; padding: 0; }
 li + li { border-top: 1px solid var(--fd-border); }
@@ -64,5 +64,19 @@ ul:empty, #status:empty, #all-status:empty { display: none; }
 .site-toggle button:hover:not(:disabled) { border-color: var(--ui-link); }
 .global-auto { margin-top: 4px; padding-top: 10px; border-top: 1px solid var(--fd-border); }
 .global-auto > label { display: block; font-size: 13px; }
-.global-auto select { width: 100%; margin-top: 6px; padding-inline: 7px; font-size: 13px; }
+.mode-field { position: relative; margin-top: 6px; }
+.mode-field::after {
+  content: '';
+  position: absolute;
+  inset-inline-end: 14px;
+  top: 50%;
+  width: 7px;
+  height: 7px;
+  border: solid var(--fd-text-2);
+  border-width: 0 1.5px 1.5px 0;
+  transform: translateY(-70%) rotate(45deg);
+  pointer-events: none;
+}
+.global-auto select { appearance: none; width: 100%; padding-inline: 10px 30px; font-size: 13px; }
+.global-auto select:hover:not(:disabled, [aria-disabled="true"]) { border-color: var(--ui-link); }
 .global-auto select[aria-disabled="true"] { pointer-events: none; }

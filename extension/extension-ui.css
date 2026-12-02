@@ -1,4 +1,4 @@
-/* Shared controls and masthead for the extension's utility pages. */
+/* Shared controls; scope the utility shell additions away from the web sync page. */
 :root {
   --ui-link: var(--fd-accent);
   --ui-primary-hover: color-mix(in srgb, var(--fd-accent-hover) 85%, var(--fd-text-1));
@@ -18,6 +18,47 @@ a:hover { color: var(--fd-text-1); }
 .masthead img { flex: none; width: 32px; height: 32px; border-radius: var(--fd-radius-control); }
 .masthead p { color: inherit; }
 .masthead-brand { font-size: 1.08rem; font-weight: 750; }
+.extension-utility {
+  --utility-width: 38rem;
+  --utility-gutter: 16px;
+  --utility-panel-padding: 14px 16px;
+}
+.extension-utility .masthead-inner, .utility-main {
+  max-width: var(--utility-width);
+  margin-inline: auto;
+  padding-inline: var(--utility-gutter);
+}
+.extension-utility .masthead-inner { flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; }
+.utility-brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.utility-brand .masthead-brand { font-size: 20px; line-height: 1.25; letter-spacing: -.02em; }
+.extension-utility .masthead :focus-visible { outline-color: currentColor; }
+.utility-back { color: inherit; font-size: .875rem; }
+.utility-back:hover { color: inherit; text-decoration-thickness: 2px; }
+.utility-main { padding-block: clamp(16px, 4vw, 28px) 36px; overflow-wrap: anywhere; }
+.utility-title { margin-bottom: 6px; font-size: clamp(1.5rem, 4vw, 1.875rem); line-height: 1.25; letter-spacing: -.02em; }
+.utility-panel {
+  padding: var(--utility-panel-padding);
+  border: 1px solid var(--fd-border);
+  border-radius: var(--fd-radius-surface);
+  background: var(--fd-panel);
+}
+.utility-panel h2 { font-size: 1rem; }
+.utility-panel h2 + p { margin-top: 5px; }
+.utility-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.utility-field { display: grid; gap: 5px; margin-bottom: 14px; font-size: .9rem; font-weight: 650; }
+.utility-field input { width: 100%; min-width: 0; font-size: 1rem; font-weight: 400; }
+.utility-data p { font-size: .9375rem; }
+.utility-data .utility-panel, .utility-note { margin-top: 16px; }
+.utility-actions { margin-top: 14px; }
+.utility-status:not(:empty), .utility-queue-action { margin-top: 8px; }
+.utility-data .utility-details { white-space: pre-line; color: var(--fd-text-1); }
+.utility-data .utility-related {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--fd-border);
+  column-gap: 16px;
+  font-size: .875rem;
+}
 
 button, input, select {
   min-height: 40px;

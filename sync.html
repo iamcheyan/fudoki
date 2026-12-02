@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src https://api.github.com; form-action 'none'; base-uri 'none'">
   <meta name="referrer" content="no-referrer">
   <title>GitHub 手動同期 — Fudoki</title>
@@ -11,8 +11,6 @@
   <link rel="stylesheet" href="static/design-tokens.css">
   <link rel="stylesheet" href="static/product-nav.css">
   <link rel="stylesheet" href="static/site-page.css">
-  <link rel="stylesheet" href="extension/extension-ui.css">
-  <link rel="stylesheet" href="extension/backup.css">
 </head>
 <body class="site-page">
   <header class="product-bar">
@@ -27,9 +25,9 @@
         </label>
       </div>
       <div class="bar-meta">
-        <button type="button" class="bar-toggle" id="themeToggle" aria-label="切换主题" title="切换主题">◐</button>
+        <button type="button" class="bar-toggle" id="themeToggle" aria-label="テーマを切り替える" title="テーマを切り替える">◐</button>
         <a class="bar-streak" href="extension/dictionary.html#review"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c3 4 5 6.2 5 9.2a5 5 0 0 1-10 0c0-1.1.3-2.1.9-3.1.6 1 1.4 1.6 2.1 1.6-.4-2.6.2-5.2 2-7.7z"/></svg><span id="fdReviewCount">0</span></a>
-        <a class="bar-avatar" href="login.html" aria-label="ログイン / アカウント"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="9" r="3.4"/><path d="M5.4 20c.8-3.4 3.4-5.2 6.6-5.2s5.8 1.8 6.6 5.2"/></svg><svg viewBox="0 0 12 12" aria-hidden="true" width="10" height="10"><path d="M2 4.5 6 8.5l4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+        <a class="bar-avatar" href="login.html" aria-label="ログイン / アカウント" data-web-only><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="9" r="3.4"/><path d="M5.4 20c.8-3.4 3.4-5.2 6.6-5.2s5.8 1.8 6.6 5.2"/></svg><svg viewBox="0 0 12 12" aria-hidden="true" width="10" height="10"><path d="M2 4.5 6 8.5l4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
       </div>
     </div>
     <div class="bar-tabs">
@@ -40,35 +38,43 @@
         <a href="extension/dictionary.html#wordbook"><span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M5 5h11a3 3 0 0 1 3 3v11H8a3 3 0 0 1-3-3zM9 3v18"/></svg></span><span>単語帳</span></a>
         <a href="extension/dictionary.html#review"><span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c3 4 5 6.2 5 9.2a5 5 0 0 1-10 0c0-1.1.3-2.1.9-3.1.6 1 1.4 1.6 2.1 1.6-.4-2.6.2-5.2 2-7.7z"/></svg></span><span>復習</span></a>
       </nav>
+      <a class="product-cta" href="index.html#downloads" data-web-only>拡張機能を入手</a>
     </div>
   </header>
 
-  <main class="site-main">
-    <section class="site-card">
-      <p class="site-eyebrow">ENCRYPTED SYNC</p>
-      <h1>GitHub 手動同期</h1>
-      <p>このブラウザーの記事と閲覧設定を、拡張機能と同じ暗号化ファイルで双方向に同期します。<a href="account.html">Google アカウント</a>は任意で、GitHub の権限とは別です。自動同期は行いません。</p>
-      <form id="form" class="credentials" autocomplete="off">
+  <main class="site-main" aria-labelledby="sync-title">
+    <header class="site-heading">
+      <p class="site-eyebrow" lang="en">ENCRYPTED SYNC</p>
+      <h1 id="sync-title">GitHub 手動同期</h1>
+      <p class="site-lede">このブラウザーの記事と閲覧設定を、拡張機能と同じ暗号化ファイルで双方向に同期します。<a href="account.html">Google アカウント</a>は任意で、GitHub の権限とは別です。自動同期は行いません。</p>
+    </header>
+    <div class="site-panel">
+      <h2 id="credentials-heading">リポジトリと認証情報</h2>
+      <form id="form" class="site-form" aria-labelledby="credentials-heading" aria-describedby="credentials-note" autocomplete="off">
         <label>リポジトリ（所有者/名前）<input id="repo" placeholder="owner/repository" autocapitalize="none" spellcheck="false" required></label>
         <label>GitHub のきめ細かいアクセス トークン<input id="token" type="password" autocomplete="off" required></label>
         <label>同期用パスフレーズ<input id="password" type="password" autocomplete="off" minlength="16" required></label>
-        <p>対象リポジトリの Contents の読み取り・書き込み権限だけを付与してください。16文字以上の強いパスフレーズをすべての端末で使ってください。トークンとパスフレーズはこのページに保存されません。</p>
-        <div class="actions"><button id="prepare" class="primary" type="submit" disabled>同期内容を確認</button><button id="queue-save" type="button" disabled>後で同期する</button></div>
-      </form>
-      <p id="queue-label" role="status"></p>
-      <button id="queue-discard" type="button" hidden>同期待ちを取り消す</button>
-      <p id="status" role="status">同期機能を読み込み中…</p>
-      <section id="preview" aria-labelledby="preview-heading" hidden>
-        <h2 id="preview-heading" tabindex="-1">同期プレビュー</h2>
-        <p id="details"></p>
-        <div class="actions">
-          <button id="confirm" class="primary" type="button">同期する</button>
-          <button id="cancel" type="button">キャンセル</button>
+        <p class="site-help" id="credentials-note">対象リポジトリの Contents の読み取り・書き込み権限だけを付与してください。16文字以上の強いパスフレーズをすべての端末で使ってください。トークンとパスフレーズはこのページに保存されません。</p>
+        <div class="site-actions">
+          <button id="prepare" class="site-button site-button-primary" type="submit" disabled>同期内容を確認</button>
+          <button id="queue-save" class="site-button" type="button" disabled>後で同期する</button>
         </div>
-      </section>
-      <p class="related site-note">編集を保存し、別のタブやウィンドウで開いている記事一覧を閉じてから同期してください。ロック中の記事・サンプル・単語帳は同期しません。公開リポジトリでは、暗号化ファイルのサイズやコミット履歴を誰でも確認できます。</p>
-      <noscript><p>同期には JavaScript が必要です。</p></noscript>
+      </form>
+      <p class="site-status" id="queue-label" role="status"></p>
+      <button id="queue-discard" class="site-button" type="button" hidden>同期待ちを取り消す</button>
+      <p class="site-status" id="status" role="status">同期機能を読み込み中…</p>
+      <noscript><p class="site-status">同期には JavaScript が必要です。</p></noscript>
+    </div>
+    <section id="preview" class="site-panel" aria-labelledby="preview-heading" hidden>
+      <h2 id="preview-heading" tabindex="-1">同期プレビュー</h2>
+      <p class="site-preview-details" id="details"></p>
+      <div class="site-actions">
+        <button id="confirm" class="site-button site-button-primary" type="button">同期する</button>
+        <button id="cancel" class="site-button" type="button">キャンセル</button>
+      </div>
     </section>
+    <p class="site-note">編集を保存し、別のタブやウィンドウで開いている記事一覧を閉じてから同期してください。ロック中の記事・サンプル・単語帳は同期しません。公開リポジトリでは、暗号化ファイルのサイズやコミット履歴を誰でも確認できます。</p>
+    <a class="site-back" href="index.html">← ホームへ戻る</a>
   </main>
   <script src="static/site-bar.js"></script>
   <script type="module" src="static/js/web-sync-page.mjs"></script>

@@ -54,6 +54,7 @@ try {
     assert.equal(await page.locator('.download-item').count(), 4);
     await check('home');
     await page.locator('a[data-i18n="tryLocal"]').click();
+    await page.locator('a.doc-item-main').first().click();
     await page.locator('#modeEditBtn').click();
     await page.locator('.CodeMirror').first().waitFor();
     await check('workspace');
@@ -124,6 +125,7 @@ try {
 
   if (process.argv.includes('--models')) {
     await page.goto(`${origin}/app.html`);
+    await page.locator('a.doc-item-main').first().click();
     await page.locator('#settingsButton').click();
     await page.locator('#translationEnabled').check();
     await page.locator('#translationSourceJa').check();

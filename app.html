@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
-  <title>Fudoki — 文章ワークスペース</title>
+  <title>Fudoki — 記事</title>
 
   <!-- PWA Manifest -->
   <link rel="manifest" href="manifest.json">
@@ -124,9 +124,10 @@
   <div class="app" id="app">
 
     <!-- 文档栏（桌面常驻；移动端为抽屉） -->
-    <aside class="docbar" id="docbar" aria-label="ドキュメント一覧">
+    <section class="docbar" id="docbar" aria-labelledby="libraryTitle" aria-label="ドキュメント一覧">
       <div class="docbar-head">
         <p class="workspace-label" id="workspaceStorageLabel" data-i18n="workspaceBrowser">ブラウザーに保存</p>
+        <h1 class="library-title site-article-ui" id="libraryTitle" tabindex="-1" data-i18n="docListTitle">記事</h1>
       </div>
       <div class="docbar-tools">
         <div class="docbar-search">
@@ -156,12 +157,18 @@
           <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z" fill="currentColor"/></svg>
           <span data-i18n="newDoc">新規ドキュメント</span>
         </button>
+        <button type="button" class="btn library-settings site-article-ui" id="librarySettingsButton" aria-haspopup="dialog" aria-controls="settingsModal" data-i18n="settingsTitle">設定</button>
       </div>
-    </aside>
+      <p class="library-notice site-article-ui" id="libraryNotice" role="status" hidden></p>
+    </section>
     <div class="docbar-backdrop" id="docbarBackdrop" hidden></div>
 
     <!-- 主区 -->
     <main class="main">
+      <a class="reader-back site-article-ui" id="backToLibrary" href="app.html">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H4m6 6-6-6 6-6"/></svg>
+        <span data-i18n="docListTitle">記事</span>
+      </a>
       <header class="topbar">
         <div class="topbar-left">
           <button type="button" class="icon-btn" id="docbarToggle" aria-label="記事一覧を開く" title="記事一覧" aria-expanded="false" aria-controls="docbar">
@@ -169,7 +176,7 @@
           </button>
           <div class="workspace-heading">
             <div class="workspace-label" data-i18n="docListTitle">ドキュメント</div>
-            <h1 class="topbar-doc-title" id="topbarDocTitle"></h1>
+            <h1 class="topbar-doc-title" id="topbarDocTitle" tabindex="-1"></h1>
           </div>
         </div>
 
