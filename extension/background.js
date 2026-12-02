@@ -74,15 +74,9 @@
   const validPattern = (pattern) => typeof pattern === 'string' && /^https?:\/\/(?:[\w.-]+|\[[\da-f:]+\])\/\*$/i.test(pattern);
   async function syncSites() {
     const sites = (await api.storage.local.get(SITES))[SITES] ?? [];
-    const matches = [];
-    if (sites.includes(ALL_SITES) && await api.permissions.contains({ origins: ALL_SITE_ORIGINS })) {
-      matches.push(ALL_SITES);
-    } else {
-      if (sites.includes(ALL_SITES)) await api.storage.local.set({ [SITES]: sites.filter(site => site !== ALL_SITES), [BLOCKED_SITES]: [] });
-      for (const pattern of sites) {
-        if (validPattern(pattern) && await api.permissions.contains({ origins: [pattern] })) matches.push(pattern);
-      }
-    }
+    // Registration records the user's preference; the browser decides which
+    // matching pages may receive the script, including per-site grants.
+    const matches = sites.includes(ALL_SITES) ? ALL_SITE_ORIGINS : sites.filter(validPattern);
     const [existing] = await api.scripting.getRegisteredContentScripts({ ids: ['fudoki-auto'] });
     if (!matches.length) {
       if (existing) await api.scripting.unregisterContentScripts({ ids: ['fudoki-auto'] });
@@ -104,7 +98,15 @@
       documentUrlPatterns: ['http://*/*', 'https://*/*']
     })).catch(console.warn);
   }
-  api.runtime.onInstalled.addListener(() => { installMenu(); queueSites().catch(console.warn); });
+  api.runtime.onInstalled.addListener(({ reason }) => {
+    installMenu();
+    queueSites(async () => {
+      if (reason === 'install' && (await api.storage.local.get(SITES))[SITES] === undefined) {
+        await api.storage.local.set({ [SITES]: [ALL_SITES] });
+      }
+      await syncSites();
+    }).catch(console.warn);
+  });
   api.runtime.onStartup.addListener(() => queueSites().catch(console.warn));
   api.permissions.onRemoved.addListener(() => queueSites().catch(console.warn));
   api.commands?.onCommand.addListener((command) => {
@@ -248,20 +250,16 @@
           const stored = await api.storage.local.get([SITES, BLOCKED_SITES]);
           const sites = Array.isArray(stored[SITES]) ? stored[SITES] : [];
           const blocked = Array.isArray(stored[BLOCKED_SITES]) ? stored[BLOCKED_SITES] : [];
-          const allSitesEnabled = sites.includes(ALL_SITES) && await api.permissions.contains({ origins: ALL_SITE_ORIGINS });
-          if (allSitesEnabled) {
-            await api.storage.local.set({ [BLOCKED_SITES]: message.enabled ? blocked.filter(site => site !== pattern) : [...new Set([...blocked, pattern])] });
-            return { ok:true };
-          }
           if (message.enabled && !await api.permissions.contains({ origins: [pattern] })) return { ok: false, error: 'サイトへのアクセスが許可されていません。' };
-          await api.storage.local.set({ [SITES]: message.enabled ? [...new Set([...sites, pattern])] : sites.filter((site) => site !== pattern) });
-          await syncSites();
+          if (sites.includes(ALL_SITES)) {
+            await api.storage.local.set({ [BLOCKED_SITES]: message.enabled ? blocked.filter(site => site !== pattern) : [...new Set([...blocked, pattern])] });
+          } else {
+            await api.storage.local.set({ [SITES]: message.enabled ? [...new Set([...sites, pattern])] : sites.filter((site) => site !== pattern) });
+            await syncSites();
+          }
           if (message.enabled) {
             try { await api.scripting.executeScript({ target: { tabId: tab.id }, files: CARD_SCRIPTS }); }
             catch { return { ok: true, reload: true }; }
-          } else {
-            // Keep the API grant separate if it also serves the optional GitHub backup.
-            if (pattern !== 'https://api.github.com/*') await api.permissions.remove({ origins: [pattern] });
           }
           return { ok: true };
         });

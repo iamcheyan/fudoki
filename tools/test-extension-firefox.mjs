@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawn, execFileSync } from 'node:child_process';
-import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createServer } from 'node:http';
@@ -10,10 +10,6 @@ const root = fileURLToPath(new URL('../dist/extension-firefox/', import.meta.url
 const temp = await mkdtemp(join(tmpdir(), 'fudoki-firefox-'));
 const unpacked = join(temp, 'addon');
 await cp(root, unpacked, { recursive: true });
-const manifestPath = join(unpacked, 'manifest.json');
-const manifest = JSON.parse(await readFile(manifestPath, 'utf8'));
-assert.equal(manifest.host_permissions, undefined);
-await writeFile(manifestPath, JSON.stringify({ ...manifest, host_permissions: ['http://127.0.0.1/*'] }));
 const extension = join(temp, 'test.zip');
 execFileSync('zip', ['-qr', extension, '.'], { cwd: unpacked });
 const fixture = createServer((_, res) => res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }).end('<title>Firefox 日文</title><p id="jp">日本語を勉強します。</p>'));
@@ -73,21 +69,15 @@ async function run() {
   if (process.env.FUDOKI_DICTIONARY_ONLY === '1') return;
   await call(`/session/${session}/window`, undefined, 'DELETE');
   await wd('/window', { handle: popup });
-  await script(`const url = arguments[0]; const button = document.createElement('button'); button.id = 'test-enable'; button.textContent = 'Enable'; document.body.prepend(button);
-    button.addEventListener('click', async () => {
-      try {
-        const pattern = 'http://127.0.0.1/*';
-        if (!await browser.permissions.contains({ origins: [pattern] })) throw new Error('host permission denied');
-        const tab = (await browser.tabs.query({})).find(t => t.url === url);
-        window.testResult = await browser.runtime.sendMessage({ type:'fudoki:set-site', tabId:tab.id, pattern, enabled:true });
-      } catch (error) { window.testResult = {error:error.message}; }
-    });`, [fixtureUrl]);
-  const el = await wd('/element', { using: 'css selector', value: '#test-enable' });
-  await wd(`/element/${Object.values(el)[0]}/click`, {});
-  let result;
-  for (let i = 0; i < 50 && !result; i++) { result = await script('return window.testResult;'); if (!result) await sleep(100); }
-  assert.equal(result?.ok, true, JSON.stringify(result));
+  const defaultState = await wd('/execute/async', { script: `const done = arguments[arguments.length-1];
+    Promise.all([
+      browser.storage.local.get('fudoki:sites'),
+      browser.permissions.contains({ origins:['http://*/*','https://*/*'] }),
+      browser.scripting.getRegisteredContentScripts({ ids:['fudoki-auto'] })
+    ]).then(([state, granted, scripts]) => done({ sites:state['fudoki:sites'], granted, matches:scripts[0]?.matches }), error => done({ error:error.message }));`, args:[] });
+  assert.deepEqual(defaultState, { sites:['*://*/*'], granted:true, matches:['http://*/*','https://*/*'] });
   await wd('/window', { handle });
+  await navigate(fixtureUrl);
   await sleep(200);
   await script(`const range = document.createRange(); range.selectNodeContents(document.querySelector('#jp')); getSelection().removeAllRanges(); getSelection().addRange(range);`);
   await wd('/actions', { actions: [{ type:'key', id:'keys', actions:[{ type:'keyDown', value:'\uE008' }, { type:'keyUp', value:'\uE008' }] }] });

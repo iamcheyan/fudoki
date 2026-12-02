@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createServer } from 'node:http';
-import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -27,12 +27,6 @@ const unpacked = await mkdtemp(join(tmpdir(), 'fudoki-toolbar-'));
 let context;
 try {
   await cp(resolve(process.env.FUDOKI_EXTENSION_DIR || 'dist/extension-chrome'), unpacked, { recursive:true });
-  const manifestPath = join(unpacked, 'manifest.json');
-  const manifest = JSON.parse(await readFile(manifestPath, 'utf8'));
-  assert.equal(manifest.host_permissions, undefined);
-  // A disposable profile with preapproved scope tests the real settings writes,
-  // without pausing on a permission prompt. The built manifest remains untouched.
-  await writeFile(manifestPath, JSON.stringify({ ...manifest, host_permissions:['http://*/*', 'https://*/*'] }));
   context = await chromium.launchPersistentContext('', {
     executablePath, headless:false, viewport:null, ignoreDefaultArgs:['--disable-extensions'],
     args:['--enable-unsafe-extension-debugging', '--window-position=0,0', '--window-size=1280,800',
@@ -124,8 +118,12 @@ try {
   assert.notEqual(await view('getComputedStyle(document.activeElement).outlineStyle'), 'none');
   press('Tab'); assert.equal(await active(), 'dictionary.html#wordbook');
   press('Tab'); assert.equal(await active(), 'site');
+  await wait(() => view('document.querySelector("#site").getAttribute("aria-checked") === "true" && document.querySelector("#all-sites-mode").value === "direct"'), 'fresh install defaults to direct display on all sites');
+  press('Tab', 'Home');
+  await wait(() => view('document.querySelector("#all-status").textContent.includes("オフ") && !document.querySelector("#site").hasAttribute("aria-disabled")'), 'turn off the default global mode');
+  press('shift+Tab'); assert.equal(await active(), 'site');
   press('space');
-  await wait(() => view('document.querySelector("#site").getAttribute("aria-checked") === "true"'), 'keyboard enables this site');
+  await wait(() => view('document.querySelector("#site").getAttribute("aria-checked") === "true"'), 'keyboard enables only this site');
   assert.equal(await active(), 'site', 'site switch keeps keyboard focus');
   press('Tab'); assert.equal(await active(), 'all-sites-mode');
   press('Down');

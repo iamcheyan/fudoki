@@ -9,7 +9,7 @@ const dist = join(root, 'dist');
 const zip = process.argv.includes('--zip');
 const withModels = process.argv.includes('--with-models');
 if (withModels) execFileSync('python3', [join(root, 'tools/install-bergamot-assets.py'), '--check'], { stdio: 'inherit' });
-const version = process.env.EXTENSION_VERSION ?? '0.1.20';
+const version = process.env.EXTENSION_VERSION ?? '0.1.26';
 if (!/^(?:0|[1-9]\d*)(?:\.(?:0|[1-9]\d*)){2}$/.test(version) ||
     version.split('.').some((part) => Number(part) > 65535) || version === '0.0.0') {
   throw new Error(`Invalid extension version: ${version}`);
@@ -89,7 +89,7 @@ for (const browser of ['chrome', 'edge', 'firefox', 'safari']) {
     content_security_policy: {
       extension_pages: `script-src 'self'${withModels ? " 'wasm-unsafe-eval'" : ''}; object-src 'none'; img-src 'self' data: blob:; connect-src 'self' https://api.github.com; form-action 'none'; base-uri 'none'`
     },
-    optional_host_permissions: ['http://*/*', 'https://*/*'],
+    host_permissions: ['http://*/*', 'https://*/*'],
     background: usesBackgroundScripts ? { scripts: background } : { service_worker: 'worker.js' },
     ...(browser === 'firefox' ? { browser_specific_settings: { gecko: {
       id: 'fudoki@iamcheyan.com', strict_min_version: '140.0',

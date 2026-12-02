@@ -1,7 +1,7 @@
 // Install playwright-core separately, then set PLAYWRIGHT_CORE to its entry path if needed.
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
-import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -28,12 +28,8 @@ try {
 async function run() {
   await new Promise((resolve) => fixtureServer.listen(0, '127.0.0.1', resolve));
   const url = `http://127.0.0.1:${fixtureServer.address().port}/`;
-  // No permission dialogs in headless automation: use an ephemeral copy with
-  // localhost preapproved. The installed app never requests a host at install time.
-  const manifest = JSON.parse(await readFile(join(root, 'manifest.json'), 'utf8'));
-  assert.equal(manifest.host_permissions, undefined);
-  for (const path of ['worker.js', 'index.html', 'static', 'extension']) await cp(join(root, path), join(testDir, path), { recursive: true });
-  await writeFile(join(testDir, 'manifest.json'), JSON.stringify({ ...manifest, host_permissions: ['http://*/*', 'https://*/*'] }));
+  // Exercise the real packaged permission configuration on a fresh install.
+  for (const path of ['manifest.json', 'worker.js', 'index.html', 'static', 'extension']) await cp(join(root, path), join(testDir, path), { recursive: true });
   context = await chromium.launchPersistentContext('', {
     executablePath, args: ['--enable-unsafe-extension-debugging', '--disable-dev-shm-usage', '--no-proxy-server',
       '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1'], ignoreDefaultArgs: ['--disable-extensions'],
@@ -68,11 +64,29 @@ async function run() {
     const [tab] = await chrome.tabs.query({ url: `${url}*` });
     return chrome.runtime.sendMessage({ type: 'fudoki:set-site', tabId: tab.id, pattern, enabled });
   }, { url, pattern, enabled });
+  const card = page.locator('#fudoki-selection-card');
+  await popup.waitForFunction(() => {
+    const select = document.querySelector('#all-sites-mode');
+    return !select.disabled && select.value === 'direct';
+  }, null, { timeout: 5000 });
+  assert.equal(await popup.locator('#grant-all-sites').isHidden(), true);
+  await popup.waitForFunction(async () => (await chrome.scripting.getRegisteredContentScripts({ ids:['fudoki-auto'] })).length === 1);
+  await page.bringToFront();
+  await page.reload();
+  await select();
+  await card.waitFor({ state:'visible', timeout:5000 });
+  assert.equal(await page.locator('#fudoki-selection-toolbar').count(), 0, 'a fresh install opens the card directly');
+  await popup.locator('#all-sites-mode').selectOption('off');
+  await popup.locator('#all-status').getByText('全サイトでの自動表示をオフにしました。').waitFor();
+  await popup.reload();
+  await popup.waitForFunction(() => {
+    const select = document.querySelector('#all-sites-mode');
+    return !select.disabled && select.value === 'off';
+  });
   assert.deepEqual(await setSite(true), { ok: true });
   await page.bringToFront();
   await page.reload();
   await page.waitForTimeout(300);
-  const card = page.locator('#fudoki-selection-card');
   async function selectFrom(selector) {
     await page.locator(selector).evaluate((node) => {
       const range = document.createRange();
@@ -82,7 +96,7 @@ async function run() {
     });
     await page.keyboard.press('Shift');
   }
-  const select = () => selectFrom('#jp');
+  function select() { return selectFrom('#jp'); }
   let worker;
   if (!process.env.FUDOKI_BENCHMARK) {
     worker = context.serviceWorkers().find((item) => item.url() === `chrome-extension://${id}/worker.js`);

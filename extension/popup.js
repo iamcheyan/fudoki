@@ -4,16 +4,18 @@
   const status = document.querySelector('#status');
   const allModeSelect = document.querySelector('#all-sites-mode');
   const allStatus = document.querySelector('#all-status');
+  const grantButton = document.querySelector('#grant-all-sites');
+  const preferences = globalThis.FudokiCardPreferences;
   const siteKey = 'fudoki:sites';
   const blockedSiteKey = 'fudoki:blockedSites';
   const displayKey = 'fudoki:cardDisplay';
   const allSite = '*://*/*';
   const allSiteOrigins = ['http://*/*', 'https://*/*'];
-  let activeTab, activePattern, globalEnabled = false, siteEnabled = false, currentMode = 'direct';
+  let activeTab, activePattern, globalEnabled = false, globalPermission = false, sitePermission = false, siteEnabled = false, currentMode = 'direct';
   let saving = false;
   function setSaving(value) {
     saving = value;
-    for (const control of [button, allModeSelect]) {
+    for (const control of [button, allModeSelect, grantButton]) {
       if (value) control.setAttribute('aria-disabled', 'true');
       else control.removeAttribute('aria-disabled');
     }
@@ -49,45 +51,42 @@
 
   async function readDisplay() {
     const stored = (await api.storage.local.get(displayKey))[displayKey] ?? {};
-    return { ...stored, selectionMode:['icon','direct','off'].includes(stored.selectionMode) ? stored.selectionMode : 'direct' };
+    return { ...stored, selectionMode:preferences.normalize(stored).selectionMode };
   }
   async function writeDisplayMode(mode) {
     const display = await readDisplay();
     await api.storage.local.set({ [displayKey]: { ...display, selectionMode:mode } });
   }
   async function refreshSiteState() {
-    if (!activePattern) return;
-    const [stored, globalPermission, sitePermission] = await Promise.all([
+    const [stored, allGranted, siteGranted, display] = await Promise.all([
       api.storage.local.get([siteKey, blockedSiteKey]),
       api.permissions.contains({ origins:allSiteOrigins }),
-      api.permissions.contains({ origins:[activePattern] })
+      activePattern ? api.permissions.contains({ origins:[activePattern] }) : false,
+      readDisplay()
     ]);
     const sites = Array.isArray(stored[siteKey]) ? stored[siteKey] : [];
     const blocked = Array.isArray(stored[blockedSiteKey]) ? stored[blockedSiteKey] : [];
-    globalEnabled = sites.includes(allSite) && globalPermission;
-    siteEnabled = globalEnabled ? !blocked.includes(activePattern) : sites.includes(activePattern) && sitePermission;
-    const display = await readDisplay(); currentMode = display.selectionMode;
+    globalEnabled = sites.includes(allSite);
+    globalPermission = allGranted;
+    sitePermission = siteGranted;
+    currentMode = display.selectionMode;
+    siteEnabled = currentMode !== 'off' && sitePermission && (globalEnabled ? !blocked.includes(activePattern) : sites.includes(activePattern));
     button.setAttribute('aria-checked', String(siteEnabled));
-    button.disabled = currentMode === 'off';
+    button.disabled = !activePattern || currentMode === 'off';
     button.title = currentMode === 'off' ? '表示設定で自動表示が無効です' : '';
-  }
-  async function setupAllSites() {
-    const stored = await api.storage.local.get(siteKey);
-    const sites = Array.isArray(stored[siteKey]) ? stored[siteKey] : [];
-    globalEnabled = sites.includes(allSite) && await api.permissions.contains({ origins:allSiteOrigins });
-    const display = await readDisplay(); currentMode = display.selectionMode;
-    allModeSelect.value = globalEnabled && currentMode !== 'off' ? currentMode : 'off';
+    allModeSelect.value = globalEnabled ? currentMode : 'off';
     allModeSelect.disabled = false;
+    grantButton.hidden = !globalEnabled || globalPermission || currentMode === 'off';
   }
   // Keep focus during async writes; native disabled would remove it from the
   // active control. Tab and Escape must still work while saving.
   allModeSelect.addEventListener('keydown', event => {
     if (saving && !['Tab', 'Escape'].includes(event.key)) event.preventDefault();
   });
-  allModeSelect.addEventListener('change', async () => {
+  allModeSelect.addEventListener('change', () => changeAllSites(allModeSelect.value));
+  grantButton.addEventListener('click', () => changeAllSites(currentMode));
+  async function changeAllSites(requestedMode) {
     if (saving) return;
-    const requestedMode = allModeSelect.value;
-    const permissionRequest = requestedMode === 'off' ? Promise.resolve(true) : api.permissions.request({ origins:allSiteOrigins });
     setSaving(true); allStatus.textContent = '';
     try {
       if (requestedMode === 'off') {
@@ -98,7 +97,9 @@
         globalEnabled = false;
         allStatus.textContent = '全サイトでの自動表示をオフにしました。';
       } else {
-        if (!await permissionRequest) throw new Error('サイトへのアクセスが許可されていません。');
+        if (!globalPermission && !await api.permissions.request({ origins:allSiteOrigins }).catch(() => false)) {
+          throw new Error('ブラウザーの拡張機能設定で、Fudoki にすべてのサイトへのアクセスを許可してください。');
+        }
         await writeDisplayMode(requestedMode);
         const result = await api.runtime.sendMessage({ type:'fudoki:set-all-sites', tabId:activeTab?.id, enabled:true });
         if (!result?.ok) throw new Error(result?.error || '全サイトの自動表示を変更できませんでした。');
@@ -108,26 +109,27 @@
       await refreshSiteState();
     } catch (error) {
       allStatus.textContent = error.message || '自動表示を変更できませんでした。';
-      await setupAllSites();
+      await refreshSiteState();
     } finally { setSaving(false); }
-  });
+  }
   async function setupSite() {
     [activeTab] = await api.tabs.query({ active:true, currentWindow:true });
     const url = activeTab?.url ? new URL(activeTab.url) : null;
     if (!url || !/^https?:$/.test(url.protocol)) {
       button.setAttribute('aria-checked','false'); button.disabled = true;
       status.textContent = 'このページでは選択テキストを解析できません。';
-      await setupAllSites(); return;
+      await refreshSiteState(); return;
     }
     activePattern = `${url.protocol}//${url.hostname}/*`;
-    await Promise.all([setupAllSites(), refreshSiteState()]);
+    await refreshSiteState();
     button.addEventListener('click', async () => {
       if (saving) return;
       const next = !siteEnabled;
-      const permissionRequest = !globalEnabled && next ? api.permissions.request({ origins:[activePattern] }) : Promise.resolve(true);
       setSaving(true); status.textContent = '';
       try {
-        if (!await permissionRequest) throw new Error('サイトへのアクセスが許可されていません。右クリックメニューからは引き続き利用できます。');
+        if (next && !sitePermission && !await api.permissions.request({ origins:[activePattern] }).catch(() => false)) {
+          throw new Error('ブラウザーの拡張機能設定で、Fudoki にこのサイトへのアクセスを許可してください。');
+        }
         await refreshSiteState();
         const result = await api.runtime.sendMessage({ type:'fudoki:set-site', tabId:activeTab.id, pattern:activePattern, enabled:next });
         if (!result?.ok) throw new Error(result?.error || 'このサイトの設定を更新できませんでした。');
