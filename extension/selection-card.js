@@ -18,6 +18,8 @@
     placeCard = placeToolbar = renderReading = closeDetails = closeMenu = refreshFavorites = isPinned = null;
   }
   const gap = 10;
+  const copyIconPath = 'M9 9V5a1 1 0 0 1 1-1h9a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-4M6 8h9a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2z';
+  const copiedIconPath = 'm5 13 4 4L19 7';
   // Mirror the relevant design tokens inside each closed shadow root. Host-page
   // styles and CSP must not determine the palette or require a stylesheet fetch.
   const shadowPalette = (root) => `
@@ -67,6 +69,11 @@
     [hidden]{display:none!important}
     .translation:not(:empty){border-top:1px solid var(--rule);margin-top:8px;padding-top:8px;white-space:pre-wrap}
     .translation-label{color:var(--muted);font-size:.82em;font-weight:650}
+    .section-head{display:flex;align-items:center;gap:6px;min-height:26px}
+    .section-head .section-label{flex:1 1 auto;min-width:0;margin:0;color:var(--muted);font-size:.78em;font-weight:650}
+    .section-copy{flex:0 0 26px;width:26px;height:26px;color:var(--muted)}
+    .section-copy:hover:not(:disabled){background:var(--button);color:var(--ink)}
+    .section-copy.copied{color:var(--brand)}
     .source-controls{display:flex;flex-wrap:wrap;align-items:center;gap:2px;margin-inline-end:auto}
     .translate-actions{display:flex;gap:2px}
     .translate-actions button{width:auto;padding-inline:6px;font:600 .72em/1 system-ui,sans-serif;white-space:nowrap}
@@ -323,6 +330,38 @@
     void readGlosses();
   }
   // Normalize display only. The selected string, including line breaks, is still saved as-is.
+  // Copy the selection as clean text. Japanese keeps kana in parentheses only
+  // where the reading differs from the surface, so paragraphs stay readable.
+  function japaneseCopyText(text, tokens) {
+    let output = '';
+    let cursor = 0;
+    for (const token of tokens || []) {
+      const { surface, start, reading } = token;
+      if (!surface || start < cursor || !text.startsWith(surface, start)) continue;
+      output += text.slice(cursor, start);
+      cursor = start + surface.length;
+      const kana = (reading || '').trim();
+      // Skip words already inside brackets so copied text never nests parentheses.
+      const inBrackets = /[（(]/.test(text[start - 1] || '') || /[）)]/.test(text[start + surface.length] || '');
+      const annotate = !inBrackets && kana && kana !== surface && /[\p{Script=Han}]/u.test(surface) && /[\p{Script=Hiragana}\p{Script=Katakana}]/u.test(kana);
+      output += annotate ? `${surface}（${kana}）` : surface;
+    }
+    output += text.slice(cursor);
+    return output.split('\n').map(line => line.replace(/[ \t\u3000]+/gu, ' ').trim()).filter((line, index, all) => line || all[index - 1]).join('\n').trim();
+  }
+  async function copyToClipboard(value) {
+    if (!value) return false;
+    try { await navigator.clipboard.writeText(value); return true; } catch (_) {}
+    const area = document.createElement('textarea');
+    area.value = value; area.setAttribute('readonly', ''); area.setAttribute('aria-hidden', 'true');
+    Object.assign(area.style, { position:'fixed', top:'-1000px', left:'0', opacity:'0' });
+    document.documentElement.append(area);
+    area.select();
+    let copied = false;
+    try { copied = document.execCommand('copy'); } catch (_) {}
+    area.remove();
+    return copied;
+  }
   function populate(reading, text, tokens, onWord) {
     const output = document.createDocumentFragment();
     const append = (item) => { if (output.childNodes.length) output.append(' '); output.append(item); };
@@ -424,14 +463,23 @@
     const tokenDetail = element('article'); tokenDetail.className = 'token-detail'; tokenDetail.id = 'fudoki-token-detail'; tokenDetail.hidden = true;
     tokenDetail.setAttribute('role','dialog'); tokenDetail.setAttribute('aria-label','単語の詳細');
     tokenDetail.tabIndex = -1;
-    reading.append(words);
+    const translationHead = element('div', '', 'section-head'); translationHead.hidden = true;
+    const translationLabel = element('span', '', 'section-label');
+    const translationCopy = iconButton('翻訳をコピー', copyIconPath); translationCopy.classList.add('section-copy');
+    const japaneseHead = element('div', '', 'section-head');
+    const japaneseLabel = element('span', '日本語', 'section-label');
+    const japaneseCopy = iconButton('選択テキストをコピー', copyIconPath); japaneseCopy.classList.add('section-copy');
+    japaneseHead.append(japaneseLabel, japaneseCopy);
+    translationLabel.textContent = '翻訳';
+    translationHead.append(translationLabel, translationCopy);
+    reading.append(japaneseHead, words);
     const translated = element('div', '', 'translation');
     translated.lang = 'ja'; translated.setAttribute('role', 'status');
     const translateActions = element('div', '', 'translate-actions'); translateActions.hidden = true;
     // Use phrasebook detection for translation only; keep dictionary analysis unchanged.
     const source = text.length <= 12000 ? phrasebook?.detect(text) : null;
     const translateButtons = [];
-    let translatedDirection;
+    let translatedDirection, translatedValue = '';
     if (source) for (const target of phrasebook.LANGS) {
       if (source === target) continue;
       const direction = `${source}-${target}`;
@@ -446,7 +494,9 @@
         const value = element('div', result.ok ? result.translation : 'この文はオフラインのフレーズ集に収録されていません。');
         if (result.ok) value.lang = lang;
         translatedDirection = direction;
+        translatedValue = result.ok ? result.translation : '';
         translated.replaceChildren(heading, value);
+        translationHead.hidden = !translatedValue;
         placeCard?.();
       });
       translateButtons.push({ button, direction }); translateActions.append(button);
@@ -576,6 +626,28 @@
     }
     lookupSection.addEventListener('toggle', () => { if (host === card) placeCard?.(); });
     const status = element('small'); status.className = 'status'; status.setAttribute('role','status');
+    let copyTimer;
+    function wireCopy(button, label, read) {
+      const shape = button.querySelector('svg path');
+      button.addEventListener('click', async event => {
+        if (!event.isTrusted || button.disabled) return;
+        const value = read();
+        const copied = Boolean(value) && await copyToClipboard(value);
+        if (host !== card) return;
+        button.classList.toggle('copied', copied);
+        shape?.setAttribute('d', copied ? copiedIconPath : copyIconPath);
+        status.textContent = copied ? `${label}をコピーしました` : 'コピーできませんでした。';
+        clearTimeout(copyTimer);
+        copyTimer = setTimeout(() => {
+          if (host !== card) return;
+          button.classList.remove('copied');
+          shape?.setAttribute('d', copyIconPath);
+          if (status.textContent === `${label}をコピーしました`) status.textContent = '';
+        }, 1600);
+      });
+    }
+    wireCopy(japaneseCopy, '選択テキスト', () => japaneseCopyText(text, tokens));
+    wireCopy(translationCopy, '翻訳', () => translatedValue);
     if (language === 'en') void lookupEnglish();
     const analysisError = element('small'); analysisError.className = 'status'; analysisError.setAttribute('role','status');
     let drag, floating, pinned = false, detailControls;
@@ -587,7 +659,7 @@
     sourceControls.append(translateActions, externalToggle);
     header.append(sourceControls, mainControls.controls);
     reading.prepend(externalPanel);
-    reading.append(onlineResults, lookupSection, translated, analysisError, status);
+    reading.append(onlineResults, lookupSection, translationHead, translated, analysisError, status);
     article.append(header, mainControls.menu, reading); shadow.append(article, tokenDetail);
     document.documentElement.append(card);
     mainControls.updatePin(false);
@@ -721,6 +793,8 @@
       translateActions.hidden = translateButtons.every(({ button }) => button.hidden);
       if (translatedDirection && !display.translationDirections.includes(translatedDirection)) {
         translatedDirection = undefined;
+        translatedValue = '';
+        translationHead.hidden = true;
         translated.replaceChildren();
       }
       if (tokens) { clearWord(); populate(words, text, tokens, showWord); }

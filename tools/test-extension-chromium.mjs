@@ -201,6 +201,20 @@ async function run() {
     assert.ok(word, `${surface} remains a single clickable word`);
     assert.ok(toText(findNode(shadow, (node) => hasClass(node, 'word-group') && toText(node).includes(surface))).includes(reading), `${surface} has its reading above the word`);
   }
+  // Copying keeps the kana in parentheses, without nesting existing brackets.
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: url });
+  const copyButton = findNode(shadow, node => node.nodeName === 'BUTTON' && node.attributes?.some((attr, i) => attr === 'aria-label' && node.attributes[i + 1] === '選択テキストをコピー'));
+  assert.ok(copyButton, 'the Japanese section offers a copy button');
+  const requestsBeforeCopy = await worker.evaluate(() => globalThis.fudokiTestReadingRequests);
+  const { model: { border: copyBox } } = await cdp.send('DOM.getBoxModel', { nodeId: copyButton.nodeId });
+  await page.mouse.click((copyBox[0] + copyBox[4]) / 2, (copyBox[1] + copyBox[5]) / 2);
+  await page.waitForTimeout(250);
+  const copiedSelection = await page.evaluate(() => navigator.clipboard.readText());
+  assert.match(copiedSelection, /日本語（にほんご）/, 'copied Japanese annotates kana in parentheses');
+  assert.doesNotMatch(copiedSelection, /（[^）]*（/, 'copied text never nests parentheses');
+  assert.ok(copiedSelection.includes('\n'), 'copied text keeps its paragraph breaks');
+  assert.doesNotMatch(copiedSelection, / {2,}/, 'copied text has no padded spaces');
+  assert.equal(await worker.evaluate(() => globalThis.fudokiTestReadingRequests), requestsBeforeCopy, 'copying does not re-tokenize');
   const readOutput = () => page.evaluate(() => {
     // Shadow remains closed to regular pages; CDP supplies the internals separately.
     const panel = document.querySelector('#fudoki-selection-card');
