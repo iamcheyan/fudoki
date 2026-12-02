@@ -9,7 +9,7 @@ const dist = join(root, 'dist');
 const zip = process.argv.includes('--zip');
 const withModels = process.argv.includes('--with-models');
 if (withModels) execFileSync('python3', [join(root, 'tools/install-bergamot-assets.py'), '--check'], { stdio: 'inherit' });
-const version = process.env.EXTENSION_VERSION ?? '0.1.27';
+const version = process.env.EXTENSION_VERSION ?? '0.1.28';
 if (!/^(?:0|[1-9]\d*)(?:\.(?:0|[1-9]\d*)){2}$/.test(version) ||
     version.split('.').some((part) => Number(part) > 65535) || version === '0.0.0') {
   throw new Error(`Invalid extension version: ${version}`);
@@ -64,13 +64,13 @@ for (const browser of ['chrome', 'edge', 'firefox', 'safari']) {
   for (const [path, bytes] of compactDictionary) await writeFile(join(target, path), bytes);
   await cp(join(root, 'extension'), join(target, 'extension'), { recursive: true, filter: path => !path.endsWith('/auto-sync.js') });
   await cp(join(dist, 'dict-data'), join(target, 'extension', 'dictionary-data'), {
-    recursive: true, filter: path => !path.endsWith('/stamp') && !path.endsWith('\\stamp')
+    recursive: true, dereference: true, filter: path => !path.endsWith('/stamp') && !path.endsWith('\\stamp')
   });
   await cp(join(root, 'LICENSE'), join(target, 'LICENSE'));
   await writeFile(join(target, 'index.html'), index);
   await writeFile(join(target, 'extension/kuromoji-worker.js'), workerTokenizer);
   await writeFile(join(target, 'extension/dictionary-background.js'), `(() => {\n${dictionaryEngine}\n  globalThis.FudokiPackagedDictionary = createPackagedDictionary;\n})();\n`);
-  const background = ['extension/kuromoji-worker.js', 'static/segmenter.js', 'static/js/dictionary.js', 'static/js/reading-tokens.js', 'static/js/romaji.js', 'extension/dictionary-background.js', 'extension/external-sources.js', 'extension/background.js'];
+  const background = ['extension/kuromoji-worker.js', 'static/segmenter.js', 'static/js/dictionary.js', 'static/js/reading-tokens.js', 'static/js/romaji.js', 'extension/dictionary-background.js', 'extension/external-sources.js', 'extension/card-preferences.js', 'extension/youdao-online.js', 'extension/background.js'];
   const manifest = {
     manifest_version: 3,
     name: 'Fudoki · 日本語のテキスト解析',
@@ -87,7 +87,7 @@ for (const browser of ['chrome', 'edge', 'firefox', 'safari']) {
     options_ui: { page: 'extension/options.html', open_in_tab: true },
     permissions: ['activeTab', 'contextMenus', 'scripting', 'storage'],
     content_security_policy: {
-      extension_pages: `script-src 'self'${withModels ? " 'wasm-unsafe-eval'" : ''}; object-src 'none'; img-src 'self' data: blob:; connect-src 'self' https://api.github.com; form-action 'none'; base-uri 'none'`
+      extension_pages: `script-src 'self'${withModels ? " 'wasm-unsafe-eval'" : ''}; object-src 'none'; img-src 'self' data: blob:; connect-src 'self' https://api.github.com https://dict.youdao.com https://m.youdao.com; form-action 'none'; base-uri 'none'`
     },
     host_permissions: ['http://*/*', 'https://*/*'],
     background: usesBackgroundScripts ? { scripts: background } : { service_worker: 'worker.js' },

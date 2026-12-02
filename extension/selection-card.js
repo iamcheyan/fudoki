@@ -34,11 +34,11 @@
     ${shadowPalette('article')}
     article{box-sizing:border-box;display:flex;flex-direction:column;max-height:var(--available);
       background:var(--surface);color:var(--ink);border:1px solid var(--rule);
-      border-radius:12px;box-shadow:var(--shadow);overflow:hidden;
-      font:var(--card-size, 12pt)/1.55 system-ui,sans-serif;text-align:start;
+      border-radius:8px;box-shadow:var(--shadow);overflow:hidden;
+      font:var(--card-size, 10pt)/1.45 system-ui,sans-serif;text-align:start;
       letter-spacing:normal;word-spacing:normal;text-indent:0;text-transform:none;
       direction:ltr;writing-mode:horizontal-tb;font-variant:normal;font-feature-settings:normal}
-    header{display:flex;flex:0 0 auto;align-items:center;justify-content:flex-end;gap:2px;padding:4px 6px}
+    header{display:flex;flex:0 0 auto;align-items:center;justify-content:flex-end;gap:2px;padding:2px 5px}
     article>header{background:var(--brand);color:var(--brand-ink)}
     article>header button:hover:not(:disabled){background:rgba(255,255,255,.16)}
     article>header button:focus-visible{outline-color:currentColor}
@@ -60,7 +60,7 @@
     button.word.pos-card:focus-visible{outline-color:currentColor}
     button svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.7;
       stroke-linecap:round;stroke-linejoin:round}
-    .reading{min-height:0;overflow:auto;overscroll-behavior:contain;padding:8px 10px;
+    .reading{min-height:0;overflow:auto;overscroll-behavior:contain;padding:6px 8px;
       white-space:normal;overflow-wrap:anywhere;line-break:strict}
     .card-header{flex-wrap:wrap;cursor:grab;touch-action:none;user-select:none}
     .card-header.is-dragging{cursor:grabbing}
@@ -74,9 +74,12 @@
     .external-note{color:var(--muted);margin:0 0 6px;font-size:.8em}
     .external-actions{display:flex;flex-wrap:wrap;gap:4px}
     .external-actions button{width:auto;height:auto;min-height:32px;padding:4px 8px;border:1px solid var(--rule);font:inherit;font-size:.8em}
-    .lookup-section{border-top:1px solid var(--rule);margin-top:8px;padding:6px 0 0}
-    .lookup-heading{display:flex;align-items:baseline;gap:8px;font-size:.82em;font-weight:650;color:var(--muted)}
-    .lookup-heading .lookup-status{flex:1;min-width:0;margin:0;font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .lookup-section,.provider{border-top:1px solid var(--rule);margin-top:5px}
+    .lookup-heading,.provider>summary{padding:4px 0;color:var(--muted);font-size:.85em;font-weight:650;cursor:pointer}
+    .lookup-heading .lookup-status{margin-inline-start:6px;font-weight:400}
+    .provider-body{margin:0 0 4px;white-space:pre-wrap}
+    .provider-body p{margin:2px 0}
+    .provider-pronunciation{color:var(--muted);font-size:.85em}
     .lookup-status{margin:3px 0;color:var(--muted);font-size:.82em}
     .lookup-results{list-style:none;margin:0;padding:0}
     .lookup-entry{padding:5px 0;border-top:1px solid var(--rule)}
@@ -482,10 +485,11 @@
       placeCard?.();
       if (!externalPanel.hidden && event.detail === 0) externalActions.querySelector('button:not(:disabled)')?.focus();
     });
-    const lookupSection = element('section'); lookupSection.className = 'lookup-section'; lookupSection.hidden = language !== 'en';
-    const lookupHeading = element('div'); lookupHeading.className = 'lookup-heading';
+    const lookupSection = element('details', '', 'lookup-section'); lookupSection.hidden = language !== 'en';
+    lookupSection.open = true;
+    const lookupHeading = element('summary', '', 'lookup-heading');
     const lookupStatus = element('span'); lookupStatus.className = 'lookup-status'; lookupStatus.textContent = '調べています…';
-    lookupHeading.append(element('span', '英語の辞書'), lookupStatus, element('span', 'offline'));
+    lookupHeading.append(element('span', '英語の辞書 · オフライン'), lookupStatus);
     const lookupResults = element('ol'); lookupResults.className = 'lookup-results';
     lookupSection.append(lookupHeading, lookupResults);
     const renderLookup = (data) => {
@@ -516,6 +520,61 @@
       } catch { lookupStatus.textContent = '辞書データを読み込めませんでした。'; }
       placeCard?.();
     };
+    const onlineResults = element('div'); onlineResults.hidden = true;
+    const canUseYoudao = source === 'en' && /^[\p{Script=Latin}\p{N}\p{P}\p{S}\s\p{M}]+$/u.test(text) && text.length <= 500;
+    let onlineRequest;
+    function addProvider(label, lang, render) {
+      const section = element('details', '', 'provider'); section.open = true;
+      const body = element('div', '', 'provider-body'); body.lang = lang;
+      render(body);
+      section.append(element('summary', label), body);
+      section.addEventListener('toggle', () => { if (host === card) placeCard?.(); });
+      onlineResults.append(section);
+    }
+    async function updateYoudao() {
+      const showOnline = canUseYoudao && display.youdaoOnline;
+      if (!showOnline) {
+        if (onlineRequest) lookupSection.open = true;
+        onlineRequest = undefined; onlineResults.hidden = true;
+        onlineResults.replaceChildren();
+        return;
+      }
+      if (onlineRequest || host !== card) return;
+      const request = onlineRequest = {};
+      onlineResults.hidden = false;
+      onlineResults.append(element('p', '有道に問い合わせ中…', 'lookup-status'));
+      try {
+        const data = await api.runtime.sendMessage({ type:'fudoki:youdao', text });
+        if (onlineRequest !== request || host !== card) return;
+        onlineResults.replaceChildren();
+        if (!data?.ok) throw new Error();
+        if (data.translation) addProvider('有道翻訳 · 英語 → 中国語', 'zh-Hans', body => {
+          if (!data.translation.ok) body.lang = 'ja';
+          body.textContent = data.translation.ok ? data.translation.translation : '有道翻訳を取得できませんでした。';
+        });
+        if (data.dictionary) addProvider('有道詞典 · 英中', 'zh-Hans', body => {
+          if (!data.dictionary.ok || !data.dictionary.words.length) {
+            body.lang = 'ja';
+            body.textContent = data.dictionary.ok ? '一致する語がありません。' : '有道詞典を取得できませんでした。';
+            return;
+          }
+          for (const word of data.dictionary.words) {
+            const title = element('strong', word.title); title.lang = 'en'; body.append(title);
+            const accents = [word.uk && `英 /${word.uk}/`, word.us && word.us !== word.uk && `米 /${word.us}/`].filter(Boolean);
+            if (accents.length) body.append(element('p', accents.join(' · '), 'provider-pronunciation'));
+            for (const meaning of word.meanings) body.append(element('p', meaning));
+          }
+        });
+        if (data.translation?.ok || data.dictionary?.words?.length) lookupSection.open = false;
+        else lookupSection.open = true;
+      } catch {
+        if (onlineRequest !== request || host !== card) return;
+        onlineResults.replaceChildren(element('p', '有道を利用できません。オフライン辞書は引き続き使えます。', 'lookup-status'));
+        lookupSection.open = true;
+      }
+      placeCard?.();
+    }
+    lookupSection.addEventListener('toggle', () => { if (host === card) placeCard?.(); });
     const status = element('small'); status.className = 'status'; status.setAttribute('role','status');
     if (language === 'en') void lookupEnglish();
     const analysisError = element('small'); analysisError.className = 'status'; analysisError.setAttribute('role','status');
@@ -528,7 +587,7 @@
     sourceControls.append(translateActions, externalToggle);
     header.append(sourceControls, mainControls.controls);
     reading.prepend(externalPanel);
-    reading.append(lookupSection, translated, analysisError, status);
+    reading.append(onlineResults, lookupSection, translated, analysisError, status);
     article.append(header, mainControls.menu, reading); shadow.append(article, tokenDetail);
     document.documentElement.append(card);
     mainControls.updatePin(false);
@@ -577,9 +636,9 @@
       if (!pinned && (!range.startContainer.isConnected || (!floating && (rect.bottom <= 0 || rect.top >= height)))) { close(); return; }
       const below = height - rect.bottom - 2 * gap;
       const above = rect.top - 2 * gap;
-      const cardWidth = Math.min(width - 2 * gap, 760, Math.max(540, rect.width));
+      const cardWidth = Math.min(width - 2 * gap, 400, Math.max(320, rect.width));
       const left = Math.max(gap, Math.min(rect.left, width - cardWidth - gap));
-      const limit = Math.max(0, Math.min(480, height - 2 * gap, Math.ceil(height * .55)));
+      const limit = Math.max(0, Math.min(360, height - 2 * gap, Math.ceil(height * .55)));
       card.style.width = `${Math.max(0,cardWidth)}px`;
       card.style.left = `${left}px`;
       card.style.setProperty('--available', `${limit}px`);
@@ -609,7 +668,7 @@
     let tokens, activeWord;
     function placeDetails() {
       const main = card.getBoundingClientRect(), anchor = activeWord.getBoundingClientRect();
-      const width = Math.max(0, Math.min(420, innerWidth - 2 * gap));
+      const width = Math.max(0, Math.min(360, innerWidth - 2 * gap));
       const above = main.top - 2 * gap, below = innerHeight - main.bottom - 2 * gap;
       const side = innerWidth - main.right - 2 * gap >= width;
       const room = Math.max(above, below);
@@ -665,6 +724,7 @@
         translated.replaceChildren();
       }
       if (tokens) { clearWord(); populate(words, text, tokens, showWord); }
+      void updateYoudao();
       placeCard?.();
     };
     renderReading();

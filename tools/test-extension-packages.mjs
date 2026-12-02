@@ -4,7 +4,7 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 const dist = fileURLToPath(new URL('../dist/', import.meta.url));
-const version = process.env.EXTENSION_VERSION ?? '0.1.27';
+const version = process.env.EXTENSION_VERSION ?? '0.1.28';
 
 for (const browser of ['chrome', 'edge', 'firefox', 'safari']) {
   test(`${browser}: installable ZIP layout and platform manifest`, () => {
@@ -17,6 +17,7 @@ for (const browser of ['chrome', 'edge', 'firefox', 'safari']) {
     assert.equal(manifest.version, version);
     assert.deepEqual(manifest.host_permissions, ['http://*/*', 'https://*/*']);
     assert.equal(manifest.optional_host_permissions, undefined);
+    assert.equal(manifest.host_permissions.includes('https://dict.youdao.com/*'), false);
     assert.doesNotMatch(manifest.content_security_policy.extension_pages, /translate\.googleapis/);
     assert.ok(!manifest.permissions.includes('alarms'));
     assert.ok(!files.has('extension/auto-sync.js'));
@@ -41,7 +42,7 @@ for (const browser of ['chrome', 'edge', 'firefox', 'safari']) {
       assert.equal(manifest.browser_specific_settings?.gecko, undefined);
     }
     for (const file of [
-      'index.html', 'static/design-tokens.css', 'static/theme-bootstrap.js', 'static/product-nav.css', 'static/brand-mark.svg', 'extension/extension-ui.css', 'extension/background.js', 'extension/library-bridge.js', 'extension/selection-card.js',
+      'index.html', 'static/design-tokens.css', 'static/theme-bootstrap.js', 'static/product-nav.css', 'static/brand-mark.svg', 'extension/extension-ui.css', 'extension/background.js', 'extension/library-bridge.js', 'extension/selection-card.js', 'extension/youdao-online.js',
       'static/libs/dict/base.dat.gz', manifest.action.default_popup, manifest.options_ui.page,
       'extension/dictionary.html', 'extension/dictionary.css', 'extension/dictionary-sources.html',
       'extension/dictionary-page.mjs', 'extension/dictionary-engine.mjs', 'extension/dictionary-worker.mjs',

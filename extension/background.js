@@ -134,6 +134,23 @@
         if (message.type === 'fudoki:open-wordbook') await openWordbook();
         else await api.runtime.openOptionsPage();
         return { ok: true };
+      case 'fudoki:youdao': {
+        const youdao = globalThis.FudokiYoudao;
+        if (!httpUrl(sender.url) || sender.frameId !== 0 || !sender.tab || !youdao.eligible(message.text)) break;
+        const { key, normalize } = globalThis.FudokiCardPreferences;
+        if (!normalize((await api.storage.local.get(key))[key]).youdaoOnline) break;
+        if (api.runtime.getBrowserInfo && !await api.permissions.contains({ data_collection:['websiteContent'] })) break;
+        if (!await api.permissions.contains({ origins:['https://dict.youdao.com/*', 'https://m.youdao.com/*'] })) break;
+        const text = message.text.normalize('NFKC').trim().replace(/\s+/gu, ' ');
+        const words = text.match(/[\p{Script=Latin}]+(?:['’\-][\p{Script=Latin}]+)*/gu) || [];
+        const lookup = words.length <= 3 && text.length <= 80 && !/[.!?].*\s/u.test(text);
+        const translate = words.length >= 2;
+        const [dictionary, translation] = await Promise.all([
+          lookup ? youdao.dictionary(text.replace(/^[“"(]+|[”").!?]+$/gu, '')).catch(() => ({ ok:false })) : null,
+          translate ? youdao.translate(text).catch(() => ({ ok:false })) : null
+        ]);
+        return { ok:true, dictionary, translation };
+      }
       case 'fudoki:open-external-source': {
         if (!httpUrl(sender.url) || sender.frameId !== 0 || !sender.tab) break;
         if (message.source !== 'youdao-translate' && !allowedText(message.text)) break;

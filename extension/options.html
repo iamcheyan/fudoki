@@ -23,6 +23,12 @@
     <p class="option-help">初期設定では、ブラウザーでアクセスを許可したサイトで、テキストを選ぶとカードが開きます。サイトごとの設定は拡張ポップアップで変更できます。</p>
     <p id="status" role="status"></p>
   </section>
+  <section class="utility-panel" aria-labelledby="youdao-heading">
+    <h2 id="youdao-heading">有道 · オンライン英中辞書</h2>
+    <div class="option-row"><button type="button" role="switch" aria-checked="false" aria-describedby="youdao-help" data-option="youdaoOnline" disabled>英語を自動で調べる・中国語に翻訳する</button></div>
+    <p id="youdao-help">オンにすると、カードを開いた時に選択した英文だけを有道に送信します。API キーは不要です。オフライン辞書は設定に関係なく使えます。</p>
+    <p id="youdao-status" role="status"></p>
+  </section>
   <section class="utility-panel" aria-labelledby="translation-heading">
     <h2 id="translation-heading">オフライン翻訳</h2>
     <p>使いたい方向をオンにすると、選択カードから翻訳できます。同梱のフレーズ集に収録された文だけが対象です。選んだテキストは外部に送信されません。</p>
@@ -37,7 +43,7 @@
   </section>
   <section class="utility-panel" aria-labelledby="font-heading">
     <div class="utility-row bar"><h2 id="font-heading">文字サイズ</h2><div class="stepper" role="group" aria-labelledby="font-heading">
-      <button type="button" id="smaller" aria-label="文字を小さくする" disabled>−</button><output id="size">12 pt</output><button type="button" id="larger" aria-label="文字を大きくする" disabled>＋</button>
+      <button type="button" id="smaller" aria-label="文字を小さくする" disabled>−</button><output id="size">10 pt</output><button type="button" id="larger" aria-label="文字を大きくする" disabled>＋</button>
     </div></div>
   </section>
   <section class="utility-panel" aria-labelledby="annotation-heading">

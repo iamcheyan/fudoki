@@ -59,7 +59,27 @@
   larger.addEventListener('click', () => save({ fontSize: state.fontSize + 1 }));
   for (const button of buttons) button.addEventListener('click', () => {
     const option = button.dataset.option;
-    save({ [option]:!state[option] });
+    if (option !== 'youdaoOnline' || state.youdaoOnline || !api.runtime.getBrowserInfo) {
+      void save({ [option]:!state[option] });
+      return;
+    }
+    busy = true;
+    render();
+    const notice = document.querySelector('#youdao-status');
+    notice.textContent = '';
+    const permissionRequest = api.runtime.getBrowserInfo
+      ? api.permissions.request({ data_collection:['websiteContent'] })
+      : api.permissions.request({ origins:['https://dict.youdao.com/*', 'https://m.youdao.com/*'] });
+    permissionRequest.then(granted => {
+      busy = false;
+      if (granted) return save({ youdaoOnline:true });
+      notice.textContent = '選択テキストの送信が許可されませんでした。';
+      render();
+    }).catch(() => {
+      busy = false;
+      notice.textContent = 'オンライン利用の許可を確認できませんでした。';
+      render();
+    });
   });
   for (const button of directions) button.addEventListener('click', () => {
     const direction = button.dataset.translationDirection;

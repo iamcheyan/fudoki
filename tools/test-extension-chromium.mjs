@@ -220,7 +220,8 @@ async function run() {
   const defaultStyle = await styleOf(readingArea);
   const details = findNode(shadow, (node) => hasClass(node, 'word-annotations'));
   assert.ok(Math.abs(parseFloat((await styleOf(details)).font) - parseFloat(defaultStyle.font) * .68) < .02, 'kana and romaji are smaller annotations above the word card');
-  assert.equal(defaultStyle.font, '16px'); // 12pt
+  assert.ok(Math.abs(parseFloat(defaultStyle.font) - 10 * 4 / 3) < .02, 'the default card uses compact 10pt text');
+  assert.ok((await readOutput()).width <= 400, 'the popup is at most 400 CSS pixels wide');
   assert.equal(defaultStyle.letter, 'normal');
   assert.ok(['normal', '0px'].includes(defaultStyle.word));
   assert.equal(defaultStyle.scroll, defaultStyle.width);
@@ -323,6 +324,40 @@ async function run() {
     }
     assert.fail('card did not update after the display setting changed');
   }
+  const onlineSwitch = options.locator('[data-option="youdaoOnline"]');
+  assert.equal(await onlineSwitch.getAttribute('aria-checked'), 'false');
+  await worker.evaluate(() => {
+    const fetchOriginal = globalThis.fetch.bind(globalThis);
+    globalThis.fudokiYoudaoRequests = [];
+    globalThis.fetch = async (url, init) => {
+      const parsed = new URL(url);
+      if (!['dict.youdao.com', 'm.youdao.com'].includes(parsed.hostname)) return fetchOriginal(url, init);
+      globalThis.fudokiYoudaoRequests.push(parsed.hostname);
+      if (parsed.hostname === 'dict.youdao.com') {
+        return Response.json({ ec:{ word:[{ trs:[{ tr:[{ l:{ i:['int. 你好'] } }] }] }] } });
+      }
+      if (globalThis.fudokiYoudaoFail) return new Response('', { status:503 });
+      return new Response('<ul id="translateResult"><li>我喜欢阅读。</li></ul>', { headers:{ 'content-type':'text/html' } });
+    };
+  });
+  await selectFrom('#phrase-en');
+  await waitForReading(node => toText(node).includes('英語の辞書'));
+  assert.deepEqual(await worker.evaluate(() => globalThis.fudokiYoudaoRequests), [], 'the default setting sends no selection to Youdao');
+  await onlineSwitch.click();
+  await waitForReading(node => toText(node).includes('int. 你好'));
+  assert.deepEqual(await worker.evaluate(() => globalThis.fudokiYoudaoRequests), ['dict.youdao.com'], 'single word only queries Youdao Dictionary');
+  await selectFrom('#en');
+  await waitForReading(node => toText(node).includes('我喜欢阅读。'));
+  assert.deepEqual(await worker.evaluate(() => globalThis.fudokiYoudaoRequests), ['dict.youdao.com', 'm.youdao.com'], 'a sentence receives automatic Chinese translation');
+  if (process.env.FUDOKI_YOUDAO_SCREENSHOT) await page.screenshot({ path:process.env.FUDOKI_YOUDAO_SCREENSHOT });
+  await worker.evaluate(() => { globalThis.fudokiYoudaoFail = true; });
+  await selectFrom('#en');
+  await waitForReading(node => toText(node).includes('有道翻訳を取得できませんでした。') &&
+    findNode(node, item => hasClass(item, 'lookup-section'))?.attributes?.includes('open'));
+  await onlineSwitch.click();
+  await waitForReading(node => !toText(node).includes('有道翻訳を取得できませんでした。'));
+  await select();
+  await waitForKana();
   const phrases = { ja:['日本語', 'こんにちは。'], en:['英語', 'Hello.'], zh:['中国語', '你好。'] };
   const directions = options.getByRole('region', { name:'オフライン翻訳' }).getByRole('switch');
   const translateSwitch = (from, to) => directions.and(options.getByRole('switch', { name:`${phrases[from][0]} → ${phrases[to][0]}`, exact:true }));
@@ -551,10 +586,10 @@ async function run() {
   await kanaToggle.click();
   await waitForReading((node) => !toText(wordAnnotations(node)).includes('にほんご') && toText(wordAnnotations(node)).includes('nihongo'));
   await options.getByRole('button', { name: '文字を大きくする' }).click();
-  await options.getByText('13 pt', { exact: true }).waitFor();
+  await options.getByText('11 pt', { exact: true }).waitFor();
   await options.reload();
   await options.getByRole('switch', { name: 'ローマ字', checked: true }).waitFor();
-  await options.getByText('13 pt', { exact: true }).waitFor();
+  await options.getByText('11 pt', { exact: true }).waitFor();
   for (let i = 0; i < 60; i++) {
     shadow = await snapshot();
     if (toText(shadow).includes('nihongo') && !toText(shadow).includes('にほんご')) break;
@@ -563,7 +598,7 @@ async function run() {
   assert.match(toText(shadow), /nihongo日本語/);
   assert.doesNotMatch(toText(shadow), /にほんご/);
   const resized = await styleOf(findNode(shadow, (node) => hasClass(node, 'reading')));
-  assert.ok(Math.abs(parseFloat(resized.font) - 13 * 4 / 3) < .02);
+  assert.ok(Math.abs(parseFloat(resized.font) - 11 * 4 / 3) < .02);
   assert.equal(resized.scroll, resized.width);
   if (process.env.FUDOKI_SCREENSHOT) {
     await page.bringToFront();
