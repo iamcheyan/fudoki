@@ -9,7 +9,7 @@ const dist = join(root, 'dist');
 const zip = process.argv.includes('--zip');
 const withModels = process.argv.includes('--with-models');
 if (withModels) execFileSync('python3', [join(root, 'tools/install-bergamot-assets.py'), '--check'], { stdio: 'inherit' });
-const version = process.env.EXTENSION_VERSION ?? '0.1.26';
+const version = process.env.EXTENSION_VERSION ?? '0.1.27';
 if (!/^(?:0|[1-9]\d*)(?:\.(?:0|[1-9]\d*)){2}$/.test(version) ||
     version.split('.').some((part) => Number(part) > 65535) || version === '0.0.0') {
   throw new Error(`Invalid extension version: ${version}`);

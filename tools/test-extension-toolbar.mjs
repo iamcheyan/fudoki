@@ -89,7 +89,9 @@ try {
     const [lr,lg,lb,alpha=1] = rgb(color.backgroundColor);
     const contrast = [luminance(rgb(color.color)), luminance([r,g,b].map((n,i)=>[lr,lg,lb][i]*alpha+n*(1-alpha)))].sort((a,b)=>b-a);
     const links = [...document.querySelectorAll('a')];
+    const header = document.querySelector('.masthead');
     return { width:innerWidth, height:innerHeight, contentWidth:root.clientWidth, scrollWidth:root.scrollWidth,
+      headerHeight:header.getBoundingClientRect().height, headerText:header.textContent.trim(),
       contentHeight:root.scrollHeight, bodyWidth:body.offsetWidth, dark:r<100,
       contrast:(contrast[0]+.05)/(contrast[1]+.05), titleHeight:titles[0]?.offsetHeight,
       workLinks:links.filter(a=>a.getBoundingClientRect().width>0 && a.getBoundingClientRect().right <= root.clientWidth).length,
@@ -103,6 +105,8 @@ try {
   assert.ok(measured.width >= 350 && measured.width <= 390, 'native toolbar popup should request about 360 CSS px');
   assert.equal(measured.scrollWidth, measured.contentWidth, 'should not scroll horizontally');
   assert.equal(measured.dark, dark);
+  assert.ok(measured.headerHeight <= 36, `popup header must fit in a compact row, got ${measured.headerHeight}px`);
+  assert.equal(measured.headerText, 'Fudoki');
   assert.ok(measured.contrast >= 4.5, 'shortcut text must have 4.5:1 contrast');
   assert.equal(measured.workLinks, measured.allLinks, 'links fit, including dense recent titles');
   assert.ok(measured.titleHeight >= 50, 'unbroken long recent title wraps');
