@@ -52,6 +52,13 @@
 #status:empty { display: none; }
 #status[data-state='error'] { color: #a2332d; }
 :root[data-theme='dark'] #status[data-state='error'] { color: #f0948b; }
+#page-translation-form { border: 0; margin: 10px 0 0; min-inline-size: 0; padding: 0; }
+.page-translation-choices { flex-wrap: wrap; margin-block-start: 6px; }
+.page-translation-choices [aria-pressed='true'] { border-color: var(--fd-accent); background: var(--fd-accent-soft); }
+.page-translation-fields:not([hidden]) { display: grid; gap: 6px; margin-block-start: 8px; }
+.page-translation-fields input { width: 100%; }
+#page-translation-save { margin-block-start: 10px; }
+#page-translation-settings-status:empty { display: none; }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) #status[data-state='error'] { color: #f0948b; }
 }

@@ -39,7 +39,8 @@ footer { padding: 10px 2px 0; }
 ul { list-style: none; margin: 5px 0 0; padding: 0; }
 li + li { border-top: 1px solid var(--fd-border); }
 li a { display: block; padding: 6px 0; overflow-wrap: anywhere; }
-ul:empty, #status:empty, #all-status:empty { display: none; }
+ul:empty, #status:empty, #all-status:empty, #page-translation-status:empty, #page-translation-summary:empty { display: none; }
+#page-translation-toggle { margin-block-start: 6px; }
 
 .site-toggle { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 8px; padding: 6px 0; }
 .site-toggle > span, .global-auto > label { font-weight: 650; }

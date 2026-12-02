@@ -66,6 +66,15 @@ git push origin v0.1.1
 
 未开启卡内有道时，划词、展开菜单和离线查词不会联网；只有手动点选来源才打开新标签。开启后，打开卡片会把选中的英文（最多 500 个 UTF-16 代码单元）发给有道，不发送网页地址或整页内容；Firefox 会另外请求相应的数据权限。卡内结果依赖有道公开网页服务，网络失败时仍可用离线词典。请勿选中敏感文本。
 
+## 页面翻译（可选）
+
+在扩展弹窗里打开 **翻訳設定**，选择翻译服务、模型和目标语言，然后保存。页面翻译默认关闭。保存设置不会发送网页文字。每次在普通网页上点击 **ページを翻訳** 后，才会翻译视口中的段落，向下滚动时继续。译文以纯文本显示在原段落下方，原文的格式和链接保留。点击 **原文だけを表示** 可移除译文并停止后续请求。已发送的请求无法撤回。
+
+- **OpenAI**：填入自己的 API 密钥。扩展后台只向 `https://api.openai.com/v1/chat/completions` 发送要翻译的段落，不附带网页地址、标题或 HTML。OpenAI 可能收取 API 用量费用，Firefox 还会请求网页内容权限。请勿在含敏感信息的页面上启用。密钥与设置只保留在扩展的可信浏览器会话中，浏览器重启后需要重新设置。保存为「オフ」或切换到 Ollama 会清除密钥。
+- **Ollama（本地）**：在运行浏览器的设备上启动 Ollama，将已安装的本地模型名称填入设置。扩展只连接 `http://127.0.0.1:11434/v1/chat/completions`，无需密钥，也不会回退到 OpenAI。若要确保 Ollama 自身也不使用云端，请使用本地模型并在 Ollama 中禁用云功能。浏览器需允许扩展访问对应目标，且支持可信会话存储。
+
+当前版本只处理顶层文档中的 `<p>`，最多扫描启动时已有的 4,000 个段落。表单、可编辑内容、代码和隐藏内容会被跳过。框架、Shadow DOM、滚动时新加载的段落及非段落布局暂不支持。每次启动最多请求 40 个段落，每段至多 1,600 个 UTF-16 代码单元，超过长度则跳过。每个标签页串行请求，同时最多处理两个请求，单次请求限时 24 秒，失败不自动重试。启动 20 分钟后停止接收新段落。译文不缓存，刷新或重新开启会重新翻译。
+
 ## 离线翻译与查词
 
 划词卡在「表示設定」中按方向开启中、英、日六向中的任意方向，默认全关。卡片仅用短语表，不再调用 Google 翻译。要处理词表外的句子，可将选区保存到扩展文章工作区，并使用含 Bergamot 的构建：`python3 tools/install-bergamot-assets.py && npm run package:extension -- --with-models`。模型约 121 MiB，MPL-2.0；不带参数仍可构建轻量版。翻译不发送选区，原有词典功能不受影响。
@@ -82,6 +91,7 @@ git push origin v0.1.1
 - `node --test tools/test-offline-dictionary.mjs`：在构建后检查词库覆盖、三种语言查询和分页。`node tools/test-offline-dictionary-chromium.mjs` 验证 Chrome 断网时从扩展弹窗打开词典并查词（与下方 Chromium 测试使用相同的 `PLAYWRIGHT_CORE`）。
 - `node --test tools/test-extension-sync.mjs`：验证加密、错误口令、密文篡改、双向合并、删除和并发保护。
 - `node --test tools/test-extension-backup.mjs`：使用模拟 GitHub 响应验证私有仓库限制、日文备份往返、冲突与合并，不需要凭据。
+- `node --test tools/test-page-translation.mjs` 验证页面翻译的授权、固定端点、调用限制和错误处理。构建后运行 `node tools/test-page-translation-chromium.mjs`，用模拟 OpenAI 响应验证 Chromium 中的密钥隔离、视口翻译与恢复。若本机 11434 未占用，可加 `FUDOKI_TEST_OLLAMA=1` 运行回环服务测试。两种测试都不使用真实密钥。
 - `node tools/test-extension-chromium.mjs /path/to/google-chrome chrome`（Edge 用对应可执行文件和 `edge`）：需 `playwright-core`，可用 `PLAYWRIGHT_CORE` 指定模块路径。
 - 在 Chromium 测试命令前加 `FUDOKI_BENCHMARK=1`，可测首次出卡、首次注音和重复划词；用 `FUDOKI_EXTENSION_DIR` 指定要对比的解压扩展目录。
 - `FUDOKI_DICTIONARY_ONLY=1 node tools/test-extension-firefox.mjs /path/to/geckodriver /path/to/firefox`：用临时配置加载扩展并检查词典入口及中日反查。去掉环境变量会继续测试旧的划词和收藏流程。

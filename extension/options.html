@@ -41,6 +41,40 @@
       <div class="option-row"><button type="button" role="switch" aria-checked="false" data-translation-direction="zh-en" disabled>中国語 → 英語</button></div>
     </div>
   </section>
+  <section id="page-translation" class="utility-panel" aria-labelledby="page-translation-heading">
+    <h2 id="page-translation-heading">ページ翻訳</h2>
+    <p>初期設定はオフです。有効にした後、ツールバーで「ページを翻訳」を押すと、表示した段落を順番に翻訳します。</p>
+    <fieldset id="page-translation-form" disabled>
+      <legend>翻訳サービス</legend>
+      <div class="utility-row page-translation-choices" role="group" aria-label="翻訳サービス">
+        <button type="button" data-page-provider="off" aria-pressed="true">オフ</button>
+        <button type="button" data-page-provider="openai" aria-pressed="false">OpenAI</button>
+        <button type="button" data-page-provider="ollama" aria-pressed="false">Ollama（ローカル）</button>
+      </div>
+      <div id="page-translation-fields" hidden>
+        <p id="page-translation-privacy"></p>
+        <p>機密情報を含むページでの使用は避けてください。</p>
+        <div class="page-translation-fields">
+          <span id="page-translation-target">翻訳先</span>
+          <div class="utility-row page-translation-choices" role="group" aria-labelledby="page-translation-target">
+            <button type="button" data-page-target="en" aria-pressed="true">English</button>
+            <button type="button" data-page-target="ja" aria-pressed="false">日本語</button>
+            <button type="button" data-page-target="zh-Hans" aria-pressed="false">简体中文</button>
+            <button type="button" data-page-target="es" aria-pressed="false">Español</button>
+          </div>
+          <label for="page-translation-model">モデル名</label>
+          <input id="page-translation-model" maxlength="120" spellcheck="false" autocomplete="off">
+          <div id="page-translation-auth" class="page-translation-fields" hidden>
+            <label for="page-translation-key">OpenAI API キー</label>
+            <input id="page-translation-key" type="password" maxlength="512" spellcheck="false" autocomplete="off" aria-describedby="page-translation-key-state">
+            <p id="page-translation-key-state"></p>
+          </div>
+        </div>
+      </div>
+      <button id="page-translation-save" type="button">このセッションに保存</button>
+    </fieldset>
+    <p id="page-translation-settings-status" role="status"></p>
+  </section>
   <section class="utility-panel" aria-labelledby="font-heading">
     <div class="utility-row bar"><h2 id="font-heading">文字サイズ</h2><div class="stepper" role="group" aria-labelledby="font-heading">
       <button type="button" id="smaller" aria-label="文字を小さくする" disabled>−</button><output id="size">10 pt</output><button type="button" id="larger" aria-label="文字を大きくする" disabled>＋</button>
@@ -55,6 +89,6 @@
     <div class="option-row"><button type="button" role="switch" aria-checked="false" data-option="romaji" disabled>ローマ字（単語の上）</button></div>
   </section>
   </main>
-  <script src="card-preferences.js"></script><script src="options.js"></script>
+  <script src="card-preferences.js"></script><script src="options.js"></script><script src="page-translation-options.js"></script>
 </body>
 </html>

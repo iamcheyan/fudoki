@@ -18,6 +18,9 @@ for (const browser of ['chrome', 'edge', 'firefox', 'safari']) {
     assert.deepEqual(manifest.host_permissions, ['http://*/*', 'https://*/*']);
     assert.equal(manifest.optional_host_permissions, undefined);
     assert.equal(manifest.host_permissions.includes('https://dict.youdao.com/*'), false);
+    const connectSrc = manifest.content_security_policy.extension_pages.split(';').find(directive => directive.trimStart().startsWith('connect-src')).trim().split(/\s+/);
+    assert.ok(connectSrc.includes('https://api.openai.com'));
+    assert.ok(connectSrc.includes('http://127.0.0.1:11434'));
     assert.doesNotMatch(manifest.content_security_policy.extension_pages, /translate\.googleapis/);
     assert.ok(!manifest.permissions.includes('alarms'));
     assert.ok(!files.has('extension/auto-sync.js'));
@@ -34,8 +37,10 @@ for (const browser of ['chrome', 'edge', 'firefox', 'safari']) {
       assert.equal(manifest.background.service_worker, undefined);
       assert.ok(manifest.background.scripts.includes('extension/background.js'));
       assert.ok(manifest.background.scripts.includes('extension/kuromoji-worker.js'));
+      assert.ok(manifest.background.scripts.includes('extension/page-translation-background.js'));
     } else {
       assert.deepEqual(manifest.background, { service_worker: 'worker.js' });
+      assert.match(unzip('-p', archive, 'worker.js'), /extension\/page-translation-background\.js/);
     }
     if (browser === 'safari') {
       assert.equal(manifest.minimum_chrome_version, undefined);
@@ -47,6 +52,8 @@ for (const browser of ['chrome', 'edge', 'firefox', 'safari']) {
       'extension/dictionary.html', 'extension/dictionary.css', 'extension/dictionary-sources.html',
       'extension/dictionary-page.mjs', 'extension/dictionary-engine.mjs', 'extension/dictionary-worker.mjs',
       'extension/verb-grammar.mjs',
+      'extension/page-translation-background.js', 'extension/page-translation-content.js',
+      'extension/page-translation-options.js', 'extension/page-translation-popup.js',
       'extension/dictionary-background.js',
       ...Object.values(manifest.icons), ...(usesScripts ? manifest.background.scripts : ['worker.js'])
     ]) assert.ok(files.has(file), `missing ${file}`);

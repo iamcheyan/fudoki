@@ -31,6 +31,7 @@ Fudoki is a browser-based, fully local tool that segments Japanese text, shows p
 - UI: coordinated article, dictionary and wordbook surfaces with a warm-paper palette, a green brand bar, shared controls and dark/light themes; custom dropdowns and dialogs (no native controls), multilingual interface (ja/en/zh/es).
 - Data: JSON export/import backup; PWA offline pack for full offline use.
 - Optional offline Chinese, English and Japanese translation: enable directions in Settings. Local phrases work immediately; the optional Bergamot pack adds whole-sentence translation without sending any text.
+- The browser extension offers opt-in page translation with OpenAI or local Ollama. It adds translations below visible paragraphs as you scroll. See the [browser extension guide](docs/browser-extension.md#页面翻译可选).
 - Mobile-first: doc drawer, bottom dock, safe-area aware at 390×844.
 
 ### Usage

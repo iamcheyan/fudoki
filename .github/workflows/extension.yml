@@ -22,7 +22,7 @@ jobs:
         with:
           node-version: '24'
       - name: Run extension tests
-        run: node --test tools/test-extension-backup.mjs tools/test-extension-sync.mjs tools/test-auto-sync.mjs tools/test-external-sources.mjs tools/test-youdao-online.mjs
+        run: node --test tools/test-extension-backup.mjs tools/test-extension-sync.mjs tools/test-auto-sync.mjs tools/test-external-sources.mjs tools/test-youdao-online.mjs tools/test-page-translation.mjs
       - name: Build ZIPs and verify package contents
         shell: bash
         run: |

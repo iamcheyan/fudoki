@@ -70,7 +70,7 @@ for (const browser of ['chrome', 'edge', 'firefox', 'safari']) {
   await writeFile(join(target, 'index.html'), index);
   await writeFile(join(target, 'extension/kuromoji-worker.js'), workerTokenizer);
   await writeFile(join(target, 'extension/dictionary-background.js'), `(() => {\n${dictionaryEngine}\n  globalThis.FudokiPackagedDictionary = createPackagedDictionary;\n})();\n`);
-  const background = ['extension/kuromoji-worker.js', 'static/segmenter.js', 'static/js/dictionary.js', 'static/js/reading-tokens.js', 'static/js/romaji.js', 'extension/dictionary-background.js', 'extension/external-sources.js', 'extension/card-preferences.js', 'extension/youdao-online.js', 'extension/background.js'];
+  const background = ['extension/kuromoji-worker.js', 'static/segmenter.js', 'static/js/dictionary.js', 'static/js/reading-tokens.js', 'static/js/romaji.js', 'extension/dictionary-background.js', 'extension/external-sources.js', 'extension/card-preferences.js', 'extension/youdao-online.js', 'extension/page-translation-background.js', 'extension/background.js'];
   const manifest = {
     manifest_version: 3,
     name: 'Fudoki · 日本語のテキスト解析',
@@ -87,7 +87,7 @@ for (const browser of ['chrome', 'edge', 'firefox', 'safari']) {
     options_ui: { page: 'extension/options.html', open_in_tab: true },
     permissions: ['activeTab', 'contextMenus', 'scripting', 'storage'],
     content_security_policy: {
-      extension_pages: `script-src 'self'${withModels ? " 'wasm-unsafe-eval'" : ''}; object-src 'none'; img-src 'self' data: blob:; connect-src 'self' https://api.github.com https://dict.youdao.com https://m.youdao.com; form-action 'none'; base-uri 'none'`
+      extension_pages: `script-src 'self'${withModels ? " 'wasm-unsafe-eval'" : ''}; object-src 'none'; img-src 'self' data: blob:; connect-src 'self' https://api.github.com https://dict.youdao.com https://m.youdao.com https://api.openai.com http://127.0.0.1:11434; form-action 'none'; base-uri 'none'`
     },
     host_permissions: ['http://*/*', 'https://*/*'],
     background: usesBackgroundScripts ? { scripts: background } : { service_worker: 'worker.js' },

@@ -284,7 +284,7 @@
     return { ok: false, error: 'この操作は利用できません。' };
   }
   api.runtime.onMessage.addListener((message, sender, respond) => {
-    if (typeof message?.type !== 'string' || !message.type.startsWith('fudoki:')) return false;
+    if (typeof message?.type !== 'string' || !message.type.startsWith('fudoki:') || message.type.startsWith('fudoki:page-translation:')) return false;
     dispatch(message, sender).then(respond, (error) => {
       console.warn('Fudoki extension action failed:', error);
       respond({ ok: false, error: message.type === 'fudoki:reading' ? '辞書を読み込めませんでした。もう一度お試しください。' : '操作を完了できませんでした。もう一度お試しください。' });
