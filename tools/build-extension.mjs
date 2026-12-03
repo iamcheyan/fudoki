@@ -62,7 +62,7 @@ for (const browser of ['chrome', 'edge', 'firefox', 'safari']) {
     filter: (path) => !/\/(?:dict\/chunks|dict\/jmdict-[^/]+\.(?:zip|json)|logo|pwa-assets\.json)$/.test(path) && (withModels || !/\/libs\/bergamot(?:\/|$)/.test(path))
   });
   for (const [path, bytes] of compactDictionary) await writeFile(join(target, path), bytes);
-  await cp(join(root, 'extension'), join(target, 'extension'), { recursive: true, filter: path => !path.endsWith('/auto-sync.js') });
+  await cp(join(root, 'extension'), join(target, 'extension'), { recursive: true, filter: path => !path.endsWith('/auto-sync.js') && !path.endsWith('/external-sources.js') });
   await cp(join(dist, 'dict-data'), join(target, 'extension', 'dictionary-data'), {
     recursive: true, dereference: true, filter: path => !path.endsWith('/stamp') && !path.endsWith('\\stamp')
   });
