@@ -54,6 +54,11 @@ try {
     assert.equal(await page.locator('.download-item').count(), 4);
     await check('home');
     await page.locator('a[data-i18n="tryLocal"]').click();
+    await page.locator('a.doc-item-main').first().waitFor();
+    await check('library');
+    await page.locator('#librarySettingsButton').click();
+    await page.locator('#settingsModal').waitFor({state:'visible'});
+    await page.locator('#settingsModalClose').click();
     await page.locator('a.doc-item-main').first().click();
     await page.locator('#modeEditBtn').click();
     await page.locator('.CodeMirror').first().waitFor();
@@ -82,6 +87,95 @@ try {
   assert.equal(await page.evaluate(() => localStorage.getItem('fudoki:texts')), workspace);
   assert.ok(!requests.some(url => url.startsWith('https://api.github.com')));
   console.log('PASS: Chromium desktop/390px, both themes, links and mock Google session/reload/logout; no external request before explicit login.');
+
+  const libraryContext = await browser.newContext({ locale:'zh-CN', viewport:{width:390,height:844}, isMobile:true, hasTouch:true });
+  try {
+    const library = await libraryContext.newPage();
+    library.on('pageerror', error => errors.push(error.message));
+    await library.goto(`${origin}/app.html`);
+    await library.evaluate(() => {
+      localStorage.setItem('fudoki:activeFolder', 'all');
+      localStorage.setItem('fudoki:sortAsc', 'false');
+      localStorage.setItem('fudoki:texts', JSON.stringify([
+        { id:'older', createdAt:10, content:'# 雨の日\n\n傘を持って出かけました。' },
+        { id:'newer', createdAt:20, content:'# 朝の電車\n\n駅まで歩きます。' }
+      ]));
+    });
+    await library.reload();
+    const row = id => library.locator(`.doc-item[data-doc-id="${id}"]`);
+    const firstId = () => library.locator('.doc-item').first().getAttribute('data-doc-id');
+    await row('older').waitFor();
+    assert.equal(await firstId(), 'newer');
+    await library.locator('#docSortToggle').click();
+    assert.equal(await firstId(), 'older');
+    await row('newer').locator('.pin-btn').click();
+    assert.equal(await firstId(), 'newer');
+    await library.reload();
+    await row('newer').locator('.pin-btn[aria-pressed="true"]').waitFor();
+    await row('newer').locator('.pin-btn').click();
+    await library.locator('#docSortToggle').click();
+    assert.equal(await library.locator('#librarySortLabel').innerText(), '手动排序');
+    await row('newer').locator('.library-reorder').press('ArrowUp');
+    assert.equal(await firstId(), 'newer');
+    const dragFrom = await row('newer').locator('.library-reorder').boundingBox();
+    const dragTo = await row('older').boundingBox();
+    const reorderTouch = await libraryContext.newCDPSession(library);
+    const dragX = dragFrom.x + dragFrom.width / 2;
+    await reorderTouch.send('Input.dispatchTouchEvent', { type:'touchStart', touchPoints:[{x:dragX,y:dragFrom.y + dragFrom.height / 2}] });
+    await reorderTouch.send('Input.dispatchTouchEvent', { type:'touchMove', touchPoints:[{x:dragX,y:dragTo.y + dragTo.height - 8}] });
+    await reorderTouch.send('Input.dispatchTouchEvent', { type:'touchEnd', touchPoints:[] });
+    assert.equal(await firstId(), 'older');
+    await library.reload();
+    await row('older').locator('.library-reorder').waitFor();
+    assert.equal(await firstId(), 'older');
+    await library.locator('#docSortToggle').click();
+    assert.equal(await library.locator('#librarySortLabel').innerText(), '最新优先');
+    assert.equal(await firstId(), 'newer');
+    await row('newer').locator('.fav-btn').click();
+    const toggle = library.locator('#libraryCategoryToggle');
+    const favorite = library.locator('[data-filter="favorites"]');
+    await toggle.click();
+    assert.equal(await favorite.locator('.library-folder-count').innerText(), '1');
+    await library.keyboard.press('Escape');
+    assert.equal(await toggle.getAttribute('aria-expanded'), 'false');
+    assert.equal(await toggle.evaluate(el => el === document.activeElement), true);
+    await toggle.click();
+    await favorite.click();
+    assert.equal(await toggle.getAttribute('aria-expanded'), 'false');
+    assert.equal(await row('older').count(), 0);
+    await toggle.click();
+    await library.locator('[data-filter="samples"]').click();
+    await library.locator('#documentList a.doc-item-main').first().waitFor();
+    await library.screenshot({path:resolve(screenshots, 'library-samples-390.png')});
+    await toggle.click();
+    await library.locator('[data-filter="all"]').click();
+    const search = library.locator('#docSearchInput');
+    await search.fill('傘を持って');
+    await library.locator('#libraryResults').getByText('1 / 2 篇', {exact:true}).waitFor();
+    await row('older').locator('.doc-item-main').click();
+    await library.waitForURL('**/app.html?doc=older');
+    await library.locator('#articleText').waitFor({state:'visible'});
+    assert.match(await library.locator('#articleText').innerText(), /傘を持って出かけました。/);
+    await library.goBack();
+    await search.waitFor();
+    assert.equal(await search.inputValue(), '傘を持って');
+    const target = await row('older').locator('.doc-item-main').boundingBox();
+    const { x, y } = { x:target.x + 30, y:target.y + target.height / 2 };
+    const touch = await libraryContext.newCDPSession(library);
+    await touch.send('Input.dispatchTouchEvent', { type:'touchStart', touchPoints:[{x,y}] });
+    await touch.send('Input.dispatchTouchEvent', { type:'touchMove', touchPoints:[{x:x+60,y}] });
+    await touch.send('Input.dispatchTouchEvent', { type:'touchEnd', touchPoints:[] });
+    await row('older').locator('.delete-btn').getByText('删除', {exact:true}).waitFor();
+    await row('older').locator('.delete-btn').click();
+    await library.locator('.delete-confirm-cancel').click();
+    assert.equal(await row('older').count(), 1);
+    await search.fill('');
+    await row('newer').waitFor();
+    await library.locator('#newDocBtn').click();
+    await library.waitForURL('**/app.html?doc=doc-*');
+    await library.locator('.CodeMirror').waitFor({state:'visible'});
+    console.log('PASS: mobile library date sort, persisted pins and manual order, touch drag, category menu, title/body search, reader history, touch swipe and delete cancel, new article.');
+  } finally { await libraryContext.close(); }
 
   const sdkUrl = 'https://www.gstatic.com/firebasejs/12.4.0/firebase-auth.js';
   const fallback = await context.newPage();

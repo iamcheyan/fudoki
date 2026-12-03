@@ -123,11 +123,15 @@
   <!-- 应用壳：左侧文档栏 + 主区 -->
   <div class="app" id="app">
 
-    <!-- 文档栏（桌面常驻；移动端为抽屉） -->
+    <!-- Web: article index. Extension: document sidebar / mobile drawer. -->
     <section class="docbar" id="docbar" aria-labelledby="libraryTitle" aria-label="ドキュメント一覧">
       <div class="docbar-head">
         <p class="workspace-label" id="workspaceStorageLabel" data-i18n="workspaceBrowser">ブラウザーに保存</p>
         <h1 class="library-title site-article-ui" id="libraryTitle" tabindex="-1" data-i18n="docListTitle">記事</h1>
+        <button type="button" class="library-category-toggle site-article-ui" id="libraryCategoryToggle" aria-expanded="false" aria-controls="docbarFilters">
+          <span id="libraryCategoryLabel" data-i18n="folderAll">すべて</span>
+          <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="m4 6 4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
       </div>
       <div class="docbar-tools">
         <div class="docbar-search">
@@ -139,11 +143,13 @@
       <div class="docbar-list-wrap">
         <div class="docbar-list-head">
           <span class="docbar-list-title" data-i18n="docListTitle">ドキュメント</span>
+          <p class="library-results site-article-ui" id="libraryResults" role="status"></p>
           <button type="button" class="icon-btn icon-btn-sm" id="docSortToggle" aria-label="作成順を切り替え" title="並び替え：新→旧">
             <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
               <path class="arrow-up" d="M12 6l-4 4.2h8z" fill="currentColor"/>
               <path class="arrow-down" d="M12 18l4-4.2H8z" fill="currentColor"/>
             </svg>
+            <span class="site-article-ui" id="librarySortLabel"></span>
           </button>
         </div>
         <div class="docbar-filters" id="docbarFilters" role="group" aria-label="フィルタ"></div>
