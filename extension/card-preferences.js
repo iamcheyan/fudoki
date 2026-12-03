@@ -2,7 +2,7 @@
   const key = 'fudoki:cardDisplay';
   const min = 8, max = 24;
   const directions = ['ja-en', 'ja-zh', 'en-ja', 'en-zh', 'zh-ja', 'zh-en'];
-  const defaults = Object.freeze({ fontSize: 10, opacity: 94, kana: true, romaji: false, detailed: false, youdaoOnline: false, translationDirections: Object.freeze([]), selectionMode: 'direct' });
+  const defaults = Object.freeze({ fontSize: 10, opacity: 94, kana: true, romaji: false, detailed: false, youdaoOnline: true, translationDirections: Object.freeze([]), selectionMode: 'direct' });
   function normalize(value) {
     const data = value || {};
     return {

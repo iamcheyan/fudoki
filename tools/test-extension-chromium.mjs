@@ -321,7 +321,7 @@ async function run() {
     assert.fail('card did not update after the display setting changed');
   }
   const onlineSwitch = options.locator('[data-option="youdaoOnline"]');
-  assert.equal(await onlineSwitch.getAttribute('aria-checked'), 'false');
+  assert.equal(await onlineSwitch.getAttribute('aria-checked'), 'true');
   await worker.evaluate(() => {
     const fetchOriginal = globalThis.fetch.bind(globalThis);
     globalThis.fudokiYoudaoRequests = [];
@@ -338,8 +338,7 @@ async function run() {
   });
   await selectFrom('#phrase-en');
   await waitForReading(node => toText(node).includes('英語の辞書'));
-  assert.deepEqual(await worker.evaluate(() => globalThis.fudokiYoudaoRequests), [], 'the default setting sends no selection to Youdao');
-  await onlineSwitch.click();
+  assert.deepEqual(await worker.evaluate(() => globalThis.fudokiYoudaoRequests), ['dict.youdao.com'], 'the default setting queries Youdao for an English word');
   await waitForReading(node => toText(node).includes('int. 你好'));
   assert.deepEqual(await worker.evaluate(() => globalThis.fudokiYoudaoRequests), ['dict.youdao.com'], 'single word only queries Youdao Dictionary');
   await selectFrom('#en');

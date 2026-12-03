@@ -139,8 +139,13 @@
         if (!httpUrl(sender.url) || sender.frameId !== 0 || !sender.tab || !youdao.eligible(message.text)) break;
         const { key, normalize } = globalThis.FudokiCardPreferences;
         if (!normalize((await api.storage.local.get(key))[key]).youdaoOnline) break;
-        if (api.runtime.getBrowserInfo && !await api.permissions.contains({ data_collection:['websiteContent'] })) break;
-        if (!await api.permissions.contains({ origins:['https://dict.youdao.com/*', 'https://m.youdao.com/*'] })) break;
+        if (api.runtime.getBrowserInfo) {
+          if (!await api.permissions.contains({ data_collection:['websiteContent'] })) {
+            if (!await api.permissions.request({ data_collection:['websiteContent'] })) break;
+          }
+        } else if (!await api.permissions.contains({ origins:['https://dict.youdao.com/*', 'https://m.youdao.com/*'] })) {
+          if (!await api.permissions.request({ origins:['https://dict.youdao.com/*', 'https://m.youdao.com/*'] })) break;
+        }
         const text = message.text.normalize('NFKC').trim().replace(/\s+/gu, ' ');
         const words = text.match(/[\p{Script=Latin}]+(?:['’\-][\p{Script=Latin}]+)*/gu) || [];
         const lookup = words.length <= 3 && text.length <= 80 && !/[.!?].*\s/u.test(text);
