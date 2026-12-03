@@ -521,7 +521,10 @@
         const response = await api.runtime.sendMessage({ type:'fudoki:dictionary-search', query:text });
         if (!response?.ok) throw new Error();
         renderLookup(response);
-      } catch { lookupStatus.textContent = '辞書データを読み込めませんでした。'; }
+      } catch {
+        lookupSection.hidden = true;
+        lookupResults.replaceChildren();
+      }
       placeCard?.();
     };
     const onlineResults = element('div'); onlineResults.hidden = true;
