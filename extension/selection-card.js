@@ -454,13 +454,10 @@
     const translationHead = element('div', '', 'section-head'); translationHead.hidden = true;
     const translationLabel = element('span', '', 'section-label');
     const translationCopy = iconButton('翻訳をコピー', copyIconPath); translationCopy.classList.add('section-copy');
-    const japaneseHead = element('div', '', 'section-head');
-    const japaneseLabel = element('span', '日本語', 'section-label');
-    const japaneseCopy = iconButton('選択テキストをコピー', copyIconPath); japaneseCopy.classList.add('section-copy');
-    japaneseHead.append(japaneseLabel, japaneseCopy);
+    const japaneseCopy = iconButton('選択テキストをコピー', copyIconPath);
     translationLabel.textContent = '翻訳';
     translationHead.append(translationLabel, translationCopy);
-    reading.append(japaneseHead, words);
+    reading.append(words);
     const translated = element('div', '', 'translation');
     translated.lang = 'ja'; translated.setAttribute('role', 'status');
     const translateActions = element('div', '', 'translate-actions'); translateActions.hidden = true;
@@ -613,7 +610,7 @@
     const mainControls = popupControls(text, status, { menuId:'fudoki-card-menu', onClose:close,
       onPin:togglePin, afterOpen, onLayout:layout, isCurrent:() => host === card });
     const sourceControls = element('div', '', 'source-controls');
-    sourceControls.append(translateActions);
+    sourceControls.append(japaneseCopy, translateActions);
     header.append(sourceControls, mainControls.controls);
     reading.append(onlineResults, lookupSection, translationHead, translated, analysisError, status);
     article.append(header, mainControls.menu, reading); shadow.append(article, tokenDetail);

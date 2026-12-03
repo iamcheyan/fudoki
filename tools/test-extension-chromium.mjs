@@ -203,8 +203,10 @@ async function run() {
   }
   // Copying keeps the kana in parentheses, without nesting existing brackets.
   await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: url });
-  const copyButton = findNode(shadow, node => node.nodeName === 'BUTTON' && node.attributes?.some((attr, i) => attr === 'aria-label' && node.attributes[i + 1] === '選択テキストをコピー'));
-  assert.ok(copyButton, 'the Japanese section offers a copy button');
+  const cardHeader = findNode(shadow, node => hasClass(node, 'card-header'));
+  const copyButton = findNode(cardHeader, node => node.nodeName === 'BUTTON' && node.attributes?.some((attr, i) => attr === 'aria-label' && node.attributes[i + 1] === '選択テキストをコピー'));
+  assert.ok(copyButton, 'the card header offers the original-text copy button');
+  assert.ok(!findNode(shadow, node => hasClass(node, 'section-label') && toText(node) === '日本語'));
   const requestsBeforeCopy = await worker.evaluate(() => globalThis.fudokiTestReadingRequests);
   const { model: { border: copyBox } } = await cdp.send('DOM.getBoxModel', { nodeId: copyButton.nodeId });
   await page.mouse.click((copyBox[0] + copyBox[4]) / 2, (copyBox[1] + copyBox[5]) / 2);
