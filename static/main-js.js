@@ -116,6 +116,8 @@
     'activeId': 'fudoki:activeId',
     'activeFolder': 'fudoki:activeFolder',
     'sortAsc': 'fudoki:sortAsc',
+    'articlePins': 'fudoki:articlePins',
+    'articleOrder': 'fudoki:articleOrder',
     'twoPane': 'fudoki:twoPane',
     'showKana': 'fudoki:showKana',
     'showRomaji': 'fudoki:showRomaji',
@@ -168,6 +170,8 @@
     activeId: 'fudoki:activeId',
     activeFolder: 'fudoki:activeFolder',
     sortAsc: 'fudoki:sortAsc',
+    articlePins: 'fudoki:articlePins',
+    articleOrder: 'fudoki:articleOrder',
 
     showKana: 'fudoki:showKana',
     showRomaji: 'fudoki:showRomaji',
@@ -911,26 +915,50 @@
     { id: 'samples', labelKey: 'folderSamples' }
   ];
 
-  function renderFolderFilters() {
+  function documentMatchesFolder(doc, folder) {
+    if (folder === 'favorites') return !!doc.favorite;
+    if (folder === 'samples') return doc.folder === 'samples';
+    return folder !== 'all' || doc.folder !== 'samples';
+  }
+
+  function renderFolderFilters(docs = []) {
     const wrap = document.getElementById('docbarFilters');
     if (!wrap) return;
     const activeId = getActiveFolderId();
-    wrap.innerHTML = '';
+    const focusedFilter = siteArticles && wrap.contains(document.activeElement) && document.activeElement.dataset.filter;
+    const activeFilter = DOCBAR_FILTERS.find(filter => filter.id === activeId) || DOCBAR_FILTERS[0];
+    if (siteArticles) $('libraryCategoryLabel').textContent = t(activeFilter.labelKey);
+    wrap.replaceChildren();
     DOCBAR_FILTERS.forEach(f => {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'docbar-filter' + (activeId === f.id ? ' active' : '');
       btn.dataset.filter = f.id;
       btn.textContent = t(f.labelKey);
-      btn.addEventListener('click', () => selectFilter(f.id));
+      if (siteArticles) {
+        btn.setAttribute('aria-pressed', String(activeId === f.id));
+        const count = document.createElement('span');
+        count.className = 'library-folder-count';
+        count.textContent = docs.filter(doc => documentMatchesFolder(doc, f.id)).length;
+        btn.appendChild(count);
+      }
+      btn.addEventListener('click', () => {
+        selectFilter(f.id);
+        closeLibraryCategories({ restoreFocus: true });
+      });
       wrap.appendChild(btn);
     });
+    if (focusedFilter) wrap.querySelector(`[data-filter="${focusedFilter}"]`)?.focus({ preventScroll: true });
   }
 
   function selectFilter(id) {
     setActiveFolderId(id);
-    renderFolderFilters();
-    if (documentManager) documentManager.render();
+    if (siteArticles) {
+      documentManager.render();
+    } else {
+      renderFolderFilters();
+      if (documentManager) documentManager.render();
+    }
   }
 
   // i18n词典已移至 static/js/i18n.js
@@ -953,7 +981,7 @@
     try { localStorage.setItem(LS.lang, currentLang); } catch (e) {}
   }
   // 初始化文档栏筛选 chips
-  renderFolderFilters();
+  if (!siteArticles) renderFolderFilters();
   // 当前显示的详情弹层及其锚点
   let activeTokenDetails = null; // { element, details }
 
@@ -1855,7 +1883,7 @@
       }
     }
 
-    try { renderFolderFilters(); } catch (_) {}
+    if (!siteArticles) renderFolderFilters();
 
     const emptyTextEl = $('emptyText');
     if (emptyTextEl) emptyTextEl.textContent = t('emptyText');
@@ -1946,7 +1974,6 @@
     if (langFdSelect) langFdSelect.setValue(currentLang);
     applyI18n();
     updateSettingsModalTexts();
-    renderFolderFilters();
     refreshOpenCardTexts();
   }
 
@@ -2420,10 +2447,10 @@ Try Fudoki and enjoy Japanese language analysis!`;
   // 删除确认对话框已抽离至 static/js/ui-utils.js（window.showDeleteConfirm）
 
   const articleLabels = {
-    ja: { search: '記事を検索', back: '記事一覧へ戻る', noMatches: '検索条件に一致する記事がありません。', empty: 'この一覧にはまだ記事がありません。', missing: 'このブラウザーに記事が見つかりませんでした。', ascending: '作成順：古い順', descending: '作成順：新しい順' },
-    en: { search: 'Search articles', back: 'Back to articles', noMatches: 'No articles match your search.', empty: 'No articles in this list yet.', missing: 'This article was not found in this browser.', ascending: 'Date created: oldest first', descending: 'Date created: newest first' },
-    zh: { search: '搜索文章', back: '返回文章列表', noMatches: '没有符合搜索条件的文章。', empty: '此列表暂无文章。', missing: '在此浏览器中找不到该文章。', ascending: '创建日期：最早优先', descending: '创建日期：最新优先' },
-    es: { search: 'Buscar artículos', back: 'Volver a los artículos', noMatches: 'No hay artículos que coincidan con la búsqueda.', empty: 'Todavía no hay artículos en esta lista.', missing: 'No se encontró este artículo en este navegador.', ascending: 'Fecha de creación: más antiguos primero', descending: 'Fecha de creación: más recientes primero' }
+    ja: { manual: '手動順', reorder: '並び替え（上下キー）', remove: '削除', pin: 'ピン留め', unpin: 'ピン留めを解除', articles: '件', newest: '新しい順', oldest: '古い順', characters: '字', search: '記事を検索', back: '記事一覧へ戻る', noMatches: '検索条件に一致する記事がありません。', empty: 'この一覧にはまだ記事がありません。', missing: 'このブラウザーに記事が見つかりませんでした。', ascending: '作成順：古い順', descending: '作成順：新しい順' },
+    en: { manual: 'Manual order', reorder: 'Reorder (Up and Down keys)', remove: 'Delete', pin: 'Pin article', unpin: 'Unpin article', articles: 'articles', newest: 'Newest first', oldest: 'Oldest first', characters: 'chars', search: 'Search articles', back: 'Back to articles', noMatches: 'No articles match your search.', empty: 'No articles in this list yet.', missing: 'This article was not found in this browser.', ascending: 'Date created: oldest first', descending: 'Date created: newest first' },
+    zh: { manual: '手动排序', reorder: '调整顺序（方向键上下）', remove: '删除', pin: '置顶文章', unpin: '取消置顶', articles: '篇', newest: '最新优先', oldest: '最早优先', characters: '字', search: '搜索文章', back: '返回文章列表', noMatches: '没有符合搜索条件的文章。', empty: '此列表暂无文章。', missing: '在此浏览器中找不到该文章。', ascending: '创建日期：最早优先', descending: '创建日期：最新优先' },
+    es: { manual: 'Orden manual', reorder: 'Reordenar (flechas arriba y abajo)', remove: 'Borrar', pin: 'Fijar artículo', unpin: 'Desfijar artículo', articles: 'artículos', newest: 'Más recientes', oldest: 'Más antiguos', characters: 'car.', search: 'Buscar artículos', back: 'Volver a los artículos', noMatches: 'No hay artículos que coincidan con la búsqueda.', empty: 'Todavía no hay artículos en esta lista.', missing: 'No se encontró este artículo en este navegador.', ascending: 'Fecha de creación: más antiguos primero', descending: 'Fecha de creación: más recientes primero' }
   };
 
   // 文档管理类
@@ -2824,8 +2851,8 @@ Try Fudoki and enjoy Japanese language analysis!`;
       const meta = item.querySelector('.doc-item-meta');
       if (meta) {
         const countEl = meta.querySelector('.doc-item-count');
-        if (countEl) countEl.textContent = String(charCount);
-        const timeEl = meta.querySelector('span:last-child');
+        if (countEl) countEl.textContent = siteArticles ? `${charCount} ${articleLabel('characters')}` : String(charCount);
+        const timeEl = meta.querySelector(siteArticles ? '.doc-item-date' : 'span:last-child');
         if (timeEl) timeEl.textContent = this.formatShortTime(doc.updatedAt || doc.createdAt);
       }
     }
@@ -2931,16 +2958,57 @@ Try Fudoki and enjoy Japanese language analysis!`;
     updateSortToggleLabel() {
       if (!docSortToggle) return;
       const asc = this.getSortAsc();
-      const label = siteArticles ? articleLabel(asc ? 'ascending' : 'descending') : (asc ? '並び替え：古→新' : '並び替え：新→古');
+      const manual = siteArticles && this.getArticleOrder()?.manual;
+      const label = siteArticles ? articleLabel(manual ? 'manual' : asc ? 'ascending' : 'descending') : (asc ? '並び替え：古→新' : '並び替え：新→古');
       // 仅更新无障碍与提示文本；图标通过类切换高亮
       docSortToggle.title = label;
       docSortToggle.setAttribute('aria-label', label);
       docSortToggle.classList.toggle('asc', asc);
       docSortToggle.classList.toggle('desc', !asc);
+      if (siteArticles) $('librarySortLabel').textContent = articleLabel(manual ? 'manual' : asc ? 'oldest' : 'newest');
     }
 
-    // 渲染文档列表
-    // 渲染文档栏列表：标题 + 字数 + 时间；激活项靛紫左缘指示
+    getArticlePins() {
+      try {
+        const ids = JSON.parse(localStorage.getItem(LS.articlePins));
+        return new Set(Array.isArray(ids) ? ids : []);
+      } catch (_) {
+        return new Set();
+      }
+    }
+
+    toggleArticlePin(id) {
+      const articles = new Set(this.getAllDocuments().map(doc => doc.id));
+      const pins = this.getArticlePins();
+      if (!pins.delete(id)) pins.add(id);
+      localStorage.setItem(LS.articlePins, JSON.stringify([...pins].filter(value => articles.has(value))));
+      this.render();
+    }
+
+    getArticleOrder() {
+      try {
+        const order = JSON.parse(localStorage.getItem(LS.articleOrder));
+        return Array.isArray(order?.ids) ? order : null;
+      } catch (_) {
+        return null;
+      }
+    }
+
+    moveArticle(source, destination, after) {
+      const rows = [...documentList.querySelectorAll('.doc-item:not(.is-pinned)')];
+      const ids = rows.map(row => row.dataset.docId);
+      if (source === destination || !ids.includes(source) || !ids.includes(destination)) return;
+      ids.splice(ids.indexOf(source), 1);
+      ids.splice(ids.indexOf(destination) + Number(after), 0, source);
+      // Keep the relative rank of pinned articles so unpinning restores their position.
+      const present = new Set(this.getAllDocuments().map(doc => String(doc.id)));
+      const retained = (this.getArticleOrder()?.ids || []).filter(id => present.has(id) && !ids.includes(id));
+      localStorage.setItem(LS.articleOrder, JSON.stringify({ manual: true, ids: [...ids, ...retained] }));
+      this.render();
+      documentList.querySelector(`[data-doc-id="${CSS.escape(source)}"] .library-reorder`)?.focus({ preventScroll: true });
+    }
+
+    // Render the same document store in the website list or extension sidebar.
     render() {
       const docs = this.getAllDocuments();
       const activeId = this.getActiveId();
@@ -2949,12 +3017,13 @@ Try Fudoki and enjoy Japanese language analysis!`;
 
       if (!documentList) return;
 
-      documentList.innerHTML = '';
+      const focusedRow = documentList.contains(document.activeElement) && document.activeElement.closest('.doc-item');
+      const focusedAction = focusedRow && ['.library-reorder', '.pin-btn', '.fav-btn', '.delete-btn', '.doc-item-main']
+        .find(selector => document.activeElement.matches(selector));
+      documentList.replaceChildren();
 
-      const filtered = docs.filter(doc => {
-        if (activeFolder === 'favorites' && !doc.favorite) return false;
-        if (activeFolder === 'all' && doc.folder === 'samples') return false;
-        if (activeFolder === 'samples' && doc.folder !== 'samples') return false;
+      const inFolder = docs.filter(doc => documentMatchesFolder(doc, activeFolder));
+      const filtered = inFolder.filter(doc => {
         if (queryLower) {
           const text = Array.isArray(doc.content) ? doc.content.join('\n') : String(doc.content || '');
           const title = this.getArticleTitle(doc);
@@ -2965,17 +3034,36 @@ Try Fudoki and enjoy Japanese language analysis!`;
       });
 
       const asc = this.getSortAsc();
+      const pins = siteArticles ? this.getArticlePins() : new Set();
+      const order = siteArticles ? this.getArticleOrder() : null;
+      const ranks = new Map(order?.manual ? order.ids.map((id, index) => [id, index]) : []);
+      const canReorder = !!order?.manual && activeFolder === 'all' && !queryLower;
       filtered.sort((a, b) => {
+        const pinOrder = Number(pins.has(b.id)) - Number(pins.has(a.id));
+        if (pinOrder) return pinOrder;
+        const rankOrder = (ranks.get(String(a.id)) ?? Infinity) - (ranks.get(String(b.id)) ?? Infinity);
+        if (rankOrder) return rankOrder;
         const ta = Number(a.createdAt) || 0;
         const tb = Number(b.createdAt) || 0;
         return asc ? (ta - tb) : (tb - ta);
       });
+
+      if (siteArticles) {
+        renderFolderFilters(docs);
+        const format = new Intl.NumberFormat(currentLang);
+        $('libraryResults').textContent = queryLower
+          ? `${format.format(filtered.length)} / ${format.format(inFolder.length)} ${articleLabel('articles')}`
+          : `${format.format(inFolder.length)} ${articleLabel('articles')}`;
+      }
 
       filtered.forEach(doc => {
         const title = this.getArticleTitle(doc);
         const contentText = Array.isArray(doc.content) ? doc.content.join('\n') : String(doc.content || '');
         const charCount = contentText.replace(/\s/g, '').length;
         const isFav = !!doc.favorite;
+        const pinned = pins.has(doc.id);
+        const pinLabel = siteArticles ? articleLabel(pinned ? 'unpin' : 'pin') : '';
+        const shortTime = this.formatShortTime(doc.updatedAt || doc.createdAt);
         const cleanTitle = this.stripMarkdown(title) || t('untitledDocument');
         const mainTag = siteArticles ? 'a' : 'div';
         const mainAttrs = siteArticles ? ` href="${escapeHtml(articleUrl(doc.id))}"` : '';
@@ -2984,21 +3072,28 @@ Try Fudoki and enjoy Japanese language analysis!`;
         const docItem = document.createElement('div');
         docItem.className = 'doc-item' + (!siteArticles && doc.id === activeId ? ' active' : '');
         docItem.dataset.docId = doc.id;
+        if (pinned) docItem.classList.add('is-pinned');
+        const meta = siteArticles
+          ? `<span class="doc-item-date">${shortTime}</span><span aria-hidden="true">·</span><span class="doc-item-count">${charCount} ${articleLabel('characters')}</span>`
+          : `<span class="doc-item-count">${charCount}</span><span aria-hidden="true">·</span><span>${shortTime}</span>`;
         docItem.innerHTML = `
+          ${canReorder && !pinned ? `<button class="library-reorder" type="button" aria-label="${articleLabel('reorder')}" title="${articleLabel('reorder')}"><span aria-hidden="true">⠿</span></button>` : ''}
           <${mainTag} class="doc-item-main"${mainAttrs}>
             <div class="doc-item-title" title="${escapeHtml(cleanTitle)}">${escapeHtml(displayTitle)}</div>
             <div class="doc-item-meta">
-              <span class="doc-item-count">${charCount}</span>
-              <span aria-hidden="true">·</span>
-              <span>${this.formatShortTime(doc.updatedAt || doc.createdAt)}</span>
+              ${meta}
             </div>
           </${mainTag}>
           <div class="doc-item-actions">
+            ${siteArticles ? `<button type="button" class="doc-action-btn pin-btn" aria-pressed="${pinned}" title="${pinLabel}" aria-label="${pinLabel}">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 4 8 0m-7 0v5l-3 4v2h12v-2l-3-4V4m-3 11v5"/></svg>
+            </button>` : ''}
             <button type="button" class="doc-action-btn fav-btn ${isFav ? 'active' : ''}" aria-pressed="${isFav}" title="${isFav ? t('unfavorite') : t('favorite')}" aria-label="${isFav ? t('unfavorite') : t('favorite')}">
               <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M12 17.3l6.2 3.7-1.6-7 5.4-4.7-7.2-.6L12 2 9.2 8.6 2 9.3l5.5 4.7-1.7 7z"/></svg>
             </button>
             <button type="button" class="doc-action-btn delete-btn"${siteArticles && doc.locked ? ' disabled' : ''} title="${t('deleteDoc')}" aria-label="${t('deleteDoc')}">
               <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M9 3h6l1 2h4v2H4V5h4l1-2zM6 9h12l-.9 10.1a2 2 0 0 1-2 1.9H8.9a2 2 0 0 1-2-1.9L6 9zm3.4 2.2v7.1h1.2v-7.1H9.4zm3.8 0v7.1h1.2v-7.1h-1.2z"/></svg>
+              ${siteArticles ? `<span class="library-swipe-label">${articleLabel('remove')}</span>` : ''}
             </button>
           </div>
         `;
@@ -3006,7 +3101,10 @@ Try Fudoki and enjoy Japanese language analysis!`;
         docItem.addEventListener('click', (e) => {
           const favBtn = e.target.closest('.fav-btn');
           const delBtn = e.target.closest('.delete-btn');
-          if (favBtn) {
+          if (siteArticles && e.target.closest('.pin-btn')) {
+            e.stopPropagation();
+            this.toggleArticlePin(doc.id);
+          } else if (favBtn) {
             e.stopPropagation();
             const all = this.getAllDocuments();
             const d = all.find(x => x.id === doc.id);
@@ -3032,7 +3130,13 @@ Try Fudoki and enjoy Japanese language analysis!`;
         });
 
         documentList.appendChild(docItem);
+        if (siteArticles && focusedAction && focusedRow.dataset.docId === String(doc.id)) {
+          docItem.querySelector(focusedAction)?.focus({ preventScroll: true });
+        }
       });
+      if (siteArticles && focusedRow && !filtered.some(doc => String(doc.id) === focusedRow.dataset.docId)) {
+        docSearchInput?.focus({ preventScroll: true });
+      }
 
       // 空列表占位
       if (filtered.length === 0) {
@@ -3235,8 +3339,15 @@ Try Fudoki and enjoy Japanese language analysis!`;
       // 列表排序切换
       if (docSortToggle) {
         docSortToggle.addEventListener('click', () => {
-          const next = !this.getSortAsc();
-          this.setSortAsc(next);
+          const ascending = this.getSortAsc();
+          if (siteArticles) {
+            const order = this.getArticleOrder();
+            const manual = ascending && !order?.manual;
+            localStorage.setItem(LS.articleOrder, JSON.stringify({ manual, ids: order?.ids || [] }));
+            this.setSortAsc(manual || (!ascending && !order?.manual));
+          } else {
+            this.setSortAsc(!ascending);
+          }
           this.updateSortToggleLabel();
           this.render();
         });
@@ -5329,11 +5440,125 @@ Try Fudoki and enjoy Japanese language analysis!`;
     notice.textContent = notice.hidden ? '' : articleLabel('missing');
   }
 
+  function closeLibraryCategories({ restoreFocus = false } = {}) {
+    const toggle = $('libraryCategoryToggle');
+    if (toggle?.getAttribute('aria-expanded') !== 'true') return;
+    toggle.setAttribute('aria-expanded', 'false');
+    if (restoreFocus) toggle.focus({ preventScroll: true });
+  }
+
+  function initLibraryCategories() {
+    const toggle = $('libraryCategoryToggle');
+    const filters = $('docbarFilters');
+    toggle.addEventListener('click', () => {
+      if (toggle.getAttribute('aria-expanded') === 'true') {
+        closeLibraryCategories();
+      } else {
+        toggle.setAttribute('aria-expanded', 'true');
+        filters.querySelector('[aria-pressed="true"]')?.focus({ preventScroll: true });
+      }
+    });
+    document.addEventListener('click', event => {
+      if (!toggle.contains(event.target) && !filters.contains(event.target)) closeLibraryCategories();
+    });
+    document.addEventListener('keydown', event => {
+      if (event.key === 'Escape') closeLibraryCategories({ restoreFocus: true });
+    });
+    $('docbar').addEventListener('focusout', event => {
+      if (event.relatedTarget && !filters.contains(event.relatedTarget) && event.relatedTarget !== toggle) closeLibraryCategories();
+    });
+    matchMedia('(max-width: 680px)').addEventListener('change', () => closeLibraryCategories());
+  }
+
+  function initArticleReorder() {
+    let drag;
+    documentList.addEventListener('pointerdown', event => {
+      const handle = event.target.closest('.library-reorder');
+      if (!handle || !event.isPrimary || event.button !== 0) return;
+      handle.setPointerCapture(event.pointerId);
+      drag = { id: event.pointerId, row: handle.closest('.doc-item'), y: event.clientY };
+    });
+    documentList.addEventListener('pointerup', event => {
+      if (drag?.id !== event.pointerId) return;
+      const { row, y } = drag;
+      drag = null;
+      if (Math.abs(event.clientY - y) < 12) return;
+      const target = document.elementFromPoint(event.clientX, event.clientY)?.closest('#documentList .doc-item:not(.is-pinned)');
+      if (target) {
+        const bounds = target.getBoundingClientRect();
+        documentManager.moveArticle(row.dataset.docId, target.dataset.docId, event.clientY >= bounds.top + bounds.height / 2);
+      }
+    });
+    documentList.addEventListener('lostpointercapture', () => { drag = null; });
+    documentList.addEventListener('keydown', event => {
+      const handle = event.target.closest('.library-reorder');
+      if (!handle || !['ArrowUp', 'ArrowDown'].includes(event.key)) return;
+      event.preventDefault();
+      const row = handle.closest('.doc-item');
+      const down = event.key === 'ArrowDown';
+      const target = down ? row.nextElementSibling : row.previousElementSibling;
+      if (target?.querySelector('.library-reorder')) documentManager.moveArticle(row.dataset.docId, target.dataset.docId, down);
+    });
+  }
+
+  // A horizontal touch reveals the existing delete control. Vertical gestures scroll normally.
+  function initLibrarySwipe() {
+    const mobile = matchMedia('(max-width: 680px)');
+    let gesture;
+    let openRow;
+    let suppressClickUntil = 0;
+    function closeRow() {
+      openRow?.classList.remove('is-swipe-open');
+      openRow = null;
+    }
+    documentList.addEventListener('pointerdown', event => {
+      if (!mobile.matches || event.pointerType !== 'touch' || !event.isPrimary) return;
+      const row = event.target.closest('.doc-item');
+      if (row !== openRow) closeRow();
+      if (!row || !event.target.closest('.doc-item-main') || row.querySelector('.delete-btn').disabled) return;
+      gesture = { id: event.pointerId, x: event.clientX, y: event.clientY, row };
+    });
+    documentList.addEventListener('pointercancel', () => { gesture = null; });
+    documentList.addEventListener('pointerup', event => {
+      if (!gesture || event.pointerId !== gesture.id) return;
+      const { x, y, row } = gesture;
+      gesture = null;
+      const dx = event.clientX - x;
+      if (Math.abs(dx) < 38 || Math.abs(dx) < Math.abs(event.clientY - y) * 1.5) return;
+      closeRow();
+      if (dx > 0 && row.isConnected) {
+        openRow = row;
+        row.classList.add('is-swipe-open');
+      }
+      // A swipe can produce a synthesized click as the finger leaves the link.
+      suppressClickUntil = performance.now() + 350;
+    });
+    document.addEventListener('click', event => {
+      const link = event.target.closest('#documentList .doc-item-main');
+      if (link && event.detail && performance.now() < suppressClickUntil) {
+        event.preventDefault();
+        event.stopPropagation();
+        suppressClickUntil = 0;
+        return;
+      }
+      if (!openRow) return;
+      if (!openRow.contains(event.target)) closeRow();
+      else if (link && isPlainArticleClick(event)) {
+        event.preventDefault();
+        event.stopPropagation();
+        closeRow();
+      }
+    }, true);
+    document.addEventListener('keydown', event => { if (event.key === 'Escape') closeRow(); });
+    mobile.addEventListener('change', closeRow);
+  }
+
   function syncArticleRoute({ initial = false, mode = 'read' } = {}) {
     const id = articleRouteId();
     const doc = id && documentManager.getAllDocuments().find(item => item.id === id);
     const body = document.body;
 
+    closeLibraryCategories();
     body.dataset.articleView = doc ? 'reader' : 'library';
     updateLibraryNotice();
     if (doc) {
@@ -5371,6 +5596,9 @@ Try Fudoki and enjoy Japanese language analysis!`;
   function initShell() {
     if (siteArticles) {
       $('docbar').setAttribute('role', 'main');
+      initLibraryCategories();
+      initArticleReorder();
+      initLibrarySwipe();
       syncArticleRoute({ initial: true });
       for (const link of [$('backToLibrary'), document.querySelector('.product-links a[aria-current="page"]')]) {
         link?.addEventListener('click', (event) => {
@@ -5442,7 +5670,7 @@ Try Fudoki and enjoy Japanese language analysis!`;
     });
 
     initVoiceAndSpeedControls();
-    renderFolderFilters();
+    if (!siteArticles) renderFolderFilters();
   }
 
   function initializeApp() {
@@ -5461,7 +5689,6 @@ Try Fudoki and enjoy Japanese language analysis!`;
     try {
       if (!extensionLibrary) documentManager.seedSampleDocumentsIfNeeded().then(() => {
         documentManager.render();
-        renderFolderFilters();
         if (siteArticles) {
           samplesReady = true;
           if (articleRouteId() !== null && document.body.dataset.articleView === 'library') syncArticleRoute({ initial: true });
