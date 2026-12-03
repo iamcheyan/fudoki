@@ -3,7 +3,8 @@
 body.landing-page { margin: 0; background: var(--fd-page); color: var(--fd-text-1); font-family: var(--fd-font-ui); }
 a { color: inherit; }
 main { padding-bottom: 0; }
-.landing-hero, .landing-section, .account-section, .landing-footer { width: min(var(--landing-max), calc(100% - 48px)); margin-inline: auto; }
+.landing-hero, .landing-section, .download-section, .account-section { width: min(var(--landing-max), calc(100% - 48px)); margin-inline: auto; }
+.landing-footer { width: 100%; }
 
 /* Hero: centered like a product home, with the workspace preview beneath. */
 .landing-hero { display: flex; flex-direction: column; align-items: center; text-align: center; padding-block: clamp(38px, 5vw, 64px) 6px; }
@@ -40,7 +41,7 @@ main { padding-bottom: 0; }
 .preview-pills span { padding: 5px 8px; border-radius: 5px; background: var(--fd-accent-soft); color: var(--fd-accent); font-size: 10px; }
 
 /* Content sections as wide panels on the cream page. */
-.landing-section { margin-top: clamp(38px, 4.6vw, 56px); }
+.landing-section, .download-section { margin-top: clamp(38px, 4.6vw, 56px); }
 .section-heading { max-width: 720px; }
 .section-heading h2, .account-section h2 { margin: 0; font-size: clamp(24px, 2.6vw, 34px); line-height: 1.2; letter-spacing: -.03em; }
 .section-heading > p:last-child, .account-section p:last-child { margin: 12px 0 0; color: var(--fd-text-3); line-height: 1.75; font-size: 15px; }
@@ -73,7 +74,7 @@ main { padding-bottom: 0; }
   .download-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 620px) {
-  .landing-hero, .landing-section, .account-section { width: min(100% - 28px, var(--landing-max)); }
+  .landing-hero, .landing-section, .download-section, .account-section { width: min(100% - 28px, var(--landing-max)); }
   .landing-hero { padding-top: 30px; }
   .hero-mark { width: 84px; height: 84px; }
   .hero-mark img { width: 48px; height: 48px; }
