@@ -692,19 +692,18 @@
     words.textContent = text.replace(/\s+/gu, ' ');
     let tokens, activeWord;
     function placeDetails() {
-      const main = card.getBoundingClientRect(), anchor = activeWord.getBoundingClientRect();
+      const main = card.getBoundingClientRect();
       const width = Math.max(0, Math.min(360, innerWidth - 2 * gap));
-      const above = main.top - 2 * gap, below = innerHeight - main.bottom - 2 * gap;
-      const side = innerWidth - main.right - 2 * gap >= width;
-      const room = Math.max(above, below);
-      const separate = room >= 140;
-      const limit = Math.min(360, side || !separate ? innerHeight * .45 : room);
+      const right = main.right + gap;
+      const left = main.left - gap - width;
+      let x = main.left;
+      if (right + width <= innerWidth - gap) x = right;
+      else if (left >= gap) x = left;
+      const limit = Math.max(0, Math.min(360, innerHeight - main.top - gap));
       tokenDetail.style.width = `${width}px`;
       tokenDetail.style.setProperty('--available', `${limit}px`);
-      const height = tokenDetail.getBoundingClientRect().height;
-      const top = side ? anchor.top : separate ? (below >= height ? main.bottom + gap : main.top - height - gap) : (anchor.top > innerHeight / 2 ? gap : innerHeight - height - gap);
-      tokenDetail.style.left = `${Math.max(gap, Math.min(side ? main.right + gap : anchor.left, innerWidth - width - gap))}px`;
-      tokenDetail.style.top = `${Math.max(gap, Math.min(top, innerHeight - height - gap))}px`;
+      tokenDetail.style.left = `${Math.max(gap, Math.min(x, innerWidth - width - gap))}px`;
+      tokenDetail.style.top = `${main.top}px`;
     }
     function clearWord(restoreFocus = false) {
       if (!activeWord) return false;

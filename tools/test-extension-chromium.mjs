@@ -483,7 +483,10 @@ async function run() {
     const box = findNode(n, (item) => hasClass(item, 'token-detail'));
     return toText(box).includes('to go') && toText(box).includes('中文');
   });
-  const detailsText = toText(findNode(explained, (item) => hasClass(item, 'token-detail')));
+  const detail = findNode(explained, (item) => hasClass(item, 'token-detail'));
+  const { model: { border: detailBorder } } = await cdp.send('DOM.getBoxModel', { nodeId: detail.nodeId });
+  assert.ok(Math.abs(detailBorder[1] - (await card.boundingBox()).y) < 1, 'word detail aligns with the top of the selection card');
+  const detailsText = toText(detail);
   assert.match(detailsText, /基本形\s*行く/);
   assert.match(detailsText, /動詞/);
   assert.match(detailsText, /五段/);
@@ -497,6 +500,7 @@ async function run() {
   const { model:{ border:anotherBox } } = await cdp.send('DOM.getBoxModel', { nodeId:anotherWord.nodeId });
   await page.mouse.click((anotherBox[0] + anotherBox[4]) / 2, (anotherBox[1] + anotherBox[5]) / 2);
   await waitForReading(node => toText(findNode(node, item => hasClass(item, 'token-detail'))).includes('とうきょう'));
+  await page.keyboard.press('Escape');
   await page.mouse.click((verbBox[0] + verbBox[4]) / 2, (verbBox[1] + verbBox[5]) / 2);
   const reopened = await waitForReading(node => toText(findNode(node, item => hasClass(item, 'token-detail'))).includes('to go'));
   const richReading = await styleOf(findNode(reopened, (n) => hasClass(n, 'reading')));
