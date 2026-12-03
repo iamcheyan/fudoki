@@ -70,7 +70,7 @@ for (const browser of ['chrome', 'edge', 'firefox', 'safari']) {
   await writeFile(join(target, 'index.html'), index);
   await writeFile(join(target, 'extension/kuromoji-worker.js'), workerTokenizer);
   await writeFile(join(target, 'extension/dictionary-background.js'), `(() => {\n${dictionaryEngine}\n  globalThis.FudokiPackagedDictionary = createPackagedDictionary;\n})();\n`);
-  const background = ['extension/kuromoji-worker.js', 'static/segmenter.js', 'static/js/dictionary.js', 'static/js/reading-tokens.js', 'static/js/romaji.js', 'extension/dictionary-background.js', 'extension/external-sources.js', 'extension/card-preferences.js', 'extension/youdao-online.js', 'extension/page-translation-background.js', 'extension/background.js'];
+  const background = ['extension/kuromoji-worker.js', 'static/segmenter.js', 'static/js/dictionary.js', 'static/js/reading-tokens.js', 'static/js/romaji.js', 'extension/dictionary-background.js', 'extension/card-preferences.js', 'extension/youdao-online.js', 'extension/page-translation-background.js', 'extension/background.js'];
   const manifest = {
     manifest_version: 3,
     name: 'Fudoki · 日本語のテキスト解析',

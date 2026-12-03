@@ -74,10 +74,6 @@
     .source-controls{display:flex;flex-wrap:wrap;align-items:center;gap:2px;margin-inline-end:auto}
     .translate-actions{display:flex;gap:2px}
     .translate-actions button{width:auto;padding-inline:6px;font:600 .72em/1 system-ui,sans-serif;white-space:nowrap}
-    .external-sources{border-bottom:1px solid var(--rule);margin-bottom:8px;padding-bottom:8px}
-    .external-note{color:var(--muted);margin:0 0 6px;font-size:.8em}
-    .external-actions{display:flex;flex-wrap:wrap;gap:4px}
-    .external-actions button{width:auto;height:auto;min-height:32px;padding:4px 8px;border:1px solid var(--rule);font:inherit;font-size:.8em}
     .lookup-section,.provider{border-top:1px solid var(--rule);margin-top:5px}
     .lookup-heading,.provider>summary{padding:4px 0;color:var(--muted);font-size:.85em;font-weight:650;cursor:pointer}
     .lookup-heading .lookup-status{margin-inline-start:6px;font-weight:400}
@@ -448,11 +444,6 @@
     shadow.addEventListener('mousedown', (event) => { if (event.target.closest('button')) event.preventDefault(); });
     const article = element('article'); article.lang = language === 'ja' ? 'ja' : 'en'; article.setAttribute('aria-label','Fudoki の選択テキスト解析');
     const header = element('header'); header.className = 'card-header';
-    const external = globalThis.FudokiExternalSources;
-    const externalToggle = iconButton('外部辞書・翻訳','M13 5h6v6m0-6-9 9m8-1v6H5V6h6');
-    externalToggle.hidden = !external || text.length > 12000;
-    externalToggle.setAttribute('aria-expanded', 'false');
-    externalToggle.setAttribute('aria-controls', 'fudoki-external-sources');
     const reading = element('div');
     reading.className = 'reading'; reading.tabIndex = 0;
     reading.setAttribute('aria-label','選択したテキストの解析結果');
@@ -498,40 +489,6 @@
       });
       translateButtons.push({ button, direction }); translateActions.append(button);
     }
-    const externalPanel = element('section', '', 'external-sources');
-    externalPanel.id = 'fudoki-external-sources'; externalPanel.hidden = true;
-    externalPanel.setAttribute('aria-label', '外部辞書・翻訳');
-    const externalActions = element('div', '', 'external-actions');
-    const externalStatus = element('div', '', 'lookup-status'); externalStatus.setAttribute('role', 'status');
-    externalPanel.append(element('p', '別タブで開きます。辞書と Bing 翻訳には選択テキストが送られます。有道翻訳へは手動で貼り付けてください。', 'external-note'), externalActions, externalStatus);
-    const bingTarget = source === 'zh' ? 'en' : 'zh';
-    for (const provider of external?.sources ?? []) {
-      const button = element('button', provider.label); button.type = 'button';
-      button.disabled = !external.getURL(provider.id, text, bingTarget);
-      if (button.disabled) button.title = `選択を短くしてください（${provider.limit} 文字まで）`;
-      button.addEventListener('click', async (event) => {
-        if (!event.isTrusted || host !== card || externalPanel.hidden) return;
-        button.disabled = true;
-        externalStatus.textContent = '';
-        try {
-          const request = { type:'fudoki:open-external-source', source:provider.id };
-          if (provider.id !== 'youdao-translate') request.text = text;
-          if (provider.id === 'bing-translate') request.target = bingTarget;
-          const result = await api.runtime.sendMessage(request);
-          if (!result?.ok) throw new Error();
-        } catch {
-          externalStatus.textContent = '外部サイトを開けませんでした。'; placeCard?.();
-        } finally { button.disabled = false; }
-      });
-      externalActions.append(button);
-    }
-    externalToggle.addEventListener('click', (event) => {
-      if (!event.isTrusted || host !== card) return;
-      externalPanel.hidden = !externalPanel.hidden;
-      externalToggle.setAttribute('aria-expanded', String(!externalPanel.hidden));
-      placeCard?.();
-      if (!externalPanel.hidden && event.detail === 0) externalActions.querySelector('button:not(:disabled)')?.focus();
-    });
     const lookupSection = element('details', '', 'lookup-section'); lookupSection.hidden = language !== 'en';
     lookupSection.open = true;
     const lookupHeading = element('summary', '', 'lookup-heading');
@@ -653,9 +610,8 @@
     const mainControls = popupControls(text, status, { menuId:'fudoki-card-menu', onClose:close,
       onPin:togglePin, afterOpen, onLayout:layout, isCurrent:() => host === card });
     const sourceControls = element('div', '', 'source-controls');
-    sourceControls.append(translateActions, externalToggle);
+    sourceControls.append(translateActions);
     header.append(sourceControls, mainControls.controls);
-    reading.prepend(externalPanel);
     reading.append(onlineResults, lookupSection, translationHead, translated, analysisError, status);
     article.append(header, mainControls.menu, reading); shadow.append(article, tokenDetail);
     document.documentElement.append(card);
