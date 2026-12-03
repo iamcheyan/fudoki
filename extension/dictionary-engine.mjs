@@ -3,6 +3,15 @@ export function normalize(value) {
   return value.normalize('NFKC').toLowerCase().replace(/[ァ-ヶヽヾ]/gu, c => String.fromCodePoint(c.codePointAt(0) - 96)).trim().replace(/\s+/gu, ' ');
 }
 
+function lowerBound(shard, key) {
+  let lo = 0, hi = shard.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1;
+    if (shard[mid][0] < key) lo = mid + 1; else hi = mid;
+  }
+  return lo;
+}
+
 export function createDictionary(load) {
   const cache = new Map();
   function get(name) {
@@ -31,12 +40,7 @@ export function createDictionary(load) {
     const shards = await Promise.all(langs.map(lang => get(`${lang}${q.codePointAt(0) % buckets}.gz`)));
     const scores = new Map();
     for (const shard of shards) {
-      let lo = 0, hi = shard.length;
-      while (lo < hi) {
-        const mid = (lo + hi) >>> 1;
-        if (shard[mid][0] < q) lo = mid + 1; else hi = mid;
-      }
-      for (let i = lo; i < shard.length && shard[i][0].startsWith(q); i++) {
+      for (let i = lowerBound(shard, q); i < shard.length && shard[i][0].startsWith(q); i++) {
         const [key, postings] = shard[i];
         const base = key === q ? 1000 : 100 - Math.min(60, key.length - q.length);
         for (const signed of postings) {
@@ -60,14 +64,10 @@ export function createDictionary(load) {
     const kana = normalize(reading);
     for (const key of keys) {
       const shard = await get(`ja${key.codePointAt(0) % buckets}.gz`);
-      let lo = 0, hi = shard.length;
-      while (lo < hi) {
-        const mid = (lo + hi) >>> 1;
-        if (shard[mid][0] < key) lo = mid + 1; else hi = mid;
-      }
-      if (shard[lo]?.[0] !== key) continue;
+      const index = lowerBound(shard, key);
+      if (shard[index]?.[0] !== key) continue;
       // Prefer common entries, then matching readings; don't use unrelated prefixes.
-      const postings = [...shard[lo][1]].sort((a, b) => Number(b > 0) - Number(a > 0)).slice(0, 24);
+      const postings = [...shard[index][1]].sort((a, b) => Number(b > 0) - Number(a > 0)).slice(0, 24);
       const entries = await Promise.all(postings.map(async posting => {
         const row = Math.floor(Math.abs(posting) / 4) - 1;
         return (await get(`r${Math.floor(row / page)}.gz`))[row % page];
@@ -77,7 +77,41 @@ export function createDictionary(load) {
     }
     return { query: lemma || surface, entries: [] };
   }
-  return { meta, search, lookup };
+  async function englishPostings(key, buckets) {
+    const shard = await get(`en${key.codePointAt(0) % buckets}.gz`);
+    const [label, postings] = shard[lowerBound(shard, key)] || [];
+    // Rank zero indexes mentions within a gloss. Require an exact gloss or gloss head.
+    return label === key ? postings.filter(posting => Math.abs(posting) % 4 > 0) : [];
+  }
+  async function matchEnglishWords(words) {
+    const { schema, buckets } = await meta();
+    if (schema !== 2) throw new Error('Unsupported dictionary index version');
+    const keys = [...new Set(words.map(normalize))].filter(Boolean);
+    const hits = await Promise.all(keys.map(async key => (await englishPostings(key, buckets)).length > 0));
+    return keys.filter((_, index) => hits[index]);
+  }
+  async function lookupEnglishWord(word) {
+    const key = normalize(word);
+    if (!key) return [];
+    const { schema, buckets, page } = await meta();
+    if (schema !== 2) throw new Error('Unsupported dictionary index version');
+    const rank = posting => (Math.abs(posting) % 4) * 40 + (posting > 0 ? 30 : 0);
+    const postings = await englishPostings(key, buckets);
+    const entries = await Promise.all(postings.sort((a, b) => rank(b) - rank(a)).slice(0, 6).map(async posting => {
+      const row = Math.floor(Math.abs(posting) / 4) - 1;
+      const [id, forms, readings, english, chinese, common] = (await get(`r${Math.floor(row / page)}.gz`))[row % page];
+      const matches = gloss => {
+        const value = normalize(gloss);
+        return value === key || value.split(/\s*\(/u, 1)[0].replace(/^(?:to|a|an|the) /u, '') === key;
+      };
+      const senses = english.filter(([, glosses]) => glosses.some(matches));
+      const primary = english[0]?.[1][0];
+      const score = (primary && matches(primary) ? 2 : 0) + (senses.some(([, , tags]) => !tags.includes('obs')) ? 1 : 0);
+      return { score, entry:[id, forms, readings, senses, chinese, common] };
+    }));
+    return entries.sort((a, b) => b.score - a.score).map(({ entry }) => entry);
+  }
+  return { meta, search, lookup, matchEnglishWords, lookupEnglishWord };
 }
 
 export function createPackagedDictionary(baseUrl) {

@@ -101,6 +101,9 @@
     button.word{--pos-color:var(--muted);display:block;width:auto;min-height:0;height:auto;font:inherit;line-height:1.35;padding:2px 5px;
       border:0;border-radius:4px;background:transparent;color:inherit;text-align:center;white-space:nowrap}
     button.word:hover{background:var(--button);text-decoration:underline;text-underline-offset:2px}
+    button.english-word{display:inline;width:auto;height:auto;font:inherit;text-decoration:underline;
+      text-decoration-color:var(--muted);text-underline-offset:2px}
+    button.english-word[aria-expanded=true]{background:var(--button)}
     .word[data-pos=名詞]{--pos-color:#397950}.word[data-pos=動詞]{--pos-color:#3e63a8}
     .word[data-pos=形容詞]{--pos-color:#935b23}.word[data-pos=副詞]{--pos-color:#76508f}
     .word[data-pos=助詞],.word[data-pos=助動詞]{--pos-color:#9b4548}.word[data-pos=感動詞]{--pos-color:#806718}
@@ -114,6 +117,8 @@
     .token-detail{position:fixed;z-index:1}
     .token-detail .reading{padding:8px 12px 10px}
     .token-detail h2{font-size:1.1em;line-height:1.45;margin:0 0 5px}
+    .token-detail .reverse-entry{border-top:1px solid var(--rule);padding-top:6px;margin-top:6px}
+    .token-detail .reverse-entry h3{display:inline;font-size:1em;margin:0}
     .token-detail dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 10px;margin:0 0 8px;font-size:.9em}
     .token-detail dt,.token-detail .source{color:var(--muted)}.token-detail dd{margin:0}
     .token-detail p{margin:4px 0}.token-detail .source,.token-detail .example{font-size:.85em}
@@ -266,10 +271,14 @@
 
     const definitions = element('div'); definitions.setAttribute('aria-live', 'polite');
     const actions = element('div'); actions.className = 'detail-actions';
-    panel.append(element('h2', token.surface), terms, definitions, actions);
+    const heading = element('h2', token.surface);
+    if (token.english) heading.lang = 'en';
+    panel.append(heading);
+    if (!token.english) panel.append(terms);
+    panel.append(definitions, actions);
 
     const synthesis = window.speechSynthesis;
-    const voice = synthesis?.getVoices().find(item => item.localService && /^ja(?:[-_]|$)/i.test(item.lang));
+    const voice = !token.english && synthesis?.getVoices().find(item => item.localService && /^ja(?:[-_]|$)/i.test(item.lang));
     if (voice && typeof SpeechSynthesisUtterance === 'function') {
       const play = iconButton('発音を聞く','M4 9v6h3l5 4V5L7 9H4Zm12-1a5 5 0 0 1 0 8');
       play.addEventListener('click', event => {
@@ -281,37 +290,47 @@
       });
       actions.append(play);
     }
-    const query = token.lemma || token.surface;
+    const query = token.english ? englishKey(token.surface) : token.lemma || token.surface;
     const open = iconButton('辞書で詳しく見る','M5 4h9a2 2 0 0 1 2 2v14H7a2 2 0 0 1-2-2V4Zm4 4h4M9 12h4M17 11h4m-2-2 2 2-2 2');
     open.disabled = query.length > 80;
     open.addEventListener('click', async event => {
       if (!event.isTrusted) return;
       try {
-        const result = await api.runtime.sendMessage({ type:'fudoki:open-dictionary', query });
+        const result = await api.runtime.sendMessage({ type:'fudoki:open-dictionary', query, language:token.english ? 'en' : 'ja' });
         if (!result?.ok) throw new Error();
       } catch { if (isCurrent()) status.textContent = '辞書を開けませんでした。'; }
     });
     actions.append(open);
 
     const readGlosses = async () => {
-      if ([token.surface, query, token.reading].some(text => text.length > 80)) return;
+      if ([token.surface, query, token.reading || ''].some(text => text.length > 80)) return;
       try {
-        const response = await api.runtime.sendMessage({ type:'fudoki:word-details', surface:token.surface, lemma:query, reading:token.reading });
+        const response = await api.runtime.sendMessage(token.english
+          ? { type:'fudoki:english-word-details', query }
+          : { type:'fudoki:word-details', surface:token.surface, lemma:query, reading:token.reading });
         if (!isCurrent() || !definitions.isConnected) return;
         if (!response?.ok) throw new Error();
         const matches = response.matches;
         if (!matches.length) definitions.append(element('p', '辞書に一致する語がありません。'));
-        for (const { title, zh, en, example } of matches) {
-          if (matches.length > 1) definitions.append(element('p', title));
+        for (const { title, readings, zh, en, example } of matches) {
+          const target = token.english ? element('section', '', 'reverse-entry') : definitions;
+          if (token.english) {
+            target.lang = 'ja';
+            target.append(element('h3', title));
+            if (readings.length && (readings.length > 1 || readings[0] !== title)) {
+              target.append(element('span', readings.join(' ・ '), 'lookup-reading'));
+            }
+            definitions.append(target);
+          } else if (matches.length > 1) target.append(element('p', title));
           for (const [source, glosses, lang] of [['中文 · Jitendex', zh, 'zh-Hans'], ['English · JMdict', en, 'en']]) {
             if (!glosses.length) continue;
             const credit = element('p', source); credit.className = 'source';
             const gloss = element('p', glosses.join(' / ')); gloss.lang = lang;
-            definitions.append(credit, gloss);
+            target.append(credit, gloss);
           }
           if (example) {
             const item = element('p', `例：${example[0]} ／ ${example[1]}（Tatoeba #${example[2]}）`);
-            item.className = 'example'; definitions.append(item);
+            item.className = 'example'; target.append(item);
           }
         }
       } catch {
@@ -355,16 +374,45 @@
     area.remove();
     return copied;
   }
-  function populate(reading, text, tokens, onWord) {
+  const latinWord = /(?<![\p{Script=Latin}\p{M}\p{N}_])\p{Script=Latin}[\p{Script=Latin}\p{M}]*(?:['’\-]\p{Script=Latin}[\p{Script=Latin}\p{M}]*)*(?![\p{Script=Latin}\p{M}\p{N}_])/gu;
+  const englishKey = word => word.normalize('NFKC').toLowerCase().replace(/’/g, "'");
+  function wordButton(token, className, onWord) {
+    const { surface } = token;
+    const word = element('button', surface, className); word.type = 'button';
+    word.setAttribute('aria-expanded', 'false');
+    word.setAttribute('aria-controls', 'fudoki-token-detail');
+    word.setAttribute('aria-label', `「${surface}」の語句情報を表示`);
+    word.addEventListener('click', event => { if (event.isTrusted) onWord(token, word); });
+    return word;
+  }
+  function populate(reading, text, tokens, englishWords, onWord) {
     const output = document.createDocumentFragment();
     const append = (item) => { if (output.childNodes.length) output.append(' '); output.append(item); };
-    const appendPlain = (part) => { for (const piece of part.trim().split(/\s+/u)) if (piece) append(piece); };
+    const appendPlain = (part, start) => {
+      if (!part.trim()) return;
+      const fragment = document.createDocumentFragment();
+      let cursor = 0;
+      const appendText = (end) => fragment.append(part.slice(cursor, end).replace(/\s+/gu, ' '));
+      cursor = part.length - part.trimStart().length;
+      for (const { 0:surface, index } of part.matchAll(latinWord)) {
+        const query = englishKey(surface);
+        if (!englishWords.has(query)) continue;
+        appendText(index);
+        const word = wordButton({ surface, english:true }, 'english-word', onWord);
+        word.lang = 'en';
+        word.dataset.start = start + index;
+        fragment.append(word);
+        cursor = index + surface.length;
+      }
+      appendText(part.trimEnd().length);
+      append(fragment);
+    };
     let cursor = 0;
     for (const token of tokens) {
       const { surface, start, reading: kana, pos, romaji } = token;
-      if (!surface || start < cursor || !text.startsWith(surface, start)) continue;
-      appendPlain(text.slice(cursor, start)); cursor = start + surface.length;
-      if (/\s/u.test(surface) || /^[\p{P}\p{S}]+$/u.test(surface) || !/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(surface)) { appendPlain(surface); continue; }
+      if (!surface || start < cursor || !text.startsWith(surface, start) || /\s/u.test(surface) ||
+          !/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(surface)) continue;
+      appendPlain(text.slice(cursor, start), cursor); cursor = start + surface.length;
       const group = element('span'); group.className = 'word-group';
       const annotations = element('span'); annotations.className = 'word-annotations';
       if (display.kana && kana !== surface) annotations.append(element('span', kana));
@@ -373,16 +421,13 @@
         annotations.append(romajiLabel);
       }
       group.append(annotations);
-      const word = element('button', surface); word.type = 'button'; word.className = 'word';
+      const word = wordButton(token, 'word', onWord);
+      word.dataset.start = start;
       if (display.detailed) { word.classList.add('pos-card'); word.dataset.pos = pos || '未分類'; }
-      word.setAttribute('aria-expanded', 'false');
-      word.setAttribute('aria-controls', 'fudoki-token-detail');
-      word.setAttribute('aria-label', `「${surface}」の語句情報を表示`);
-      word.addEventListener('click', event => { if (event.isTrusted) onWord(token, word); });
       group.append(word);
       append(group);
     }
-    appendPlain(text.slice(cursor));
+    appendPlain(text.slice(cursor), cursor);
     reading.replaceChildren(output);
   }
   function showToolbar() {
@@ -690,7 +735,13 @@
     }
     // Make the selection readable immediately, without a loading placeholder.
     words.textContent = text.replace(/\s+/gu, ' ');
-    let tokens, activeWord;
+    const englishWords = new Set();
+    let tokens, activeWord, pendingWords = false;
+    function refreshWords() {
+      if (activeWord) { pendingWords = true; return; }
+      pendingWords = false;
+      if (tokens || englishWords.size) populate(words, text, tokens || [], englishWords, showWord);
+    }
     function placeDetails() {
       const main = card.getBoundingClientRect();
       const width = Math.max(0, Math.min(360, innerWidth - 2 * gap));
@@ -712,7 +763,14 @@
       activeWord = undefined; detailControls = undefined;
       tokenDetail.hidden = true;
       tokenDetail.replaceChildren();
-      if (restoreFocus) word.focus({ preventScroll:true });
+      if (restoreFocus) {
+        if (pendingWords) {
+          refreshWords();
+          const replacement = words.querySelector(`button[data-start="${word.dataset.start}"]`);
+          (replacement || reading).focus({ preventScroll:true });
+          placeCard?.();
+        } else word.focus({ preventScroll:true });
+      }
       return true;
     }
     closeDetails = () => clearWord(true);
@@ -751,7 +809,8 @@
         translationHead.hidden = true;
         translated.replaceChildren();
       }
-      if (tokens) { clearWord(); populate(words, text, tokens, showWord); }
+      clearWord();
+      refreshWords();
       void updateYoudao();
       placeCard?.();
     };
@@ -761,12 +820,34 @@
       analysisError.textContent = message;
       placeCard?.();
     }
+    if (latinCount) {
+      const candidates = new Set();
+      for (const [surface] of text.matchAll(latinWord)) {
+        if (surface.length > 80) continue;
+        const key = englishKey(surface);
+        if (key.length <= 80) candidates.add(key);
+      }
+      const batch = [...candidates];
+      const matchWords = async () => {
+        for (let start = 0; start < batch.length && host === card; start += 128) {
+          const response = await api.runtime.sendMessage({ type:'fudoki:match-english-words', words:batch.slice(start, start + 128) });
+          if (host !== card || !response?.ok) break;
+          for (const word of response.words) englishWords.add(word);
+        }
+        if (host === card && englishWords.size) {
+          refreshWords();
+          placeCard?.();
+        }
+      };
+      void matchWords().catch(() => {});
+    }
     if (!hasJapanese) return;
     getReading(text).then((result) => {
       if (host !== card) return;
       if (!result?.ok) { showAnalysisError(result?.error || 'テキストを解析できませんでした。'); return; }
       tokens = result.tokens;
-      renderReading();
+      refreshWords();
+      placeCard?.();
     }).catch(() => showAnalysisError('テキストを解析できませんでした。ページを再読み込みしてください。'));
   }
   function schedule(event) {

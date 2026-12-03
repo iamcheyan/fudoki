@@ -39,6 +39,15 @@ test('Chinese and English definitions both lead back to Japanese entries', async
   assert.equal((await dictionary.search('猫', 'auto')).entries[0][1][0], '猫');
 });
 
+test('English word controls require a complete dictionary match', async () => {
+  const exact = await dictionary.matchEnglishWords(['BEAUTIFUL', 'beautiful', 'beauti', 'qzxuv123xyz']);
+  assert.deepEqual(exact, ['beautiful']);
+  assert.ok((await dictionary.search('beauti', 'en')).total > 0, 'prefix search still works in the dictionary page');
+  const entries = await dictionary.lookupEnglishWord('BEAUTIFUL');
+  assert.ok(entries.some(entry => headword(entry) === '美しい' && entry[2].includes('うつくしい')));
+  assert.deepEqual(await dictionary.lookupEnglishWord('beauti'), []);
+});
+
 test('word details look up the inflected word by lemma without returning unrelated prefixes', async () => {
   const { entries } = await dictionary.lookup('行った', '行く', 'いった');
   assert.equal(headword(entries[0]), '行く');

@@ -201,6 +201,22 @@
           chinese:chinese.slice(0,2).map(([pos, glosses]) => ({ pos, glosses:glosses.slice(0,4) }))
         })) };
       }
+      case 'fudoki:match-english-words': {
+        if (!httpUrl(sender.url) || sender.frameId !== 0 || !Array.isArray(message.words) ||
+            message.words.length > 128 || !message.words.every(allowedWord)) break;
+        dictionary ??= globalThis.FudokiPackagedDictionary(api.runtime.getURL('extension/dictionary-data/'));
+        return { ok:true, words:await dictionary.matchEnglishWords(message.words) };
+      }
+      case 'fudoki:english-word-details': {
+        if (!httpUrl(sender.url) || sender.frameId !== 0 || !allowedWord(message.query)) break;
+        dictionary ??= globalThis.FudokiPackagedDictionary(api.runtime.getURL('extension/dictionary-data/'));
+        const entries = await dictionary.lookupEnglishWord(message.query);
+        return { ok:true, matches:entries.map(([, forms, readings, en, zh]) => ({
+          title:forms[0] || readings[0], readings:readings.slice(0, 3),
+          en:en.slice(0, 3).map(([, glosses]) => glosses.join('; ')),
+          zh:zh.slice(0, 3).map(([, glosses]) => glosses.join('；'))
+        })) };
+      }
       case 'fudoki:word-details': {
         if (!httpUrl(sender.url) || sender.frameId !== 0 || !allowedText(message.surface) ||
             ![message.surface, message.lemma, message.reading].every(allowedWord)) break;

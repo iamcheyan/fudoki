@@ -13,7 +13,7 @@ const root = process.env.FUDOKI_EXTENSION_DIR || fileURLToPath(new URL(`../dist/
 const fixture = '日本語を勉強します。4月20日（東京）へ行った。　\t  製品情報\n\n販売サイト一覧';
 const fixtureServer = createServer((req, res) => {
   res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-  res.end(`<title>Fudoki テスト</title><p id="jp" style="margin-top:220px;white-space:pre-wrap;letter-spacing:4px;word-spacing:6px;text-align:justify;font-size:32px">${fixture}</p><p id="en">The quick brown fox jumps over the lazy dog.</p><p id="mixed">日本語 learning is fun.</p><p id="phrase-ja">こんにちは。</p><p id="phrase-en">Hello.</p><p id="phrase-zh">你好。</p><input id="private" value="秘密の文章です"><div style="height:1200px"></div>`);
+  res.end(`<title>Fudoki テスト</title><p id="jp" style="margin-top:220px;white-space:pre-wrap;letter-spacing:4px;word-spacing:6px;text-align:justify;font-size:32px">${fixture}</p><p id="en">The quick brown fox jumps over the lazy dog.</p><p id="mixed">日本語 learning is fun.</p><p id="en-words">“Beautiful,” beauti qzxuvxyz.</p><p id="phrase-ja">こんにちは。</p><p id="phrase-en">Hello.</p><p id="phrase-zh">你好。</p><input id="private" value="秘密の文章です"><div style="height:1200px"></div>`);
 });
 const testDir = await mkdtemp(join(tmpdir(), 'fudoki-e2e-'));
 let context;
@@ -42,7 +42,12 @@ async function run() {
   context.on('page', (tab) => tab.on('pageerror', (error) => errors.push(error.message)));
   await page.goto(url);
   const popup = await context.newPage();
-  await popup.goto(`chrome-extension://${id}/extension/popup.html`);
+  const popupUrl = `chrome-extension://${id}/extension/popup.html`;
+  await popup.goto(popupUrl);
+  // Installation initializes preferences asynchronously. Reload after registration
+  // so the popup reads the initialized values even if its first read ran early.
+  await popup.waitForFunction(async () => (await chrome.scripting.getRegisteredContentScripts({ ids:['fudoki-auto'] })).length === 1);
+  await popup.reload();
   assert.equal(await popup.locator('html').getAttribute('lang'), 'ja');
   const manifestReadback = await popup.evaluate(() => chrome.runtime.getManifest());
   assert.match(manifestReadback.name, /日本語のテキスト解析/);
@@ -70,7 +75,6 @@ async function run() {
     return !select.disabled && select.value === 'direct';
   }, null, { timeout: 5000 });
   assert.equal(await popup.locator('#grant-all-sites').isHidden(), true);
-  await popup.waitForFunction(async () => (await chrome.scripting.getRegisteredContentScripts({ ids:['fudoki-auto'] })).length === 1);
   await page.bringToFront();
   await page.reload();
   await select();
@@ -262,11 +266,37 @@ async function run() {
     await page.mouse.click((box[0] + box[4]) / 2, (box[1] + box[5]) / 2);
   };
   await page.keyboard.press('Escape');
+  await page.bringToFront();
+  await page.locator('#en-words').scrollIntoViewIfNeeded();
+  await context.setOffline(true);
+  await selectFrom('#en-words');
+  const englishControl = (node, surface) => findNode(node, item => hasClass(item, 'english-word') && toText(item) === surface);
+  const englishReady = await waitForReading(node => englishControl(node, 'Beautiful'));
+  const englishSource = findNode(englishReady, node => hasClass(node, 'source-words'));
+  assert.equal(toText(englishSource), '“Beautiful,” beauti qzxuvxyz.');
+  assert.equal(englishControl(englishSource, 'beauti'), undefined, 'prefix-only matches remain plain text');
+  assert.equal(englishControl(englishSource, 'qzxuvxyz'), undefined, 'missing words remain plain text');
+  await clickCardNode(englishControl(englishSource, 'Beautiful'));
+  const englishDetail = node => findNode(node, item => hasClass(item, 'token-detail'));
+  const englishResult = englishDetail(await waitForReading(node => /美しいうつくしい/.test(toText(englishDetail(node)))));
+  assert.equal(toText(findNode(englishResult, node => node.nodeName === 'H2')), 'Beautiful');
+  assert.match(toText(englishResult), /English · JMdict.*beautiful/s);
+  const { model:{ border:englishBorder } } = await cdp.send('DOM.getBoxModel', { backendNodeId:englishResult.backendNodeId });
+  assert.ok(Math.abs(englishBorder[1] - (await card.boundingBox()).y) < 1, 'English detail aligns with the selection card');
+  const englishDetailStyle = await styleOf(findNode(englishResult, node => hasClass(node, 'reading')));
+  assert.equal(englishDetailStyle.scroll, englishDetailStyle.width, 'English details do not overflow horizontally');
+  if (process.env.FUDOKI_EN_DETAIL_SCREENSHOT) await page.screenshot({ path:process.env.FUDOKI_EN_DETAIL_SCREENSHOT });
+  await page.keyboard.press('Escape');
+  await waitForReading(node => englishDetail(node)?.attributes?.includes('hidden'));
+  assert.ok(await card.isVisible(), 'closing English detail returns to the selection');
+  await page.keyboard.press('Escape');
+  await card.waitFor({ state:'detached' });
+  await context.setOffline(false);
   await selectFrom('#phrase-en');
   await card.waitFor({ state:'visible' });
   const removedExternalMenu = await snapshot();
-  assert.equal(findNode(removedExternalMenu, item => item.attributes?.includes('外部辞書・翻訳')), null);
-  assert.equal(findNode(removedExternalMenu, item => item.attributes?.includes('fudoki-external-sources')), null);
+  assert.equal(findNode(removedExternalMenu, item => item.attributes?.includes('外部辞書・翻訳')), undefined);
+  assert.equal(findNode(removedExternalMenu, item => item.attributes?.includes('fudoki-external-sources')), undefined);
   assert.deepEqual(sourcePageRequests, []);
   console.log(`${flavor}: external dictionary and translation menu is removed`);
   await page.bringToFront();
@@ -402,9 +432,11 @@ async function run() {
   await card.waitFor({ state:'detached' });
   await selectFrom('#mixed');
   await card.waitFor({ state:'visible' });
-  shadow = await waitForReading((node) => findNode(node, (item) => item.nodeName === 'BUTTON' && hasClass(item, 'word') && toText(item).startsWith('日本語')));
-  assert.ok(findNode(shadow, (node) => node.nodeName === 'BUTTON' && hasClass(node, 'word') && toText(node).startsWith('日本語')), 'mixed selection retains Japanese POS word controls');
-  assert.equal(findNode(shadow, (node) => node.nodeName === 'BUTTON' && hasClass(node, 'word') && toText(node).includes('learning')), undefined, 'English remains unsegmented');
+  shadow = await waitForReading(node => englishControl(node, 'learning') &&
+    findNode(node, item => hasClass(item, 'word') && toText(item) === '日本語'));
+  await clickCardNode(englishControl(shadow, 'learning'));
+  await waitForReading(node => /学習.*がくしゅう/.test(toText(englishDetail(node))));
+  await page.keyboard.press('Escape');
   assert.equal(translateButton(shadow, 'en'), undefined, 'turning translation off leaves the mixed-language card intact');
   await page.keyboard.press('Escape');
   await card.waitFor({ state:'detached' });
