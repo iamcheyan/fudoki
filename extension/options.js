@@ -5,11 +5,15 @@
   const selectionModes = [...document.querySelectorAll('[data-selection-mode]')];
   const directions = [...document.querySelectorAll('[data-translation-direction]')];
   const size = document.querySelector('#size');
+  const opacity = document.querySelector('#opacity'), opacityValue = document.querySelector('#opacity-value');
   const smaller = document.querySelector('#smaller'), larger = document.querySelector('#larger');
   const status = document.querySelector('#status');
   let state = defaults, busy = true, revision = 0;
   function render() {
     size.textContent = `${state.fontSize} pt`;
+    opacity.value = String(state.opacity);
+    opacityValue.textContent = `${state.opacity}%`;
+    opacity.disabled = busy;
     smaller.disabled = busy || state.fontSize <= min;
     larger.disabled = busy || state.fontSize >= max;
     for (const button of buttons) {
@@ -55,6 +59,8 @@
       render();
     }
   }
+  opacity.addEventListener('input', () => { opacityValue.textContent = `${opacity.value}%`; });
+  opacity.addEventListener('change', () => save({ opacity: Number(opacity.value) }));
   smaller.addEventListener('click', () => save({ fontSize: state.fontSize - 1 }));
   larger.addEventListener('click', () => save({ fontSize: state.fontSize + 1 }));
   for (const button of buttons) button.addEventListener('click', () => {

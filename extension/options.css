@@ -4,6 +4,8 @@
 .stepper { display: flex; align-items: center; gap: 8px; }
 .stepper button { min-width: 40px; }
 #size { min-width: 4ch; text-align: center; font-variant-numeric: tabular-nums; }
+#opacity { width: min(100%, 420px); accent-color: var(--fd-accent); }
+label[for="opacity"] { display: flex; max-width: 420px; justify-content: space-between; margin: 12px 0 6px; font-size: .9rem; }
 .option-row button { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; margin-top: 8px; text-align: start; }
 .option-row button::after {
   content: '';

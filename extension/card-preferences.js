@@ -2,11 +2,12 @@
   const key = 'fudoki:cardDisplay';
   const min = 8, max = 24;
   const directions = ['ja-en', 'ja-zh', 'en-ja', 'en-zh', 'zh-ja', 'zh-en'];
-  const defaults = Object.freeze({ fontSize: 10, kana: true, romaji: false, detailed: false, youdaoOnline: false, translationDirections: Object.freeze([]), selectionMode: 'direct' });
+  const defaults = Object.freeze({ fontSize: 10, opacity: 94, kana: true, romaji: false, detailed: false, youdaoOnline: false, translationDirections: Object.freeze([]), selectionMode: 'direct' });
   function normalize(value) {
     const data = value || {};
     return {
       fontSize: Number.isInteger(data.fontSize) ? Math.max(min, Math.min(max, data.fontSize)) : defaults.fontSize,
+      opacity: Number.isInteger(data.opacity) ? Math.max(55, Math.min(100, data.opacity)) : defaults.opacity,
       kana: typeof data.kana === 'boolean' ? data.kana : defaults.kana,
       romaji: typeof data.romaji === 'boolean' ? data.romaji : defaults.romaji,
       detailed: data.detailed === true,

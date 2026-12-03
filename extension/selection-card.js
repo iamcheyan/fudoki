@@ -23,25 +23,21 @@
   // Mirror the relevant design tokens inside each closed shadow root. Host-page
   // styles and CSP must not determine the palette or require a stylesheet fetch.
   const shadowPalette = (root) => `
-    ${root}{color-scheme:light;--surface:#fffefa;--ink:#252a25;--muted:#69736b;
-      --rule:rgba(42,54,46,.12);--button:rgba(34,54,43,.07);--brand:#26795e;
-      --brand-ink:#fff;--focus:#23775b;
-      --shadow:0 8px 28px rgba(35,48,39,.12),0 1px 4px rgba(35,48,39,.08)}
-    @media(prefers-color-scheme:dark){${root}{color-scheme:dark;--surface:#1c231e;--ink:#f2f5f0;
-      --muted:#9ca99f;--rule:rgba(223,237,226,.09);--button:rgba(255,255,255,.075);
-      --brand:#285e4b;--focus:#61c49e;
-      --shadow:0 8px 32px rgba(0,0,0,.44),0 1px 4px rgba(0,0,0,.34)}}
+    ${root}{color-scheme:dark;--surface:#101110;--ink:#f2f3f1;--muted:#a5aaa6;
+      --rule:rgba(255,255,255,.1);--button:rgba(255,255,255,.08);--brand:#101110;
+      --brand-ink:#f2f3f1;--focus:#d8ddd9;
+      --shadow:0 8px 28px rgba(0,0,0,.3),0 1px 4px rgba(0,0,0,.22)}
   `;
   const panelCss = `
     ${shadowPalette('article')}
     article{box-sizing:border-box;display:flex;flex-direction:column;max-height:var(--available);
-      background:var(--surface);color:var(--ink);border:1px solid var(--rule);
+      background:color-mix(in srgb, var(--surface) var(--card-opacity, 94%), transparent);color:var(--ink);border:1px solid var(--rule);
       border-radius:8px;box-shadow:var(--shadow);overflow:hidden;
       font:var(--card-size, 10pt)/1.45 system-ui,sans-serif;text-align:start;
       letter-spacing:normal;word-spacing:normal;text-indent:0;text-transform:none;
       direction:ltr;writing-mode:horizontal-tb;font-variant:normal;font-feature-settings:normal}
     header{display:flex;flex:0 0 auto;align-items:center;justify-content:flex-end;gap:2px;padding:2px 5px}
-    article>header{background:var(--brand);color:var(--brand-ink)}
+    article>header{background:var(--surface);color:var(--brand-ink);padding:0px 4px;min-height:24px}
     article>header button:hover:not(:disabled){background:rgba(255,255,255,.16)}
     article>header button:focus-visible{outline-color:currentColor}
     .popup-controls{display:flex;flex:0 0 auto;flex-wrap:wrap;justify-content:flex-end;gap:2px;max-width:100%}
@@ -54,7 +50,7 @@
       font:inherit;font-size:.85em;text-align:start;overflow-wrap:anywhere}
     .status{color:var(--muted);font:inherit;padding:0 10px 6px}
     .status:empty{display:none}
-    header button{width:28px;height:28px}
+    header button{width:24px;height:24px}
     button{display:grid;place-items:center;width:32px;height:32px;padding:0;cursor:pointer;
       color:inherit;background:transparent;border:0;border-radius:4px}
     button:hover:not(:disabled){background:var(--button)} button:disabled{cursor:default;opacity:.55}
@@ -65,6 +61,7 @@
     .reading{min-height:0;overflow:auto;overscroll-behavior:contain;padding:6px 8px;
       white-space:normal;overflow-wrap:anywhere;line-break:strict}
     .card-header{flex-wrap:wrap;cursor:grab;touch-action:none;user-select:none}
+    article>.card-header{min-height:24px}
     .card-header.is-dragging{cursor:grabbing}
     [hidden]{display:none!important}
     .translation:not(:empty){border-top:1px solid var(--rule);margin-top:8px;padding-top:8px;white-space:pre-wrap}
@@ -770,6 +767,7 @@
       word.setAttribute('aria-expanded', 'true');
       tokenDetail.hidden = false;
       tokenDetail.style.setProperty('--card-size', `${display.fontSize}pt`);
+       tokenDetail.style.setProperty('--card-opacity', `${display.opacity}%`);
       const detailStatus = element('small', '', 'status');
       detailStatus.setAttribute('role','status');
       const isCurrent = () => host === card && activeWord === word && detailStatus.isConnected;
@@ -789,6 +787,7 @@
     }
     renderReading = () => {
       article.style.setProperty('--card-size', `${display.fontSize}pt`);
+       article.style.setProperty('--card-opacity', `${display.opacity}%`);
       for (const { button, direction } of translateButtons) button.hidden = !display.translationDirections.includes(direction);
       translateActions.hidden = translateButtons.every(({ button }) => button.hidden);
       if (translatedDirection && !display.translationDirections.includes(translatedDirection)) {

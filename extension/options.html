@@ -75,6 +75,12 @@
     </fieldset>
     <p id="page-translation-settings-status" role="status"></p>
   </section>
+  <section class="utility-panel" aria-labelledby="appearance-heading">
+    <h2 id="appearance-heading">カードの透明度</h2>
+    <p>選択テキストカードの背景の透明度を調整します。</p>
+    <label for="opacity">透明度 <output id="opacity-value">94%</output></label>
+    <input id="opacity" type="range" min="55" max="100" step="1" value="94" disabled>
+  </section>
   <section class="utility-panel" aria-labelledby="font-heading">
     <div class="utility-row bar"><h2 id="font-heading">文字サイズ</h2><div class="stepper" role="group" aria-labelledby="font-heading">
       <button type="button" id="smaller" aria-label="文字を小さくする" disabled>−</button><output id="size">10 pt</output><button type="button" id="larger" aria-label="文字を大きくする" disabled>＋</button>
