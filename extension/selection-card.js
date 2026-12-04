@@ -540,7 +540,8 @@
     lookupSection.append(lookupHeading, lookupResults);
     const renderLookup = (data) => {
       lookupResults.replaceChildren();
-      if (!data?.entries?.length) { lookupStatus.textContent = '一致する英語の単語が見つかりませんでした。'; return; }
+      if (!data?.entries?.length) { lookupSection.hidden = true; return; }
+      lookupSection.hidden = false;
       lookupStatus.textContent = `${data.query} · ${data.total.toLocaleString('ja-JP')} 件`;
       for (const entry of data.entries) {
         const item = element('li'); item.className = 'lookup-entry';
