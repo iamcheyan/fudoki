@@ -13,7 +13,7 @@ const root = process.env.FUDOKI_EXTENSION_DIR || fileURLToPath(new URL(`../dist/
 const fixture = '日本語を勉強します。4月20日（東京）へ行った。　\t  製品情報\n\n販売サイト一覧';
 const fixtureServer = createServer((req, res) => {
   res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-  res.end(`<title>Fudoki テスト</title><p id="jp" style="margin-top:220px;white-space:pre-wrap;letter-spacing:4px;word-spacing:6px;text-align:justify;font-size:32px">${fixture}</p><p id="en">The quick brown fox jumps over the lazy dog.</p><p id="mixed">日本語 learning is fun.</p><p id="en-words">“Beautiful,” beauti qzxuvxyz.</p><p id="phrase-ja">こんにちは。</p><p id="phrase-en">Hello.</p><p id="phrase-zh">你好。</p><input id="private" value="秘密の文章です"><div style="height:1200px"></div>`);
+  res.end(`<title>Fudoki テスト</title><p id="jp" style="margin-top:220px;white-space:pre-wrap;letter-spacing:4px;word-spacing:6px;text-align:justify;font-size:32px">${fixture}</p><p id="en">The quick brown fox jumps over the lazy dog.</p><p id="mixed">日本語 learning is fun.</p><p id="en-words">“Beautiful,” beauti qzxuvxyz.</p><p id="en-missing">qzxuvxyz</p><p id="phrase-ja">こんにちは。</p><p id="phrase-en">Hello.</p><p id="phrase-zh">你好。</p><input id="private" value="秘密の文章です"><div style="height:1200px"></div>`);
 });
 const testDir = await mkdtemp(join(tmpdir(), 'fudoki-e2e-'));
 let context;
@@ -271,7 +271,9 @@ async function run() {
   await context.setOffline(true);
   await selectFrom('#en-words');
   const englishControl = (node, surface) => findNode(node, item => hasClass(item, 'english-word') && toText(item) === surface);
-  const englishReady = await waitForReading(node => englishControl(node, 'Beautiful'));
+  const lookupSection = node => findNode(node, item => item.attributes?.some((attr, i) => attr === 'class' && item.attributes[i + 1]?.split(' ').includes('lookup-section')));
+  const englishReady = await waitForReading(node => englishControl(node, 'Beautiful') && /美しい|Beautiful/i.test(toText(lookupSection(node))));
+  assert.equal(lookupSection(englishReady)?.attributes?.includes('hidden'), false, 'matching offline English results remain visible');
   const englishSource = findNode(englishReady, node => hasClass(node, 'source-words'));
   assert.equal(toText(englishSource), '“Beautiful,” beauti qzxuvxyz.');
   assert.equal(englishControl(englishSource, 'beauti'), undefined, 'prefix-only matches remain plain text');
@@ -289,6 +291,13 @@ async function run() {
   await page.keyboard.press('Escape');
   await waitForReading(node => englishDetail(node)?.attributes?.includes('hidden'));
   assert.ok(await card.isVisible(), 'closing English detail returns to the selection');
+  await page.keyboard.press('Escape');
+  await card.waitFor({ state:'detached' });
+  await selectFrom('#en-missing');
+  const missingEnglish = await waitForReading(node => lookupSection(node)?.attributes?.includes('hidden'));
+  assert.doesNotMatch(toText(lookupSection(missingEnglish)), /一致する英語の単語が見つかりませんでした。/,
+    'an empty offline lookup hides the entire notice instead of showing an empty-state line');
+  assert.match(toText(missingEnglish), /qzxuvxyz/, 'the original selected text remains visible');
   await page.keyboard.press('Escape');
   await card.waitFor({ state:'detached' });
   await context.setOffline(false);
@@ -321,7 +330,17 @@ async function run() {
     assert.fail('card did not update after the display setting changed');
   }
   const onlineSwitch = options.locator('[data-option="youdaoOnline"]');
+  await options.evaluate(async () => {
+    const key = 'fudoki:cardDisplay';
+    const current = (await chrome.storage.local.get(key))[key] || {};
+    await chrome.storage.local.set({ [key]:{ ...current, youdaoOnline:true } });
+  });
+  await options.reload();
+  await onlineSwitch.waitFor();
   assert.equal(await onlineSwitch.getAttribute('aria-checked'), 'true');
+  await worker.evaluate(() => {
+    chrome.permissions.contains = async () => true;
+  });
   await worker.evaluate(() => {
     const fetchOriginal = globalThis.fetch.bind(globalThis);
     globalThis.fudokiYoudaoRequests = [];
