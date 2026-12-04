@@ -381,6 +381,51 @@
 [data-article-view] .content-scroll-area { padding-inline: 28px 0; }
 [data-article-view="library"] .mde-install-fab { display: none; }
 
+@media (min-width: 681px) {
+  [data-article-view="reader"] .docbar { display: grid; }
+  [data-article-view="reader"] .main {
+    position: fixed;
+    z-index: 101;
+    inset: 5dvh 0 auto;
+    width: min(900px, calc(100vw - 48px));
+    max-height: 90dvh;
+    overflow: auto;
+    padding: 16px 28px 30px;
+    border: 1px solid var(--fd-border);
+    border-radius: 8px;
+    background: var(--fd-panel);
+    box-shadow: 0 20px 70px #0005;
+  }
+  [data-article-view="reader"] .reader-back { margin-top: 0; }
+  [data-article-view="reader"] .library-reader-backdrop:not([hidden]) { display: block; position: fixed; z-index: 100; inset: 0; background: #0009; }
+  [data-article-view="reader"] { overflow: hidden; }
+  [data-article-view="reader"] .app { padding-bottom: 0; }
+  [data-article-view] .docbar { min-height: min(660px, calc(100dvh - 145px)); }
+  [data-article-view] .library-desktop-controls { display: flex; grid-area: folders; align-self: end; position: relative; z-index: 1; flex-direction: column; gap: 5px; margin: 0 8px 12px; padding-top: 12px; border-top: 1px solid var(--library-rule); }
+  [data-article-view] .docbar-filters { padding-bottom: 180px; }
+  [data-article-view] .library-desktop-controls .btn { width: 100%; min-height: 34px; padding: 5px 8px; border: 1px solid var(--library-rule); border-radius: 6px; background: var(--library-sheet); color: var(--library-ink); text-align: start; font-size: 12px; }
+  [data-article-view] #libraryFolderForm:not([hidden]) { display: grid; gap: 5px; grid-template-columns: 1fr auto; }
+  [data-article-view] #libraryFolderName { min-width: 0; grid-column: 1 / -1; padding: 7px; border: 1px solid var(--library-rule); background: var(--library-sheet); color: var(--library-ink); }
+  [data-article-view] .docbar-filters { grid-row: 3 / 5; align-content: start; padding-bottom: 190px; }
+  [data-article-view] .library-desktop-controls { grid-row: 4 / 5; }
+  [data-article-view] .docbar-list { display: block; columns: 3 205px; column-gap: 14px; padding: 16px; }
+  [data-article-view] .doc-item { display: inline-flex; width: 100%; position: relative; break-inside: avoid; flex-wrap: wrap; margin-bottom: 14px; padding: 0; border: 1px solid var(--library-rule); border-radius: 7px; background: var(--library-sheet); }
+  [data-article-view] .doc-item-main { width: 100%; min-height: 0; padding: 16px 16px 6px; display: flex; flex-direction: column; }
+  [data-article-view] .doc-item-title { order: 0; }
+  [data-article-view] .library-card-preview { order: 1; margin: 9px 0 3px; max-height: 10em; overflow: hidden; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--library-muted); font-size: 13px; line-height: 1.6; }
+  [data-article-view] .library-card-folder { order: 2; align-self: flex-start; padding: 3px 7px; border: 1px solid var(--library-rule); border-radius: 4px; font-size: 11px; }
+  [data-article-view] .doc-item-meta { order: 3; margin: 12px 0 0; }
+  [data-article-view] .doc-item-actions { width: 100%; justify-content: end; padding: 0 5px 5px; }
+  [data-article-view] .library-reorder { flex-basis: 32px; min-height: 32px; }
+  [data-article-view] .doc-action-btn { width: 32px; height: 32px; }
+  [data-article-view] .library-move-menu { position: absolute; z-index: 4; inset: auto 5px 35px auto; display: grid; max-height: 190px; overflow: auto; min-width: 130px; background: var(--library-sheet); border: 1px solid var(--library-rule); box-shadow: 0 6px 20px #0003; }
+  [data-article-view] .library-move-menu button { padding: 9px; border: 0; background: transparent; color: var(--library-ink); text-align: start; cursor: pointer; }
+  [data-article-view] .library-move-menu button:hover { background: var(--library-selection); }
+}
+@media (max-width: 680px) {
+  [data-article-view] .library-card-preview, [data-article-view] .library-card-folder, [data-article-view] .library-move-btn { display: none; }
+}
+
 @media (max-width: 768px) {
   [data-article-view] .topbar { grid-template-areas: "title title" "tabs actions" "tools tools"; }
   [data-article-view] .mode-seg { grid-column: auto; }

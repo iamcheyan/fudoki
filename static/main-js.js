@@ -118,6 +118,7 @@
     'sortAsc': 'fudoki:sortAsc',
     'articlePins': 'fudoki:articlePins',
     'articleOrder': 'fudoki:articleOrder',
+    'articleFolders': 'fudoki:articleFolders',
     'twoPane': 'fudoki:twoPane',
     'showKana': 'fudoki:showKana',
     'showRomaji': 'fudoki:showRomaji',
@@ -172,6 +173,7 @@
     sortAsc: 'fudoki:sortAsc',
     articlePins: 'fudoki:articlePins',
     articleOrder: 'fudoki:articleOrder',
+    articleFolders: 'fudoki:articleFolders',
 
     showKana: 'fudoki:showKana',
     showRomaji: 'fudoki:showRomaji',
@@ -915,28 +917,39 @@
     { id: 'samples', labelKey: 'folderSamples' }
   ];
 
+  function getArticleFolders() {
+    try {
+      const value = JSON.parse(localStorage.getItem(LS.articleFolders));
+      return Array.isArray(value) ? value.filter(f => f && typeof f.id === 'string' && typeof f.name === 'string') : [];
+    } catch (_) { return []; }
+  }
+
   function documentMatchesFolder(doc, folder) {
     if (folder === 'favorites') return !!doc.favorite;
     if (folder === 'samples') return doc.folder === 'samples';
-    return folder !== 'all' || doc.folder !== 'samples';
+    if (folder === 'all') return doc.folder !== 'samples';
+    return doc.folder !== 'samples' && doc.folderId === folder;
   }
 
   function renderFolderFilters(docs = []) {
     const wrap = document.getElementById('docbarFilters');
     if (!wrap) return;
+    const folders = siteArticles ? [...DOCBAR_FILTERS, ...getArticleFolders().map(f => ({ id: f.id, name: f.name }))] : DOCBAR_FILTERS;
     const activeId = getActiveFolderId();
+    if (!folders.some(f => f.id === activeId)) setActiveFolderId('all');
+    const selectedId = getActiveFolderId();
     const focusedFilter = siteArticles && wrap.contains(document.activeElement) && document.activeElement.dataset.filter;
-    const activeFilter = DOCBAR_FILTERS.find(filter => filter.id === activeId) || DOCBAR_FILTERS[0];
-    if (siteArticles) $('libraryCategoryLabel').textContent = t(activeFilter.labelKey);
+    const activeFilter = folders.find(filter => filter.id === selectedId) || DOCBAR_FILTERS[0];
+    if (siteArticles) $('libraryCategoryLabel').textContent = activeFilter.name || t(activeFilter.labelKey);
     wrap.replaceChildren();
-    DOCBAR_FILTERS.forEach(f => {
+    folders.forEach(f => {
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = 'docbar-filter' + (activeId === f.id ? ' active' : '');
+      btn.className = 'docbar-filter' + (selectedId === f.id ? ' active' : '');
       btn.dataset.filter = f.id;
-      btn.textContent = t(f.labelKey);
+      btn.textContent = f.name || t(f.labelKey);
       if (siteArticles) {
-        btn.setAttribute('aria-pressed', String(activeId === f.id));
+        btn.setAttribute('aria-pressed', String(selectedId === f.id));
         const count = document.createElement('span');
         count.className = 'library-folder-count';
         count.textContent = docs.filter(doc => documentMatchesFolder(doc, f.id)).length;
@@ -1895,6 +1908,7 @@
       docSearchInput.setAttribute('aria-label', articleLabel('search'));
       $('backToLibrary').setAttribute('aria-label', articleLabel('back'));
       documentManager.updateSortToggleLabel();
+      updateDesktopControls();
       documentManager.render();
       updateEditorToolbar();
       updateLibraryNotice();
@@ -2452,6 +2466,25 @@ Try Fudoki and enjoy Japanese language analysis!`;
     zh: { manual: '手动排序', reorder: '调整顺序（方向键上下）', remove: '删除', pin: '置顶文章', unpin: '取消置顶', articles: '篇', newest: '最新优先', oldest: '最早优先', characters: '字', search: '搜索文章', back: '返回文章列表', noMatches: '没有符合搜索条件的文章。', empty: '此列表暂无文章。', missing: '在此浏览器中找不到该文章。', ascending: '创建日期：最早优先', descending: '创建日期：最新优先' },
     es: { manual: 'Orden manual', reorder: 'Reordenar (flechas arriba y abajo)', remove: 'Borrar', pin: 'Fijar artículo', unpin: 'Desfijar artículo', articles: 'artículos', newest: 'Más recientes', oldest: 'Más antiguos', characters: 'car.', search: 'Buscar artículos', back: 'Volver a los artículos', noMatches: 'No hay artículos que coincidan con la búsqueda.', empty: 'Todavía no hay artículos en esta lista.', missing: 'No se encontró este artículo en este navegador.', ascending: 'Fecha de creación: más antiguos primero', descending: 'Fecha de creación: más recientes primero' }
   };
+
+  const desktopLabels = {
+    ja: { add: 'フォルダーを作成', name: 'フォルダー名', save: '作成', move: 'フォルダーへ移動', all: 'フォルダーなし', time: ['すべての期間', '過去7日', '過去30日'], length: ['すべての文字数', '500字未満', '500字以上'] },
+    en: { add: 'New folder', name: 'Folder name', save: 'Create', move: 'Move to folder', all: 'No folder', time: ['Any time', 'Last 7 days', 'Last 30 days'], length: ['Any length', 'Under 500 chars', '500+ chars'] },
+    zh: { add: '新建文件夹', name: '文件夹名称', save: '创建', move: '移动到文件夹', all: '无文件夹', time: ['所有时间', '最近7天', '最近30天'], length: ['所有字数', '少于500字', '500字及以上'] },
+    es: { add: 'Nueva carpeta', name: 'Nombre de carpeta', save: 'Crear', move: 'Mover a carpeta', all: 'Sin carpeta', time: ['Cualquier fecha', 'Últimos 7 días', 'Últimos 30 días'], length: ['Cualquier longitud', 'Menos de 500', '500 o más'] }
+  };
+  const desktopLabel = key => (desktopLabels[currentLang] || desktopLabels.ja)[key];
+  const desktopFilter = { time: 0, length: 0 };
+  const desktopLibrary = () => siteArticles && matchMedia('(min-width: 681px)').matches;
+  function updateDesktopControls() {
+    if (!siteArticles) return;
+    $('libraryAddFolder').textContent = desktopLabel('add');
+    $('libraryFolderName').placeholder = desktopLabel('name');
+    $('libraryFolderName').setAttribute('aria-label', desktopLabel('name'));
+    $('libraryFolderSave').textContent = desktopLabel('save');
+    $('libraryTimeFilter').textContent = desktopLabel('time')[desktopFilter.time];
+    $('libraryLengthFilter').textContent = desktopLabel('length')[desktopFilter.length];
+  }
 
   // 文档管理类
   class DocumentManager {
@@ -3012,18 +3045,25 @@ Try Fudoki and enjoy Japanese language analysis!`;
     render() {
       const docs = this.getAllDocuments();
       const activeId = this.getActiveId();
-      const activeFolder = getActiveFolderId();
+      const selectedFolder = getActiveFolderId();
+      const activeFolder = ['all', 'favorites', 'samples'].includes(selectedFolder) || getArticleFolders().some(folder => folder.id === selectedFolder) ? selectedFolder : 'all';
       const queryLower = String(this.searchQuery || '').toLowerCase();
+      const timeFilter = desktopLibrary() ? desktopFilter.time : 0;
+      const lengthFilter = desktopLibrary() ? desktopFilter.length : 0;
 
       if (!documentList) return;
 
       const focusedRow = documentList.contains(document.activeElement) && document.activeElement.closest('.doc-item');
-      const focusedAction = focusedRow && ['.library-reorder', '.pin-btn', '.fav-btn', '.delete-btn', '.doc-item-main']
+      const focusedAction = focusedRow && ['.library-reorder', '.library-move-btn', '.pin-btn', '.fav-btn', '.delete-btn', '.doc-item-main']
         .find(selector => document.activeElement.matches(selector));
       documentList.replaceChildren();
 
       const inFolder = docs.filter(doc => documentMatchesFolder(doc, activeFolder));
       const filtered = inFolder.filter(doc => {
+        if (timeFilter && (Date.now() - Number(doc.createdAt || doc.updatedAt || 0)) > (timeFilter === 1 ? 7 : 30) * 86400000) return false;
+        const content = Array.isArray(doc.content) ? doc.content.join('\n') : String(doc.content || '');
+        const length = content.replace(/\s/g, '').length;
+        if (lengthFilter === 1 && length >= 500 || lengthFilter === 2 && length < 500) return false;
         if (queryLower) {
           const text = Array.isArray(doc.content) ? doc.content.join('\n') : String(doc.content || '');
           const title = this.getArticleTitle(doc);
@@ -3051,7 +3091,7 @@ Try Fudoki and enjoy Japanese language analysis!`;
       if (siteArticles) {
         renderFolderFilters(docs);
         const format = new Intl.NumberFormat(currentLang);
-        $('libraryResults').textContent = queryLower
+        $('libraryResults').textContent = queryLower || timeFilter || lengthFilter
           ? `${format.format(filtered.length)} / ${format.format(inFolder.length)} ${articleLabel('articles')}`
           : `${format.format(inFolder.length)} ${articleLabel('articles')}`;
       }
@@ -3068,6 +3108,8 @@ Try Fudoki and enjoy Japanese language analysis!`;
         const mainTag = siteArticles ? 'a' : 'div';
         const mainAttrs = siteArticles ? ` href="${escapeHtml(articleUrl(doc.id))}"` : '';
         const displayTitle = siteArticles ? cleanTitle : this.truncateTitle(title, 24);
+        const folderName = getArticleFolders().find(f => f.id === doc.folderId)?.name || '';
+        const preview = contentText.replace(/^\s*#{1,6}\s+[^\n]+/, '').replace(/[#*_`>\[\]()]/g, ' ').trim().slice(0, 220);
 
         const docItem = document.createElement('div');
         docItem.className = 'doc-item' + (!siteArticles && doc.id === activeId ? ' active' : '');
@@ -3080,12 +3122,13 @@ Try Fudoki and enjoy Japanese language analysis!`;
           ${canReorder && !pinned ? `<button class="library-reorder" type="button" aria-label="${articleLabel('reorder')}" title="${articleLabel('reorder')}"><span aria-hidden="true">⠿</span></button>` : ''}
           <${mainTag} class="doc-item-main"${mainAttrs}>
             <div class="doc-item-title" title="${escapeHtml(cleanTitle)}">${escapeHtml(displayTitle)}</div>
+            ${siteArticles ? `<p class="library-card-preview">${escapeHtml(preview)}</p>${folderName ? `<span class="library-card-folder">${escapeHtml(folderName)}</span>` : ''}` : ''}
             <div class="doc-item-meta">
               ${meta}
             </div>
           </${mainTag}>
           <div class="doc-item-actions">
-            ${siteArticles ? `<button type="button" class="doc-action-btn pin-btn" aria-pressed="${pinned}" title="${pinLabel}" aria-label="${pinLabel}">
+            ${siteArticles ? `${doc.folder === 'samples' || doc.locked ? '' : `<button type="button" class="doc-action-btn library-move-btn" aria-label="${desktopLabel('move')}" title="${desktopLabel('move')}">▤</button>`}<button type="button" class="doc-action-btn pin-btn" aria-pressed="${pinned}" title="${pinLabel}" aria-label="${pinLabel}">
               <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 4 8 0m-7 0v5l-3 4v2h12v-2l-3-4V4m-3 11v5"/></svg>
             </button>` : ''}
             <button type="button" class="doc-action-btn fav-btn ${isFav ? 'active' : ''}" aria-pressed="${isFav}" title="${isFav ? t('unfavorite') : t('favorite')}" aria-label="${isFav ? t('unfavorite') : t('favorite')}">
@@ -3101,7 +3144,26 @@ Try Fudoki and enjoy Japanese language analysis!`;
         docItem.addEventListener('click', (e) => {
           const favBtn = e.target.closest('.fav-btn');
           const delBtn = e.target.closest('.delete-btn');
-          if (siteArticles && e.target.closest('.pin-btn')) {
+          if (siteArticles && e.target.closest('.library-move-btn')) {
+            e.stopPropagation();
+            const menu = docItem.querySelector('.library-move-menu');
+            if (menu) { menu.remove(); return; }
+            const choices = document.createElement('div');
+            choices.className = 'library-move-menu';
+            for (const folder of [{ id: null, name: desktopLabel('all') }, ...getArticleFolders()]) {
+              const option = document.createElement('button');
+              option.type = 'button';
+              option.textContent = folder.name;
+              option.addEventListener('click', event => {
+                event.stopPropagation();
+                const all = this.getAllDocuments();
+                const target = all.find(item => item.id === doc.id);
+                if (target) { target.folderId = folder.id; this.saveAllDocuments(all); this.render(); }
+              });
+              choices.appendChild(option);
+            }
+            docItem.appendChild(choices);
+          } else if (siteArticles && e.target.closest('.pin-btn')) {
             e.stopPropagation();
             this.toggleArticlePin(doc.id);
           } else if (favBtn) {
@@ -5560,6 +5622,7 @@ Try Fudoki and enjoy Japanese language analysis!`;
 
     closeLibraryCategories();
     body.dataset.articleView = doc ? 'reader' : 'library';
+    $('libraryReaderBackdrop').hidden = !doc || !desktopLibrary();
     updateLibraryNotice();
     if (doc) {
       documentManager.setActiveId(doc.id);
@@ -5599,6 +5662,37 @@ Try Fudoki and enjoy Japanese language analysis!`;
       initLibraryCategories();
       initArticleReorder();
       initLibrarySwipe();
+      updateDesktopControls();
+      const folderForm = $('libraryFolderForm');
+      $('libraryAddFolder').addEventListener('click', () => { folderForm.hidden = false; $('libraryFolderName').focus(); });
+      $('libraryFolderCancel').addEventListener('click', () => { folderForm.hidden = true; $('libraryFolderName').value = ''; });
+      const saveFolder = () => {
+        const name = $('libraryFolderName').value.trim();
+        if (!name) return;
+        const folders = getArticleFolders();
+        folders.push({ id: 'folder-' + crypto.randomUUID(), name });
+        localStorage.setItem(LS.articleFolders, JSON.stringify(folders));
+        folderForm.hidden = true;
+        $('libraryFolderName').value = '';
+        selectFilter(folders[folders.length - 1].id);
+      };
+      $('libraryFolderSave').addEventListener('click', saveFolder);
+      $('libraryFolderName').addEventListener('keydown', event => { if (event.key === 'Enter') saveFolder(); });
+      for (const [id, key] of [['libraryTimeFilter', 'time'], ['libraryLengthFilter', 'length']]) {
+        $(id).addEventListener('click', () => {
+          desktopFilter[key] = (desktopFilter[key] + 1) % 3;
+          updateDesktopControls();
+          documentManager.render();
+        });
+      }
+      $('libraryReaderBackdrop').addEventListener('click', () => navigateArticle(null));
+      document.addEventListener('keydown', event => {
+        if (event.key === 'Escape' && desktopLibrary() && document.body.dataset.articleView === 'reader' && getComputedStyle($('settingsModal')).display === 'none') navigateArticle(null);
+      });
+      matchMedia('(min-width: 681px)').addEventListener('change', () => {
+        $('libraryReaderBackdrop').hidden = document.body.dataset.articleView !== 'reader' || !desktopLibrary();
+        documentManager.render();
+      });
       syncArticleRoute({ initial: true });
       for (const link of [$('backToLibrary'), document.querySelector('.product-links a[aria-current="page"]')]) {
         link?.addEventListener('click', (event) => {
