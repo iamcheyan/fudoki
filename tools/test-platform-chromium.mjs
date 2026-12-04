@@ -88,6 +88,57 @@ try {
   assert.ok(!requests.some(url => url.startsWith('https://api.github.com')));
   console.log('PASS: Chromium desktop/390px, both themes, links and mock Google session/reload/logout; no external request before explicit login.');
 
+  const desktop = await context.newPage();
+  await desktop.goto(`${origin}/app.html`);
+  await desktop.evaluate(() => {
+    localStorage.setItem('fudoki:activeFolder', 'all');
+    localStorage.setItem('fudoki:texts', JSON.stringify([
+      { id:'desk-old', createdAt:Date.now() - 40 * 86400000, content:'# 古い記事\n\n短い文章。' },
+      { id:'desk-new', createdAt:Date.now(), content:'# 新しい記事\n\n' + '日本語'.repeat(200) }
+    ]));
+  });
+  await desktop.reload();
+  const desktopRow = id => desktop.locator(`.doc-item[data-doc-id="${id}"]`);
+  assert.equal(await desktop.locator('#documentList').evaluate(el => getComputedStyle(el).columnCount), '3');
+  await desktopRow('desk-old').locator('.pin-btn').click();
+  assert.equal(await desktop.locator('.doc-item').first().getAttribute('data-doc-id'), 'desk-old');
+  await desktop.locator('#libraryTimeFilter').click();
+  assert.equal(await desktopRow('desk-old').count(), 0);
+  await desktop.locator('#libraryTimeFilter').click();
+  await desktop.locator('#libraryTimeFilter').click();
+  await desktop.locator('#libraryLengthFilter').click();
+  assert.equal(await desktopRow('desk-new').count(), 0);
+  await desktop.locator('#libraryLengthFilter').click();
+  assert.equal(await desktopRow('desk-old').count(), 0);
+  await desktop.locator('#libraryLengthFilter').click();
+  await desktop.locator('#libraryAddFolder').click();
+  await desktop.locator('#libraryFolderName').fill('阅读');
+  await desktop.locator('#libraryFolderSave').click();
+  const folderId = await desktop.locator('#docbarFilters .docbar-filter').last().getAttribute('data-filter');
+  await desktop.locator('[data-filter="all"]').click();
+  await desktopRow('desk-new').locator('.library-move-btn').click();
+  await desktopRow('desk-new').locator('.library-move-menu').getByText('阅读').click();
+  await desktop.locator(`[data-filter="${folderId}"]`).click();
+  assert.equal(await desktopRow('desk-new').count(), 1);
+  assert.equal(await desktopRow('desk-old').count(), 0);
+  await desktop.reload();
+  assert.equal(await desktopRow('desk-new').count(), 1);
+  assert.equal(await desktopRow('desk-new').locator('.library-card-folder').innerText(), '阅读');
+  assert.equal(await desktop.evaluate(() => JSON.parse(localStorage.getItem('fudoki:articlePins')).includes('desk-old')), true);
+  await desktopRow('desk-new').locator('.doc-item-main').click();
+  await desktop.locator('#articleText').getByText(/日本語/).first().waitFor();
+  assert.equal(await desktop.locator('#libraryReaderBackdrop').isVisible(), true);
+  assert.equal(await desktop.locator('.docbar').isVisible(), true);
+  await desktop.keyboard.press('Escape');
+  assert.equal(await desktop.locator('#libraryReaderBackdrop').isVisible(), false);
+  await desktop.screenshot({path:resolve(screenshots, 'library-desktop-cards.png')});
+  await desktopRow('desk-new').locator('.library-move-btn').click();
+  await desktopRow('desk-new').locator('.library-move-menu').getByText('无文件夹').click();
+  assert.equal(await desktopRow('desk-new').count(), 0);
+  await desktop.locator('[data-filter="all"]').click();
+  assert.equal(await desktopRow('desk-new').count(), 1);
+  console.log('PASS: desktop masonry, pinned order, date/length filters, folder creation/move/persistence, overlay and Escape.');
+
   const libraryContext = await browser.newContext({ locale:'zh-CN', viewport:{width:390,height:844}, isMobile:true, hasTouch:true });
   try {
     const library = await libraryContext.newPage();

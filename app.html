@@ -45,7 +45,8 @@
         // 保留文档数据（新旧两套命名，兼容迁移前后的版本）
         const keysToPreserve = [
           'texts', 'activeId',
-          'fudoki:texts', 'fudoki:activeId', 'fudoki:wordbook'
+          'fudoki:texts', 'fudoki:activeId', 'fudoki:wordbook',
+          'fudoki:articleFolders', 'fudoki:articlePins', 'fudoki:articleOrder'
         ];
         Object.keys(localStorage).forEach(key => {
           if (!keysToPreserve.includes(key) && !key.startsWith('fudoki:sync-base:')) localStorage.removeItem(key);
@@ -153,6 +154,12 @@
           </button>
         </div>
         <div class="docbar-filters" id="docbarFilters" role="group" aria-label="フィルタ"></div>
+        <div class="library-desktop-controls site-article-ui" id="libraryDesktopControls">
+          <button type="button" id="libraryAddFolder" class="btn"></button>
+          <div id="libraryFolderForm" hidden><input id="libraryFolderName" maxlength="60" autocomplete="off"><button type="button" id="libraryFolderSave" class="btn"></button><button type="button" id="libraryFolderCancel" class="btn" aria-label="Cancel">×</button></div>
+          <button type="button" id="libraryTimeFilter" class="btn"></button>
+          <button type="button" id="libraryLengthFilter" class="btn"></button>
+        </div>
         <nav class="docbar-list" id="documentList" aria-label="ドキュメントリスト">
           <!-- 文档列表由 JS 生成 -->
         </nav>
@@ -170,6 +177,7 @@
     <div class="docbar-backdrop" id="docbarBackdrop" hidden></div>
 
     <!-- 主区 -->
+    <div class="library-reader-backdrop site-article-ui" id="libraryReaderBackdrop" hidden></div>
     <main class="main">
       <a class="reader-back site-article-ui" id="backToLibrary" href="app.html">
         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H4m6 6-6-6 6-6"/></svg>
