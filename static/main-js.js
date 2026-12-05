@@ -11,7 +11,50 @@
   const readOnlyLibrary = extensionLibrary?.readOnly;
   const siteArticles = !extensionLibrary && !!document.getElementById('libraryTitle');
   const openArticleList = extensionLibrary && new URLSearchParams(location.search).get('view') === 'list';
-  if (siteArticles) document.body.dataset.articleView = 'library';
+  const libraryCardView = siteArticles || openArticleList;
+  if (libraryCardView) document.body.dataset.articleView = 'library';
+  if (openArticleList) document.body.dataset.extensionArticleLibrary = 'true';
+  function updateExtensionArticleEditButton() {
+    const button = document.getElementById('extensionArticleEditToggle');
+    if (!button || !document.body.dataset.extensionArticleReader) return;
+    const editing = document.body.dataset.mode === 'edit';
+    const labels = {
+      ja: editing ? '完了' : '編集', en: editing ? 'Done' : 'Edit',
+      zh: editing ? '完成' : '编辑', es: editing ? 'Listo' : 'Editar'
+    };
+    const label = labels[currentLang] || labels.ja;
+    button.querySelector('span').textContent = label;
+    button.setAttribute('aria-label', label);
+    button.title = label;
+  }
+  function openExtensionArticle(id, mode = 'analyze') {
+    if (!openArticleList) return;
+    document.body.dataset.extensionArticleReader = 'true';
+    const backdrop = document.getElementById('libraryReaderBackdrop');
+    const reader = document.querySelector('.main');
+    if (backdrop) backdrop.hidden = false;
+    reader?.setAttribute('role', 'dialog');
+    reader?.setAttribute('aria-modal', 'true');
+    const editButton = document.getElementById('extensionArticleEditToggle');
+    if (editButton) editButton.hidden = false;
+    documentManager.switchToDocument(id);
+    setAppMode(mode, { persist:false });
+    updateExtensionArticleEditButton();
+    document.getElementById('topbarDocTitle')?.focus({ preventScroll:true });
+  }
+  function closeExtensionArticle() {
+    if (!document.body.dataset.extensionArticleReader) return;
+    documentManager.saveCurrentDocument();
+    document.body.removeAttribute('data-extension-article-reader');
+    const reader = document.querySelector('.main');
+    reader?.removeAttribute('role');
+    reader?.removeAttribute('aria-modal');
+    const backdrop = document.getElementById('libraryReaderBackdrop');
+    if (backdrop) backdrop.hidden = true;
+    const editButton = document.getElementById('extensionArticleEditToggle');
+    if (editButton) editButton.hidden = true;
+    document.getElementById('libraryTitle')?.focus({ preventScroll:true });
+  }
   const localStorage = readOnlyLibrary ? (() => {
     const data = new Map(Object.entries(extensionLibrary.settings || {}));
     return { getItem: (key) => data.get(key) ?? null, setItem: (key, value) => data.set(key, String(value)), removeItem: (key) => data.delete(key) };
@@ -934,26 +977,43 @@
   function renderFolderFilters(docs = []) {
     const wrap = document.getElementById('docbarFilters');
     if (!wrap) return;
-    const folders = siteArticles ? [...DOCBAR_FILTERS, ...getArticleFolders().map(f => ({ id: f.id, name: f.name }))] : DOCBAR_FILTERS;
+    const folders = libraryCardView ? [...DOCBAR_FILTERS, ...getArticleFolders().map(f => ({ id: f.id, name: f.name }))] : DOCBAR_FILTERS;
     const activeId = getActiveFolderId();
     if (!folders.some(f => f.id === activeId)) setActiveFolderId('all');
     const selectedId = getActiveFolderId();
-    const focusedFilter = siteArticles && wrap.contains(document.activeElement) && document.activeElement.dataset.filter;
+    const focusedFilter = libraryCardView && wrap.contains(document.activeElement) && document.activeElement.dataset.filter;
     const activeFilter = folders.find(filter => filter.id === selectedId) || DOCBAR_FILTERS[0];
-    if (siteArticles) $('libraryCategoryLabel').textContent = activeFilter.name || t(activeFilter.labelKey);
+    if (libraryCardView) $('libraryCategoryLabel').textContent = activeFilter.name || t(activeFilter.labelKey);
     wrap.replaceChildren();
     folders.forEach(f => {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'docbar-filter' + (selectedId === f.id ? ' active' : '');
       btn.dataset.filter = f.id;
-      btn.textContent = f.name || t(f.labelKey);
-      if (siteArticles) {
+      const label = f.name || t(f.labelKey);
+      if (libraryCardView) {
+        const paths = {
+          all: '<path d="M12 3a6 6 0 0 0-3.5 10.9c.8.6 1.3 1.4 1.3 2.3h4.4c0-.9.5-1.7 1.3-2.3A6 6 0 0 0 12 3Z"/><path d="M10 19h4m-3.5 2h3"/>',
+          favorites: '<path d="m12 3 2.7 5.5 6 .9-4.3 4.2 1 6-5.4-2.9-5.4 2.9 1-6-4.3-4.2 6-.9L12 3Z"/>',
+          samples: '<path d="M4 20h4L19 9l-4-4L4 16v4Z"/><path d="m13.5 6.5 4 4"/>'
+        };
+        const icon = document.createElement('span');
+        icon.className = 'library-folder-icon';
+        icon.setAttribute('aria-hidden', 'true');
+        icon.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${paths[f.id] || '<path d="M3 6a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6Z"/>'}</svg>`;
+        const labelNode = document.createElement('span');
+        labelNode.className = 'library-folder-name';
+        labelNode.textContent = label;
+        btn.append(icon, labelNode);
+        btn.setAttribute('aria-label', label);
+        btn.title = label;
         btn.setAttribute('aria-pressed', String(selectedId === f.id));
         const count = document.createElement('span');
         count.className = 'library-folder-count';
         count.textContent = docs.filter(doc => documentMatchesFolder(doc, f.id)).length;
         btn.appendChild(count);
+      } else {
+        btn.textContent = label;
       }
       btn.addEventListener('click', () => {
         selectFilter(f.id);
@@ -1887,6 +1947,11 @@
         element.textContent = I18N[currentLang][key];
       }
     });
+    if (libraryCardView && newDocBtn) {
+      const labels = { ja:'メモを入力…', en:'Take a note…', zh:'写一则笔记…', es:'Escribe una nota…' };
+      const label = newDocBtn.querySelector('span');
+      if (label) label.textContent = labels[currentLang] || labels.ja;
+    }
 
     if (textInput) {
       const placeholderText = t('textareaPlaceholder');
@@ -3088,7 +3153,7 @@ Try Fudoki and enjoy Japanese language analysis!`;
         return asc ? (ta - tb) : (tb - ta);
       });
 
-      if (siteArticles) {
+      if (libraryCardView) {
         renderFolderFilters(docs);
         const format = new Intl.NumberFormat(currentLang);
         $('libraryResults').textContent = queryLower || timeFilter || lengthFilter
@@ -3107,22 +3172,22 @@ Try Fudoki and enjoy Japanese language analysis!`;
         const cleanTitle = this.stripMarkdown(title) || t('untitledDocument');
         const mainTag = siteArticles ? 'a' : 'div';
         const mainAttrs = siteArticles ? ` href="${escapeHtml(articleUrl(doc.id))}"` : '';
-        const displayTitle = siteArticles ? cleanTitle : this.truncateTitle(title, 24);
+        const displayTitle = libraryCardView ? cleanTitle : this.truncateTitle(title, 24);
         const folderName = getArticleFolders().find(f => f.id === doc.folderId)?.name || '';
         const preview = contentText.replace(/^\s*#{1,6}\s+[^\n]+/, '').replace(/[#*_`>\[\]()]/g, ' ').trim().slice(0, 220);
 
         const docItem = document.createElement('div');
-        docItem.className = 'doc-item' + (!siteArticles && doc.id === activeId ? ' active' : '');
+        docItem.className = 'doc-item' + (!libraryCardView && doc.id === activeId ? ' active' : '');
         docItem.dataset.docId = doc.id;
         if (pinned) docItem.classList.add('is-pinned');
-        const meta = siteArticles
+        const meta = libraryCardView
           ? `<span class="doc-item-date">${shortTime}</span><span aria-hidden="true">·</span><span class="doc-item-count">${charCount} ${articleLabel('characters')}</span>`
           : `<span class="doc-item-count">${charCount}</span><span aria-hidden="true">·</span><span>${shortTime}</span>`;
         docItem.innerHTML = `
           ${canReorder && !pinned ? `<button class="library-reorder" type="button" aria-label="${articleLabel('reorder')}" title="${articleLabel('reorder')}"><span aria-hidden="true">⠿</span></button>` : ''}
           <${mainTag} class="doc-item-main"${mainAttrs}>
             <div class="doc-item-title" title="${escapeHtml(cleanTitle)}">${escapeHtml(displayTitle)}</div>
-            ${siteArticles ? `<p class="library-card-preview">${escapeHtml(preview)}</p>${folderName ? `<span class="library-card-folder">${escapeHtml(folderName)}</span>` : ''}` : ''}
+            ${libraryCardView ? `<p class="library-card-preview">${escapeHtml(preview)}</p>${folderName ? `<span class="library-card-folder">${escapeHtml(folderName)}</span>` : ''}` : ''}
             <div class="doc-item-meta">
               ${meta}
             </div>
@@ -3179,6 +3244,8 @@ Try Fudoki and enjoy Japanese language analysis!`;
           } else if (delBtn) {
             e.stopPropagation();
             this.deleteDocument(doc.id, false, docItem);
+          } else if (openArticleList) {
+            if (isPlainArticleClick(e) && e.target.closest('.doc-item-main')) openExtensionArticle(doc.id);
           } else if (siteArticles) {
             if (isPlainArticleClick(e) && e.target.closest('.doc-item-main')) {
               e.preventDefault();
@@ -3360,6 +3427,7 @@ Try Fudoki and enjoy Japanese language analysis!`;
           if (siteArticles) leaveArticle();
           const doc = this.createDocument('');
           if (siteArticles) navigateArticle(doc.id, { mode: 'edit' });
+          else if (openArticleList) openExtensionArticle(doc.id, 'edit');
           else setAppMode('edit');
           textInput?.focus();
         });
@@ -5470,9 +5538,10 @@ Try Fudoki and enjoy Japanese language analysis!`;
     }
     if (m === 'analyze') {
       try { analyzeText(); } catch (_) {}
-    } else if (m === 'edit' && siteArticles) {
+    } else if (m === 'edit' && (siteArticles || document.body.dataset.extensionArticleReader)) {
       easymde?.codemirror.refresh();
     }
+    updateExtensionArticleEditButton();
   }
 
   // Website routes share the same local document store and workspace panes.
@@ -5657,6 +5726,19 @@ Try Fudoki and enjoy Japanese language analysis!`;
 
   // 壳层交互：抽屉 / 搜索 / 模式 / 底部坞
   function initShell() {
+    if (openArticleList) {
+      initLibraryCategories();
+      $('libraryReaderBackdrop').addEventListener('click', closeExtensionArticle);
+      $('backToLibrary').addEventListener('click', event => { event.preventDefault(); closeExtensionArticle(); });
+      $('extensionArticleEditToggle').addEventListener('click', () => {
+        if (!document.body.dataset.extensionArticleReader) return;
+        const editing = document.body.dataset.mode === 'edit';
+        if (editing) documentManager.saveCurrentDocument();
+        setAppMode(editing ? 'analyze' : 'edit', { persist:false });
+        if (!editing) textInput?.focus({ preventScroll:true });
+      });
+      document.addEventListener('keydown', event => { if (event.key === 'Escape') closeExtensionArticle(); });
+    }
     if (siteArticles) {
       $('docbar').setAttribute('role', 'main');
       initLibraryCategories();
@@ -5732,7 +5814,6 @@ Try Fudoki and enjoy Japanese language analysis!`;
         document.getElementById('docSearchInput')?.focus({ preventScroll: true });
       }
     };
-    if (openArticleList && matchMedia('(max-width: 768px)').matches) openDrawer(true);
     if (docbarToggle) docbarToggle.addEventListener('click', () => openDrawer(!document.body.classList.contains('docbar-open')));
     if (backdrop) backdrop.addEventListener('click', () => openDrawer(false));
     document.addEventListener('keydown', (e) => {
