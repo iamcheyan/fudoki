@@ -653,8 +653,13 @@ async function run() {
   await card.waitFor({ state: 'detached' });
   await select();
   await card.waitFor();
+  const cardHeightBeforeMenu = await card.evaluate(element => element.getBoundingClientRect().height);
   const listOpened = context.waitForEvent('page');
   await clickCard('メニュー');
+  await waitForReading(node => allButtons(node).some(button =>
+    value(button, 'aria-label') === 'メニュー' && value(button, 'aria-expanded') === 'true'));
+  assert.equal(await card.evaluate(element => element.getBoundingClientRect().height), cardHeightBeforeMenu,
+    'opening the menu overlays the card without changing its height');
   await clickCard('記事一覧を開く');
   const list = await listOpened;
   await list.waitForURL(`chrome-extension://${id}/index.html?view=list`);

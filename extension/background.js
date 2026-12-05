@@ -208,8 +208,10 @@
       }
       case 'fudoki:match-english-words': {
         if (!httpUrl(sender.url) || sender.frameId !== 0 || !Array.isArray(message.words) ||
-            message.words.length > 128 || !message.words.every(allowedWord)) break;
+            message.words.length > 128 || !message.words.every(allowedWord) ||
+            (message.includeAnnotations !== undefined && typeof message.includeAnnotations !== 'boolean')) break;
         dictionary ??= globalThis.FudokiPackagedDictionary(api.runtime.getURL('extension/dictionary-data/'));
+        if (message.includeAnnotations) return { ok:true, ...await dictionary.matchEnglishWordAnnotations(message.words) };
         return { ok:true, words:await dictionary.matchEnglishWords(message.words) };
       }
       case 'fudoki:english-word-details': {

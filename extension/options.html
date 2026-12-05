@@ -90,9 +90,16 @@
     <h2 id="annotation-heading">単語と一緒に表示する情報</h2>
     <p>単語は半角スペースで区切ります。</p>
     <div class="option-row"><button type="button" role="switch" aria-checked="false" aria-describedby="detailed-help" data-option="detailed" disabled>詳しい分かち書き</button></div>
-    <p id="detailed-help">日本語の単語を品詞ごとの背景色で表示し、文字を白抜きにします。単語を押すと、基本形・活用・オフライン辞書の意味を確認できます。</p>
+    <p id="detailed-help">日本語の単語と、辞書で品詞を確認できる英単語を、品詞ごとの背景色で表示し、文字を白抜きにします。単語を押すと、基本形・活用・オフライン辞書の意味を確認できます。</p>
     <div class="option-row"><button type="button" role="switch" aria-checked="true" data-option="kana" disabled>ふりがな（単語の上）</button></div>
     <div class="option-row"><button type="button" role="switch" aria-checked="false" data-option="romaji" disabled>ローマ字（単語の上）</button></div>
+    <div class="kana-script-setting">
+      <p id="kana-script-label">ふりがなの表記</p>
+      <div class="kana-script-options" role="group" aria-labelledby="kana-script-label">
+        <button type="button" data-kana-script="hiragana" aria-pressed="true" disabled>ひらがな</button>
+        <button type="button" data-kana-script="katakana" aria-pressed="false" disabled>カタカナ</button>
+      </div>
+    </div>
   </section>
   </main>
   <script src="card-preferences.js"></script><script src="options.js"></script><script src="page-translation-options.js"></script>

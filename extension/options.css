@@ -7,6 +7,11 @@
 #opacity { width: min(100%, 420px); accent-color: var(--fd-accent); }
 label[for="opacity"] { display: flex; max-width: 420px; justify-content: space-between; margin: 12px 0 6px; font-size: .9rem; }
 .option-row button { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; margin-top: 8px; text-align: start; }
+ .kana-script-setting{margin-top:10px}
+ .kana-script-setting p{margin:0 0 4px}
+ .kana-script-options{display:flex;gap:6px}
+ .kana-script-options button{flex:1;justify-content:center;padding:6px 10px}
+ .kana-script-options button[aria-pressed=true]{border-color:var(--fd-accent);background:var(--fd-accent-soft)}
 .option-row button::after {
   content: '';
   flex: none;

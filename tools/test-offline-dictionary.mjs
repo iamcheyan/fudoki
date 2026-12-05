@@ -47,6 +47,12 @@ test('English word controls require a complete dictionary match', async () => {
   assert.ok(entries.some(entry => headword(entry) === '美しい' && entry[2].includes('うつくしい')));
   assert.deepEqual(await dictionary.lookupEnglishWord('beauti'), []);
 });
+test('English word annotations return Japanese readings and dictionary parts of speech in one batch', async () => {
+  const result = await dictionary.matchEnglishWordAnnotations(['BEAUTIFUL', 'quick', 'beauti']);
+  assert.deepEqual(result.words, ['beautiful', 'quick']);
+  assert.deepEqual(result.annotations[0], { word:'beautiful', reading:'ビューティフル', pos:['adj-na'] });
+  assert.deepEqual(result.annotations[1], { word:'quick', reading:'クイック', pos:['adj-f'] });
+});
 
 test('word details look up the inflected word by lemma without returning unrelated prefixes', async () => {
   const { entries } = await dictionary.lookup('行った', '行く', 'いった');

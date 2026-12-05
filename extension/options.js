@@ -3,6 +3,7 @@
   const { key, min, max, defaults, normalize } = globalThis.FudokiCardPreferences;
   const buttons = [...document.querySelectorAll('[data-option]')];
   const selectionModes = [...document.querySelectorAll('[data-selection-mode]')];
+  const kanaScripts = [...document.querySelectorAll('[data-kana-script]')];
   const directions = [...document.querySelectorAll('[data-translation-direction]')];
   const size = document.querySelector('#size');
   const opacity = document.querySelector('#opacity'), opacityValue = document.querySelector('#opacity-value');
@@ -23,6 +24,10 @@
     for (const button of directions) {
       button.disabled = busy;
       button.setAttribute('aria-checked', String(state.translationDirections.includes(button.dataset.translationDirection)));
+    }
+    for (const button of kanaScripts) {
+      button.disabled = busy;
+      button.setAttribute('aria-pressed', String(state.kanaScript === button.dataset.kanaScript));
     }
     for (const button of selectionModes) {
       button.disabled = busy;
@@ -86,6 +91,9 @@
       notice.textContent = 'オンライン利用の許可を確認できませんでした。';
       render();
     });
+  });
+  for (const button of kanaScripts) button.addEventListener('click', () => {
+    if (button.dataset.kanaScript !== state.kanaScript) void save({ kanaScript:button.dataset.kanaScript });
   });
   for (const button of directions) button.addEventListener('click', () => {
     const direction = button.dataset.translationDirection;

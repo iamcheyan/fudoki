@@ -83,12 +83,52 @@ export function createDictionary(load) {
     // Rank zero indexes mentions within a gloss. Require an exact gloss or gloss head.
     return label === key ? postings.filter(posting => Math.abs(posting) % 4 > 0) : [];
   }
-  async function matchEnglishWords(words) {
-    const { schema, buckets } = await meta();
+  async function englishWordHits(words) {
+    const { schema, buckets, page } = await meta();
     if (schema !== 2) throw new Error('Unsupported dictionary index version');
     const keys = [...new Set(words.map(normalize))].filter(Boolean);
-    const hits = await Promise.all(keys.map(async key => (await englishPostings(key, buckets)).length > 0));
-    return keys.filter((_, index) => hits[index]);
+    const postings = await Promise.all(keys.map(key => englishPostings(key, buckets)));
+    return { keys, postings, page };
+  }
+  async function matchEnglishWords(words) {
+    const { keys, postings } = await englishWordHits(words);
+    return keys.filter((_, index) => postings[index].length > 0);
+  }
+  async function matchEnglishWordAnnotations(words) {
+    const { keys, postings, page } = await englishWordHits(words);
+    const rank = posting => (Math.abs(posting) % 4) * 40 + (posting > 0 ? 30 : 0);
+    const matched = [], rowsByWord = new Map(), rows = new Set();
+    for (let index = 0; index < keys.length; index++) {
+      if (!postings[index].length) continue;
+      const word = keys[index];
+      const rowIds = [...new Set(postings[index].slice().sort((a,b) => rank(b) - rank(a))
+        .map(posting => Math.floor(Math.abs(posting) / 4) - 1))].slice(0, 6);
+      matched.push(word); rowsByWord.set(word, rowIds);
+      for (const row of rowIds) rows.add(row);
+    }
+    const entries = new Map(await Promise.all([...rows].map(async row =>
+      [row, (await get(`r${Math.floor(row / page)}.gz`))[row % page]])));
+    const annotations = [];
+    for (const word of matched) {
+      let bestScore = -1, bestAnnotation;
+      for (const row of rowsByWord.get(word)) {
+        const [, , readings, english] = entries.get(row);
+        const matches = gloss => {
+          const value = normalize(gloss);
+          return value === word || value.split(/\s*\(/u, 1)[0].replace(/^(?:to|a|an|the) /u, '') === word;
+        };
+        const senses = english.filter(([, glosses]) => glosses.some(matches));
+        if (!senses.length) continue;
+        const primary = english[0]?.[1][0];
+        const score = (primary && matches(primary) ? 2 : 0) + (senses.some(([, , tags]) => !tags.includes('obs')) ? 1 : 0);
+        if (score > bestScore) {
+          bestScore = score;
+          bestAnnotation = { word, reading:readings[0] || '', pos:senses[0][0] };
+        }
+      }
+      if (bestAnnotation) annotations.push(bestAnnotation);
+    }
+    return { words:matched, annotations };
   }
   async function lookupEnglishWord(word) {
     const key = normalize(word);
@@ -111,7 +151,7 @@ export function createDictionary(load) {
     }));
     return entries.sort((a, b) => b.score - a.score).map(({ entry }) => entry);
   }
-  return { meta, search, lookup, matchEnglishWords, lookupEnglishWord };
+  return { meta, search, lookup, matchEnglishWords, matchEnglishWordAnnotations, lookupEnglishWord };
 }
 
 export function createPackagedDictionary(baseUrl) {

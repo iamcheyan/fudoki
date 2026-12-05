@@ -30,27 +30,30 @@
   `;
   const panelCss = `
     ${shadowPalette('article')}
-    article{box-sizing:border-box;display:flex;flex-direction:column;max-height:var(--available);
+    article{position:relative;box-sizing:border-box;display:flex;flex-direction:column;max-height:var(--available);
       background:color-mix(in srgb, var(--surface) var(--card-opacity, 94%), transparent);color:var(--ink);border:1px solid var(--rule);
       border-radius:8px;box-shadow:var(--shadow);overflow:hidden;
       font:var(--card-size, 10pt)/1.45 system-ui,sans-serif;text-align:start;
       letter-spacing:normal;word-spacing:normal;text-indent:0;text-transform:none;
       direction:ltr;writing-mode:horizontal-tb;font-variant:normal;font-feature-settings:normal}
     header{display:flex;flex:0 0 auto;align-items:center;justify-content:flex-end;gap:2px;padding:2px 5px}
-    article>header{background:var(--surface);color:var(--brand-ink);padding:0px 4px;min-height:24px}
+    article>header{background:var(--surface);color:var(--brand-ink);padding:0px 4px;min-height:22px}
     article>header button:hover:not(:disabled){background:rgba(255,255,255,.16)}
     article>header button:focus-visible{outline-color:currentColor}
     .popup-controls{display:flex;flex:0 0 auto;flex-wrap:wrap;justify-content:flex-end;gap:2px;max-width:100%}
-    .popup-controls button{flex:0 0 28px}
+    .menu-anchor{position:relative;flex:0 0 24px;height:22px}
+    .menu-anchor>button{width:22px;height:22px}
+    .popup-controls button{flex:0 0 24px;height:22px}
     .popup-controls button[aria-pressed=true],.popup-controls button[aria-expanded=true]{background:rgba(255,255,255,.16)}
     .popup-controls .pin[aria-pressed=true] svg{fill:currentColor}
-    .popup-menu{flex:0 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;
-      padding:4px 6px;border-bottom:1px solid var(--rule);background:var(--surface);color:var(--ink)}
+    .popup-menu{position:absolute;z-index:3;top:calc(100% + 2px);right:0;min-width:180px;max-width:min(260px,calc(100vw - 24px));
+      max-height:min(40vh,160px);overflow:auto;overscroll-behavior:contain;padding:4px 6px;border:1px solid var(--rule);
+      border-radius:6px;background:var(--surface);color:var(--ink);box-shadow:var(--shadow)}
     .popup-menu button{display:block;width:100%;height:auto;min-height:28px;padding:4px 8px;
       font:inherit;font-size:.85em;text-align:start;overflow-wrap:anywhere}
     .status{color:var(--muted);font:inherit;padding:0 10px 6px}
     .status:empty{display:none}
-    header button{width:24px;height:24px}
+    header button{width:22px;height:22px}
     button{display:grid;place-items:center;width:32px;height:32px;padding:0;cursor:pointer;
       color:inherit;background:transparent;border:0;border-radius:4px}
     button:hover:not(:disabled){background:var(--button)} button:disabled{cursor:default;opacity:.55}
@@ -63,6 +66,13 @@
     .card-header{flex-wrap:wrap;cursor:grab;touch-action:none;user-select:none}
     article>.card-header{min-height:24px}
     .card-header.is-dragging{cursor:grabbing}
+    .drag-handle{flex:1 1 18px;min-width:18px;height:22px;cursor:grab;touch-action:none;user-select:none}
+    .drag-handle::after{content:"";display:block;width:30px;height:16px;margin:3px auto;opacity:.7;
+      background:radial-gradient(circle,var(--muted) 1px,transparent 1.6px) 0 0/6px 6px}
+    .resize-handle{position:absolute;z-index:4;right:1px;bottom:1px;display:block;width:16px;height:16px;padding:0;
+      border-radius:0 0 6px 0;background:linear-gradient(135deg,transparent 45%,var(--muted) 46% 52%,transparent 53% 64%,var(--muted) 65% 71%,transparent 72%);
+      cursor:nwse-resize;touch-action:none}
+    .resize-handle:hover{background-color:var(--button)}
     [hidden]{display:none!important}
     .translation:not(:empty){border-top:1px solid var(--rule);margin-top:8px;padding-top:8px;white-space:pre-wrap}
     .translation-label{color:var(--muted);font-size:.82em;font-weight:650}
@@ -71,9 +81,14 @@
     .section-copy{flex:0 0 26px;width:26px;height:26px;color:var(--muted)}
     .section-copy:hover:not(:disabled){background:var(--button);color:var(--ink)}
     .section-copy.copied{color:var(--brand)}
-    .source-controls{display:flex;flex-wrap:wrap;align-items:center;gap:2px;margin-inline-end:auto}
     .translate-actions{display:flex;gap:2px}
     .translate-actions button{width:auto;padding-inline:6px;font:600 .72em/1 system-ui,sans-serif;white-space:nowrap}
+    .display-controls{display:flex;flex:0 0 auto;align-items:center;gap:5px;margin-inline-end:auto;min-width:0}
+    .display-controls .pos-toggle{width:22px;height:22px;color:#fff}
+    .display-controls .pos-toggle[aria-pressed=true]{background:rgba(255,255,255,.16);color:#fff}
+    .font-size-control{display:flex;align-items:center;gap:3px}
+    .font-size-control input{width:72px;height:18px;margin:0;accent-color:#fff;color-scheme:dark;cursor:ew-resize}
+    .font-size-control output{min-width:26px;color:var(--brand-ink);font:600 .7em/1 system-ui,sans-serif;text-align:end}
     .lookup-section,.provider{border-top:1px solid var(--rule);margin-top:5px}
     .lookup-heading,.provider>summary{padding:4px 0;color:var(--muted);font-size:.85em;font-weight:650;cursor:pointer}
     .lookup-heading .lookup-status{margin-inline-start:6px;font-weight:400}
@@ -104,12 +119,16 @@
     button.english-word{display:inline;width:auto;height:auto;font:inherit;text-decoration:underline;
       text-decoration-color:var(--muted);text-underline-offset:2px}
     button.english-word[aria-expanded=true]{background:var(--button)}
-    .word[data-pos=名詞]{--pos-color:#397950}.word[data-pos=動詞]{--pos-color:#3e63a8}
-    .word[data-pos=形容詞]{--pos-color:#935b23}.word[data-pos=副詞]{--pos-color:#76508f}
-    .word[data-pos=助詞],.word[data-pos=助動詞]{--pos-color:#9b4548}.word[data-pos=感動詞]{--pos-color:#806718}
-    button.word.pos-card{background:var(--pos-color);color:#fff;font-weight:600}
-    button.word.pos-card:hover{background:var(--pos-color);filter:brightness(1.12);text-decoration:none}
-    button.word.pos-card[aria-expanded=true]{filter:brightness(1.2)}
+    .word[data-pos=名詞],.english-word[data-pos=名詞]{--pos-color:#397950}
+    .word[data-pos=動詞],.english-word[data-pos=動詞]{--pos-color:#3e63a8}
+    .word[data-pos=形容詞],.english-word[data-pos=形容詞]{--pos-color:#935b23}
+    .word[data-pos=副詞],.english-word[data-pos=副詞]{--pos-color:#76508f}
+    .word[data-pos=助詞],.word[data-pos=助動詞],.english-word[data-pos=助詞],.english-word[data-pos=助動詞]{--pos-color:#9b4548}
+    .word[data-pos=感動詞],.english-word[data-pos=感動詞]{--pos-color:#806718}
+    button.word.pos-card,button.english-word.pos-card{background:var(--pos-color);color:#fff;font-weight:600}
+    button.word.pos-card:hover,button.english-word.pos-card:hover{background:var(--pos-color);filter:brightness(1.12);text-decoration:none}
+    button.word.pos-card[aria-expanded=true],button.english-word.pos-card[aria-expanded=true]{filter:brightness(1.2)}
+    .english-word-group{margin-inline:2px}
     button.favorite[aria-pressed=true] svg{fill:#f2c94c;stroke:#d99b16}
     button.favorite.favorite-pop svg{animation:favorite-pop .48s cubic-bezier(.2,.8,.25,1.3)}
     @keyframes favorite-pop{0%{transform:scale(1) rotate(0)}35%{transform:scale(1.55) rotate(-14deg)}70%{transform:scale(.88) rotate(8deg)}100%{transform:scale(1) rotate(0)}}
@@ -174,7 +193,9 @@
     const pin = iconButton('ピン留め', 'M9 4h6l-1 6 3 4v2H7v-2l3-4-1-6ZM12 16v5');
     pin.classList.add('pin');
     const dismiss = iconButton(closeLabel, 'm6 6 12 12M18 6 6 18');
-    controls.append(menuButton, favorite, notebook, pin, dismiss);
+    const menuAnchor = element('div', '', 'menu-anchor');
+    menuAnchor.append(menuButton, menu);
+    controls.append(menuAnchor, favorite, notebook, pin, dismiss);
 
     function hideMenu(restoreFocus = false) {
       if (menu.hidden) return false;
@@ -376,6 +397,23 @@
   }
   const latinWord = /(?<![\p{Script=Latin}\p{M}\p{N}_])\p{Script=Latin}[\p{Script=Latin}\p{M}]*(?:['’\-]\p{Script=Latin}[\p{Script=Latin}\p{M}]*)*(?![\p{Script=Latin}\p{M}\p{N}_])/gu;
   const englishKey = word => word.normalize('NFKC').toLowerCase().replace(/’/g, "'");
+  function kanaForDisplay(value) {
+    const offset = display.kanaScript === 'katakana' ? 96 : -96;
+    return value.replace(display.kanaScript === 'katakana' ? /[ぁ-ゖゝゞ]/gu : /[ァ-ヶヽヾ]/gu,
+      character => String.fromCodePoint(character.codePointAt(0) + offset));
+  }
+  function englishPosCategory(tags = []) {
+    for (const tag of tags) {
+      if (tag.startsWith('adj')) return '形容詞';
+      if (tag.startsWith('adv')) return '副詞';
+      if (tag.startsWith('v')) return '動詞';
+      if (tag === 'int' || tag === 'exp') return '感動詞';
+      if (tag === 'prt') return '助詞';
+      if (tag.startsWith('aux')) return '助動詞';
+      if (tag === 'n' || tag.startsWith('n-') || tag === 'pn') return '名詞';
+    }
+    return null;
+  }
   function wordButton(token, className, onWord) {
     const { surface } = token;
     const word = element('button', surface, className); word.type = 'button';
@@ -385,7 +423,7 @@
     word.addEventListener('click', event => { if (event.isTrusted) onWord(token, word); });
     return word;
   }
-  function populate(reading, text, tokens, englishWords, onWord) {
+  function populate(reading, text, tokens, englishWords, englishAnnotations, onWord) {
     const output = document.createDocumentFragment();
     const append = (item) => { if (output.childNodes.length) output.append(' '); output.append(item); };
     const appendPlain = (part, start) => {
@@ -398,10 +436,19 @@
         const query = englishKey(surface);
         if (!englishWords.has(query)) continue;
         appendText(index);
-        const word = wordButton({ surface, english:true }, 'english-word', onWord);
+        const annotation = englishAnnotations.get(query);
+        const token = { surface, english:true, reading:annotation?.reading, pos:englishPosCategory(annotation?.pos) };
+        const word = wordButton(token, 'english-word', onWord);
         word.lang = 'en';
         word.dataset.start = start + index;
-        fragment.append(word);
+        if (display.detailed && token.pos) { word.classList.add('pos-card'); word.dataset.pos = token.pos; }
+        if (display.kana && token.reading) {
+          const group = element('span'); group.className = 'word-group english-word-group';
+          const annotations = element('span'); annotations.className = 'word-annotations';
+          annotations.append(element('span', kanaForDisplay(token.reading)));
+          group.append(annotations, word);
+          fragment.append(group);
+        } else fragment.append(word);
         cursor = index + surface.length;
       }
       appendText(part.trimEnd().length);
@@ -415,7 +462,7 @@
       appendPlain(text.slice(cursor, start), cursor); cursor = start + surface.length;
       const group = element('span'); group.className = 'word-group';
       const annotations = element('span'); annotations.className = 'word-annotations';
-      if (display.kana && kana !== surface) annotations.append(element('span', kana));
+      if (display.kana && kana !== surface) annotations.append(element('span', kanaForDisplay(kana)));
       if (display.romaji && romaji) {
         const romajiLabel = element('span', romaji); romajiLabel.className = 'romaji-label';
         annotations.append(romajiLabel);
@@ -489,6 +536,24 @@
     shadow.addEventListener('mousedown', (event) => { if (event.target.closest('button')) event.preventDefault(); });
     const article = element('article'); article.lang = language === 'ja' ? 'ja' : 'en'; article.setAttribute('aria-label','Fudoki の選択テキスト解析');
     const header = element('header'); header.className = 'card-header';
+    const displayControls = element('div', '', 'display-controls');
+    const posToggle = iconButton('品詞カラーを表示', 'M12 3a9 9 0 1 0 0 18h1.5a2 2 0 0 0 1.4-3.4 1.6 1.6 0 0 1 1.1-2.7H18a3 3 0 0 0 3-3c0-5-4-9-9-9Z');
+    posToggle.classList.add('pos-toggle');
+    const fontSizeControl = element('label', '', 'font-size-control');
+    const fontSizeSlider = document.createElement('input');
+    fontSizeSlider.type = 'range'; fontSizeSlider.min = preferences.min; fontSizeSlider.max = preferences.max;
+    fontSizeSlider.step = '1'; fontSizeSlider.value = String(display.fontSize);
+    fontSizeSlider.setAttribute('aria-label', '文字サイズ');
+    fontSizeSlider.title = '文字サイズ';
+    const fontSizeValue = element('output', `${display.fontSize} pt`);
+    fontSizeControl.append(fontSizeSlider, fontSizeValue);
+    displayControls.append(posToggle, fontSizeControl);
+    const dragHandle = element('span', '', 'drag-handle');
+    dragHandle.setAttribute('aria-hidden', 'true');
+    dragHandle.title = 'ドラッグして気泡を移動';
+    const resizeHandle = element('button', '', 'resize-handle'); resizeHandle.type = 'button';
+    resizeHandle.setAttribute('aria-label', '気泡のサイズを変更');
+    resizeHandle.title = '気泡のサイズを変更';
     const reading = element('div');
     reading.className = 'reading'; reading.tabIndex = 0;
     reading.setAttribute('aria-label','選択したテキストの解析結果');
@@ -648,18 +713,35 @@
     }
     wireCopy(japaneseCopy, '選択テキスト', () => japaneseCopyText(text, tokens));
     wireCopy(translationCopy, '翻訳', () => translatedValue);
+    async function saveDisplayPreference() {
+      try { await api.storage.local.set({ [preferences.key]:display }); }
+      catch { status.textContent = '表示設定を保存できませんでした。'; placeCard?.(); }
+    }
+    fontSizeSlider.addEventListener('input', () => {
+      display = preferences.normalize({ ...display, fontSize:Number(fontSizeSlider.value) });
+      fontSizeValue.textContent = `${display.fontSize} pt`;
+      article.style.setProperty('--card-size', `${display.fontSize}pt`);
+      tokenDetail.style.setProperty('--card-size', `${display.fontSize}pt`);
+      placeCard?.();
+    });
+    fontSizeSlider.addEventListener('change', () => { void saveDisplayPreference(); });
+    posToggle.addEventListener('click', event => {
+      if (!event.isTrusted) return;
+      display = preferences.normalize({ ...display, detailed:!display.detailed });
+      renderReading?.();
+      void saveDisplayPreference();
+    });
     if (language === 'en') void lookupEnglish();
     const analysisError = element('small'); analysisError.className = 'status'; analysisError.setAttribute('role','status');
-    let drag, floating, pinned = false, detailControls;
+    let drag, resizing, floating, resizedSize, pinned = false, detailControls;
     const layout = () => { if (host === card) placeCard?.(); };
     const afterOpen = () => { if (!pinned) close(); };
     const mainControls = popupControls(text, status, { menuId:'fudoki-card-menu', onClose:close,
       onPin:togglePin, afterOpen, onLayout:layout, isCurrent:() => host === card });
-    const sourceControls = element('div', '', 'source-controls');
-    sourceControls.append(japaneseCopy, translateActions);
-    header.append(sourceControls, mainControls.controls);
+    mainControls.controls.prepend(japaneseCopy);
+    header.append(displayControls, dragHandle, translateActions, mainControls.controls);
     reading.append(onlineResults, lookupSection, translationHead, translated, analysisError, status);
-    article.append(header, mainControls.menu, reading); shadow.append(article, tokenDetail);
+    article.append(header, reading, resizeHandle); shadow.append(article, tokenDetail);
     document.documentElement.append(card);
     mainControls.updatePin(false);
     isPinned = () => pinned;
@@ -674,8 +756,41 @@
       mainControls.updatePin(pinned); detailControls?.updatePin(pinned);
       layout();
     }
+    function applyResize(width, height, left, top) {
+      const viewport = document.compatMode === 'BackCompat' ? document.body : document.documentElement;
+      const availableWidth = Math.max(0, (viewport.clientWidth || innerWidth) - 2 * gap);
+      const availableHeight = Math.max(0, (viewport.clientHeight || innerHeight) - 2 * gap);
+      resizedSize = {
+        width:Math.max(Math.min(260, availableWidth), Math.min(availableWidth, width)),
+        height:Math.max(Math.min(96, availableHeight), Math.min(availableHeight, height))
+      };
+      floating = { left, top };
+      placeCard?.();
+    }
+    resizeHandle.addEventListener('pointerdown', event => {
+      if (!event.isTrusted || !event.isPrimary || event.button !== 0) return;
+      const { left, top, width, height } = card.getBoundingClientRect();
+      resizing = { id:event.pointerId, x:event.clientX, y:event.clientY, left, top, width, height };
+      resizeHandle.setPointerCapture(event.pointerId);
+      event.preventDefault();
+    });
+    resizeHandle.addEventListener('pointermove', event => {
+      if (resizing?.id !== event.pointerId || host !== card) return;
+      applyResize(resizing.width + event.clientX - resizing.x, resizing.height + event.clientY - resizing.y, resizing.left, resizing.top);
+    });
+    resizeHandle.addEventListener('lostpointercapture', event => {
+      if (resizing?.id === event.pointerId) resizing = undefined;
+    });
+    resizeHandle.addEventListener('keydown', event => {
+      if (!event.isTrusted || !['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(event.key)) return;
+      const { left, top, width, height } = card.getBoundingClientRect();
+      const step = event.shiftKey ? 32 : 16;
+      applyResize(width + (event.key === 'ArrowRight' ? step : event.key === 'ArrowLeft' ? -step : 0),
+        height + (event.key === 'ArrowDown' ? step : event.key === 'ArrowUp' ? -step : 0), left, top);
+      event.preventDefault();
+    });
     header.addEventListener('pointerdown', event => {
-      if (!event.isTrusted || !event.isPrimary || event.button !== 0 || event.target.closest('button')) return;
+      if (!event.isTrusted || !event.isPrimary || event.button !== 0 || event.target.closest('button,input')) return;
       const { left, top } = card.getBoundingClientRect();
       drag = { id:event.pointerId, x:event.clientX, y:event.clientY, left, top };
       header.setPointerCapture(event.pointerId);
@@ -707,12 +822,18 @@
       if (!pinned && (!range.startContainer.isConnected || (!floating && (rect.bottom <= 0 || rect.top >= height)))) { close(); return; }
       const below = height - rect.bottom - 2 * gap;
       const above = rect.top - 2 * gap;
-      const cardWidth = Math.min(width - 2 * gap, 400, Math.max(320, rect.width));
+      const availableWidth = Math.max(0, width - 2 * gap);
+      const cardWidth = resizedSize
+        ? Math.max(Math.min(260, availableWidth), Math.min(availableWidth, resizedSize.width))
+        : Math.min(availableWidth, 400, Math.max(320, rect.width));
       const left = Math.max(gap, Math.min(rect.left, width - cardWidth - gap));
-      const limit = Math.max(0, Math.min(360, height - 2 * gap, Math.ceil(height * .55)));
-      card.style.width = `${Math.max(0,cardWidth)}px`;
-      card.style.left = `${left}px`;
-      card.style.setProperty('--available', `${limit}px`);
+      const limit = resizedSize
+        ? Math.min(resizedSize.height, Math.max(0, height - 2 * gap))
+        : Math.max(0, Math.min(360, height - 2 * gap, Math.ceil(height * .55)));
+       card.style.width = `${Math.max(0,cardWidth)}px`;
+       card.style.left = `${left}px`;
+       card.style.setProperty('--available', `${limit}px`);
+      article.style.height = resizedSize ? `${limit}px` : '';
       const desired = card.getBoundingClientRect().height;
       if (floating) {
         card.style.left = `${Math.max(gap, Math.min(floating.left, width - cardWidth - gap))}px`;
@@ -736,12 +857,30 @@
     }
     // Make the selection readable immediately, without a loading placeholder.
     words.textContent = text.replace(/\s+/gu, ' ');
-    const englishWords = new Set();
-    let tokens, activeWord, pendingWords = false;
+    const englishWords = new Set(), englishAnnotations = new Map(), englishAnnotationsLoaded = new Set();
+    let tokens, activeWord, pendingWords = false, englishAnnotationPending = false;
     function refreshWords() {
       if (activeWord) { pendingWords = true; return; }
       pendingWords = false;
-      if (tokens || englishWords.size) populate(words, text, tokens || [], englishWords, showWord);
+      if (tokens || englishWords.size) populate(words, text, tokens || [], englishWords, englishAnnotations, showWord);
+    }
+    async function loadEnglishAnnotations(wordsToLoad) {
+      const missing = [...new Set(wordsToLoad)].filter(word => !englishAnnotationsLoaded.has(word));
+      if (!display.kana || !missing.length || englishAnnotationPending || host !== card) return;
+      englishAnnotationPending = true;
+      try {
+        for (let start = 0; start < missing.length && host === card; start += 128) {
+          const batch = missing.slice(start, start + 128);
+          const response = await api.runtime.sendMessage({ type:'fudoki:match-english-words', words:batch, includeAnnotations:true });
+          if (host !== card || !response?.ok) break;
+          for (const word of batch) englishAnnotationsLoaded.add(word);
+          for (const annotation of response.annotations) englishAnnotations.set(annotation.word, annotation);
+        }
+      } catch { }
+      finally {
+        englishAnnotationPending = false;
+        if (host === card) { refreshWords(); placeCard?.(); }
+      }
     }
     function placeDetails() {
       const main = card.getBoundingClientRect();
@@ -794,7 +933,7 @@
       const detailBody = element('div', '', 'reading'); detailBody.tabIndex = 0;
       showTokenDetails(detailBody, token, detailStatus, isCurrent, placeDetails);
       detailBody.append(detailStatus);
-      tokenDetail.append(heading, detailControls.menu, detailBody);
+      tokenDetail.append(heading, detailBody);
       void detailControls.refreshFavorite();
       placeDetails();
       tokenDetail.focus({ preventScroll:true });
@@ -811,6 +950,13 @@
         translated.replaceChildren();
       }
       clearWord();
+      fontSizeSlider.value = String(display.fontSize);
+      fontSizeValue.textContent = `${display.fontSize} pt`;
+      posToggle.setAttribute('aria-pressed', String(display.detailed));
+      posToggle.setAttribute('aria-label', display.detailed ? '品詞カラーを隠す' : '品詞カラーを表示');
+      posToggle.title = posToggle.getAttribute('aria-label');
+      tokenDetail.style.setProperty('--card-size', `${display.fontSize}pt`);
+      if (display.kana && englishWords.size) void loadEnglishAnnotations([...englishWords]);
       refreshWords();
       void updateYoudao();
       placeCard?.();
@@ -831,11 +977,16 @@
       const batch = [...candidates];
       const matchWords = async () => {
         for (let start = 0; start < batch.length && host === card; start += 128) {
-          const response = await api.runtime.sendMessage({ type:'fudoki:match-english-words', words:batch.slice(start, start + 128) });
-          if (host !== card || !response?.ok) break;
-          for (const word of response.words) englishWords.add(word);
+          const response = await api.runtime.sendMessage({ type:'fudoki:match-english-words', words:batch.slice(start, start + 128), includeAnnotations:display.kana });
+           if (host !== card || !response?.ok) break;
+           for (const word of response.words) englishWords.add(word);
+          if (response.annotations) {
+            for (const word of response.words) englishAnnotationsLoaded.add(word);
+            for (const annotation of response.annotations) englishAnnotations.set(annotation.word, annotation);
+          }
         }
         if (host === card && englishWords.size) {
+          if (display.kana) await loadEnglishAnnotations([...englishWords]);
           refreshWords();
           placeCard?.();
         }
