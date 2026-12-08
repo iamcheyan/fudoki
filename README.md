@@ -37,7 +37,7 @@ Fudoki is a browser-based, fully local tool that segments Japanese text, shows p
 ### Usage
 Online: https://fudoki.iamcheyan.com
 
-The public root is now a product landing page. Open `app.html` for the full article workspace; the landing page keeps that application entry explicit and does not initialize the analysis engine.
+The public website presents the browser extension. Published packages include local dictionaries and offline translation models. English selections show Chinese by default. The extension options let you turn Chinese off or add Japanese.
 
 Local:
 ```bash
