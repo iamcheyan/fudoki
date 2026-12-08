@@ -19,15 +19,13 @@ try {
   browser.on('page', observe);
   browser.on('request', request => { if (/^https?:/.test(request.url())) external.push(request.url()); });
   await popup.goto(`chrome-extension://${id}/extension/popup.html`);
-  const [bookPage] = await Promise.all([browser.waitForEvent('page'), popup.getByRole('link', { name: '単語帳を開く' }).click()]);
-  await bookPage.waitForURL(`chrome-extension://${id}/extension/dictionary.html#wordbook`);
-  await bookPage.getByRole('heading', { name: '単語帳', exact: true }).waitFor();
-  assert.equal(await bookPage.locator('#search-view').isHidden(), true, 'the popup opens directly to the wordbook');
-  await bookPage.close();
-  const [page] = await Promise.all([
-    browser.waitForEvent('page'), popup.getByRole('link', { name: 'オフライン辞書を開く' }).click()
-  ]);
-  await page.waitForURL(`chrome-extension://${id}/extension/dictionary.html`);
+  assert.equal(await popup.locator('a[href*="dictionary.html"]').count(), 0);
+  const [library] = await Promise.all([browser.waitForEvent('page'), popup.getByRole('link', { name: '記事一覧を開く' }).click()]);
+  await library.waitForURL(new URL('../index.html?view=list', popup.url()).href);
+  assert.deepEqual(await library.locator('.product-links a').allTextContents(), ['記事']);
+  await library.close();
+  const page = await browser.newPage();
+  await page.goto(new URL('dictionary.html', popup.url()).href);
   await page.getByText(/219,212 語収録/).waitFor();
   await page.getByRole('link', { name:'記事', exact:true }).waitFor();
   await page.getByRole('button', { name:'辞書', exact:true }).waitFor();

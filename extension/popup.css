@@ -15,8 +15,8 @@
 .utility-main { padding-block: 12px; }
 .utility-panel h2 { font-size: 14px; }
 .bar { justify-content: space-between; }
-.dictionary-link { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
-.dictionary-link a {
+.library-link { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+.library-link a {
   display: grid;
   place-items: center;
   flex: 1 1 120px;
@@ -31,7 +31,7 @@
   text-align: center;
   text-decoration: none;
 }
-.dictionary-link a:hover { background: var(--fd-active); text-decoration: underline; }
+.library-link a:hover { background: var(--fd-active); text-decoration: underline; }
 .utility-panel + .utility-panel { margin-top: 10px; }
 .utility-panel p { margin-top: 5px; font-size: 13px; }
 .utility-panel a, footer { font-size: 13px; }

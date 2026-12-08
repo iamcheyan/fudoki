@@ -50,9 +50,8 @@ async function run() {
   await script(`gBrowser.selectedBrowser.loadURI(Services.io.newURI(arguments[0]), { triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal() });`, [popupUrl]);
   await wd('/moz/context', { context: 'content' });
   await sleep(300);
-  const dictionaryHref = await script(`return document.querySelector('a[href="dictionary.html"]')?.href;`);
-  assert.ok(dictionaryHref, 'popup links to the bundled dictionary');
-  const dictionaryUrl = new URL(dictionaryHref);
+  assert.ok(await script(`return !!document.querySelector('a[href="../index.html?view=list"]') && !document.querySelector('a[href*="dictionary.html"]');`));
+  const dictionaryUrl = new URL('dictionary.html', popupUrl);
   dictionaryUrl.search = new URLSearchParams({ q: '学习', lang: 'zh' });
   const { handle: dictionaryTab } = await wd('/window/new', { type: 'tab' });
   await wd('/window', { handle: dictionaryTab });
@@ -65,7 +64,7 @@ async function run() {
     if (!headwords.length) await sleep(100);
   }
   assert.ok(headwords.includes('学習'), JSON.stringify(headwords));
-  console.log('Firefox dictionary PASS: popup link, bundled worker and Chinese → Japanese lookup');
+  console.log('Firefox dictionary PASS: article shortcut, bundled worker and Chinese → Japanese lookup');
   if (process.env.FUDOKI_DICTIONARY_ONLY === '1') return;
   await call(`/session/${session}/window`, undefined, 'DELETE');
   await wd('/window', { handle: popup });

@@ -78,7 +78,7 @@ try {
     const root = document.documentElement;
     const body = document.body;
     const titles = [...document.querySelectorAll('#recent a')];
-    const link = document.querySelector('.dictionary-link a');
+    const link = document.querySelector('.library-link a');
     const rgb = color => color.match(/[\\d.]+/g).map(Number);
     const [r,g,b] = rgb(getComputedStyle(body).backgroundColor);
     const luminance = components => components.reduce((sum, n, i) => {
@@ -112,16 +112,17 @@ try {
   assert.ok(measured.titleHeight >= 50, 'unbroken long recent title wraps');
   // Exercise responsive content separately from native popup's natural sizing.
   await view('document.documentElement.style.width = "240px"');
-  const constrained = await view(`[document.body.offsetWidth, document.body.scrollWidth, ...[...document.querySelectorAll('.dictionary-link a')].map(link => link.offsetHeight)]`);
-  assert.deepEqual(constrained, [240, 240, 40, 40], 'the shortcuts stack without clipping in a constrained panel');
+  const constrained = await view(`[document.body.offsetWidth, document.body.scrollWidth, ...[...document.querySelectorAll('.library-link a')].map(link => link.offsetHeight)]`);
+  assert.deepEqual(constrained, [240, 240, 40], 'the article shortcut fits without clipping in a constrained panel');
   await view('document.documentElement.style.removeProperty("width")');
 
   const active = () => view('document.activeElement.id || document.activeElement.getAttribute("href")');
   press('Tab');
-  assert.equal(await active(), 'dictionary.html');
+  assert.equal(await active(), '../index.html?view=list');
   assert.notEqual(await view('getComputedStyle(document.activeElement).outlineStyle'), 'none');
-  press('Tab'); assert.equal(await active(), 'dictionary.html#wordbook');
-  press('Tab'); assert.equal(await active(), 'site');
+  press('Tab'); assert.equal(await active(), 'options.html#page-translation');
+  while (await active() === 'options.html#page-translation' || await active() === 'page-translation-toggle') press('Tab');
+  assert.equal(await active(), 'site');
   await wait(() => view('document.querySelector("#site").getAttribute("aria-checked") === "true" && document.querySelector("#all-sites-mode").value === "direct"'), 'fresh install defaults to direct display on all sites');
   press('Tab', 'Home');
   await wait(() => view('document.querySelector("#all-status").textContent.includes("オフ") && !document.querySelector("#site").hasAttribute("aria-disabled")'), 'turn off the default global mode');
@@ -145,13 +146,14 @@ try {
   press('Escape');
   await wait(async () => !await targetFor(), 'Escape dismisses actual popup');
 
-  for (const [tabs, path] of [
-    [1,'/extension/dictionary.html'], [2,'/extension/dictionary.html#wordbook'], [5,'/index.html?view=list'],
-    [11,'/extension/options.html'], [12,'/extension/sync.html']
+  for (const [href, path] of [
+    ['../index.html?view=list','/index.html?view=list'],
+    ['options.html','/extension/options.html'], ['sync.html','/extension/sync.html']
   ]) {
     await page.bringToFront(); view = await openPopup();
     await wait(() => view('document.querySelectorAll("#recent a").length === 5 && !document.querySelector("#all-sites-mode").disabled'), 'loaded shortcut list');
-    press(...Array(tabs).fill('Tab'), 'Return');
+    await view(`document.querySelector('a[href="${href}"]').focus()`);
+    press('Return');
     const newTab = await wait(() => context.pages().find(tab => tab.url() === `chrome-extension://${id}${path}`), `opens ${path}`);
     await newTab.close();
     await wait(async () => !await targetFor(), 'shortcut dismisses native popup');
