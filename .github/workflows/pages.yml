@@ -27,7 +27,7 @@ jobs:
       - name: Stage the public site
         run: |
           install -Dm644 -t _site index.html CNAME
-          install -Dm644 -t _site/static static/landing.css static/logo.svg
+          install -Dm644 -t _site/static static/landing.css static/landing-demo.js static/logo.svg
           printf '%s\n' '<!doctype html><meta http-equiv="refresh" content="0;url=/"><link rel="canonical" href="https://fudoki.iamcheyan.com/">' > _site/app.html
       - uses: actions/upload-pages-artifact@v4
         with:

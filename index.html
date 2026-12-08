@@ -21,25 +21,68 @@
         <a class="button" href="#downloads">下载浏览器扩展 ↓</a>
       </div>
       <figure class="specimen">
-        <figcaption>Fudoki 划词示例</figcaption>
-        <div class="specimen-body">
-          <p class="selected" lang="ja">図書館で新しい本を借りました。</p>
-          <div class="reading" lang="ja">
-            <span class="noun"><ruby>図書館<rt>としょかん</rt></ruby></span><span class="particle">で</span>
-            <span class="adjective"><ruby>新しい<rt>あたらしい</rt></ruby></span><span class="noun"><ruby>本<rt>ほん</rt></ruby></span><span class="particle">を</span>
-            <span class="verb"><ruby>借りました<rt>かりました</rt></ruby></span>
+        <figcaption><span>网页划词 · Fudoki 卡片</span><span class="demo-state"><i></i>功能演示</span></figcaption>
+        <div class="demo-window">
+          <div class="demo-browserbar" aria-hidden="true"><span></span><span></span><span></span><div>阅读网页 <b>fudoki</b></div></div>
+          <div class="demo-stage">
+            <section class="demo-scene is-active" data-scene="0" aria-hidden="false" aria-label="日语分词和词形">
+              <div class="web-copy" lang="ja">週末は <mark>図書館で新しい本を借りました。</mark></div>
+              <div class="demo-card">
+                <div class="demo-card-head"><span class="card-mark">文</span><span>日语 · 句子分析</span><span class="card-actions"><b aria-label="收藏">☆</b><b aria-label="固定">⌖</b></span></div>
+                <div class="token-line" lang="ja"><span class="token noun"><ruby>図書館<rt>としょかん</rt></ruby><small>toshokan</small></span><span class="token particle">で</span><span class="token adjective"><ruby>新しい<rt>あたらしい</rt></ruby><small>atarashii</small></span><span class="token noun"><ruby>本<rt>ほん</rt></ruby><small>hon</small></span><span class="token particle">を</span><span class="token verb"><ruby>借りました<rt>かりました</rt></ruby><small>karimashita</small></span></div>
+                <div class="demo-detail"><strong>借りました <span>动词 · 礼貌过去</span></strong><span>基本形 <b lang="ja">借りる</b>　释义 <b>借、借入</b></span></div>
+                <div class="demo-card-foot"><span>假名 · 罗马音 · 词性颜色</span><span class="sound-label">♫ 听发音</span></div>
+              </div>
+            </section>
+            <section class="demo-scene" data-scene="1" aria-hidden="true" aria-label="日语单词词典详情">
+              <div class="web-copy" lang="ja">駅前に <mark>図書館</mark> があります。</div>
+              <div class="demo-card word-card">
+                <div class="demo-card-head"><span class="card-mark">語</span><span>选中日语单词 · 直接查看详情</span><span class="card-actions"><b>☆</b><b>⌖</b></span></div>
+                <div class="word-title" lang="ja">図書館 <span>名词</span></div>
+                <div class="word-meta"><span>读音 <b lang="ja">としょかん</b></span><span>罗马音 <b>toshokan</b></span><span>释义 <b>图书馆</b></span></div>
+                <div class="dictionary-row"><span>离线日语词典</span><b>图书馆；藏书楼</b><span class="sound-label">♫ 发音</span></div>
+                <div class="demo-card-foot"><span>词形 · 读音 · 词典释义</span><span>查看词典详情　↗</span></div>
+              </div>
+            </section>
+            <section class="demo-scene" data-scene="2" aria-hidden="true" aria-label="英语单词查词">
+              <div class="web-copy" lang="en">I borrowed a book from the <mark>library</mark>.</div>
+              <div class="demo-card word-card english-card">
+                <div class="demo-card-head"><span class="card-mark">A</span><span>English · 单词查询</span><span class="card-actions"><b>☆</b><b>⌖</b></span></div>
+                <div class="word-title" lang="en">library <span>noun</span></div>
+                <div class="word-meta"><span>日语词条 <b lang="ja">図書館 · としょかん</b></span><span>离线英语词典</span></div>
+                <div class="dictionary-row"><span>中文释义</span><b>图书馆</b></div>
+                <div class="demo-card-foot"><span>划词即查 · 收藏复习</span><span>在页面上固定卡片</span></div>
+              </div>
+            </section>
+            <section class="demo-scene" data-scene="3" aria-hidden="true" aria-label="英语句子离线翻译">
+              <div class="web-copy" lang="en"><mark>A curious cat sleeps by the window.</mark></div>
+              <div class="demo-card translation-card">
+                <div class="demo-card-head"><span class="card-mark">译</span><span>英语句子 · 设备端离线翻译</span><span class="card-actions"><b>☆</b><b>⌖</b></span></div>
+                <div class="translation-targets"><span class="target-on">中文　✓</span><span class="target-on">日本語　✓</span><small>已加选日译</small></div>
+                <div class="translation-result" lang="zh-CN">一只好奇的猫在窗边睡觉。</div>
+                <div class="translation-original" lang="ja">好奇心旺盛な猫が窓辺で眠っています。</div>
+                <div class="demo-card-foot"><span>内置模型 · 无需联网翻译</span><span>复制译文　▣</span></div>
+              </div>
+            </section>
           </div>
-          <dl><div><dt>基本形</dt><dd lang="ja">借りる</dd></div><div><dt>词性</dt><dd>动词</dd></div><div><dt>释义</dt><dd>借入、租用</dd></div></dl>
+          <div class="demo-pagination" role="group" aria-label="划词功能演示">
+            <button type="button" data-demo-to="0" aria-label="查看日语分词" aria-pressed="true"></button><button type="button" data-demo-to="1" aria-label="查看日语词典" aria-pressed="false"></button><button type="button" data-demo-to="2" aria-label="查看英语词典" aria-pressed="false"></button><button type="button" data-demo-to="3" aria-label="查看英语离线翻译" aria-pressed="false"></button>
+            <span class="demo-caption" aria-live="off">日语分词与词形</span>
+          </div>
         </div>
       </figure>
     </section>
     <section id="features" aria-labelledby="features-title">
       <h2 id="features-title">遇到生词，接着读</h2>
       <div class="features">
-        <article><div class="sample" lang="ja"><span class="verb"><ruby>読んだ<rt>よんだ</rt></ruby></span> → <strong>読む</strong></div><h3>看见词形和假名</h3><p>按词性分色，直接查看读音和基本形。</p></article>
-        <article><div class="sample"><strong lang="ja">図書館</strong><small lang="ja">としょかん</small><span>图书馆</span></div><h3>离线查词典</h3><p>选中完整日语单词，即可看到读音和释义。</p></article>
-        <article><div class="sample"><span lang="en">A cat sleeps by the window.</span><strong>一只猫在窗边睡觉。</strong></div><h3>在设备上翻译</h3><p>扩展自带模型。选中英语时默认显示中文，也可开启日译。</p></article>
-        <article><div class="sample"><strong lang="en">curious</strong><small lang="en">adjective</small><span>好奇的</span></div><h3>也能学英语</h3><p>查英语单词的读音和词义，遇到长句时直接翻译。</p></article>
+        <article><div class="sample"><span lang="ja"><b>図書館</b> <i>で</i> <b>本</b><i>を</i> <u>借りました</u></span><small>名词 · 助词 · 动词</small></div><h3>读懂日语句子</h3><p>按词性分色显示分词和假名，可选罗马音，并查看基本形与活用。</p></article>
+        <article><div class="sample"><strong lang="ja">図書館</strong><small lang="ja">としょかん · toshokan</small><span>图书馆</span></div><h3>日语词条即时展开</h3><p>选中完整日语单词，直接查看读音、词性、词形和词典释义。</p></article>
+        <article><div class="sample"><strong lang="en">curious</strong><small lang="en">adjective</small><span>好奇的；求知欲强的</span></div><h3>英语单词也可查</h3><p>用内置离线词典查询英文单词，并将生词收入单词本。</p></article>
+        <article><div class="sample"><span lang="en">A curious cat sleeps.</span><strong>一只好奇的猫在睡觉。</strong><small>English → 中文　·　日本語可选</small></div><h3>句子在本机离线翻译</h3><p>默认把选中的英文译成中文，也可勾选日语；其他翻译方向可在设置中启用。</p></article>
+        <article><div class="sample"><strong>☆ 收藏　⌖ 固定</strong><small>单词本 · 复习</small><span>积累自己的生词表</span></div><h3>收藏和复习词汇</h3><p>可以固定划词卡片继续阅读，也可以在词典中把词条加入单词本，写笔记、按期复习。</p></article>
+        <article><div class="sample"><strong>文章卡片</strong><small>搜索 · 排序 · 置顶</small><span>弹窗阅读与编辑</span></div><h3>把网页内容存进文章库</h3><p>用卡片整理文章，打开后在弹窗里继续阅读和管理。</p></article>
+        <article><div class="sample"><strong>整页翻译</strong><small>手动启动 · OpenAI / Ollama</small><span>按段落阅读译文</span></div><h3>按需翻译网页</h3><p>配置翻译服务后手动启动网页翻译，使用你选择的目标语言。</p></article>
+        <article><div class="sample"><strong>図書館（としょかん）</strong><small>复制选区</small><span>保留日语读音</span></div><h3>复制带假名的原文</h3><p>把选中的日文复制到笔记里，汉字后的括号会保留假名。</p></article>
       </div>
     </section>
     <section id="downloads" aria-labelledby="downloads-title">
@@ -50,5 +93,6 @@
     </section>
   </main>
   <footer><div class="wrap bar"><span>Fudoki</span><a href="https://github.com/iamcheyan/fudoki">GitHub ↗</a></div></footer>
+  <script src="static/landing-demo.js" defer></script>
 </body>
 </html>
