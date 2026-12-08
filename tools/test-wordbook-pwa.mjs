@@ -30,9 +30,16 @@ try {
   });
   const page = await context.newPage();
   await page.goto(`${origin}/app.html`);
-  const [dictionary] = await Promise.all([
-    context.waitForEvent('page'), page.locator('.product-links a').filter({ has: page.locator('[data-i18n="navDictionary"]') }).click()
-  ]);
+  assert.equal(await page.locator('.product-links a').count(), 1);
+  assert.equal(await page.locator('.product-links a').getAttribute('href'), 'app.html');
+  assert.equal(await page.locator('a[href*="dictionary.html"]').count(), 0);
+  await page.goto(`${origin}/account.html`);
+  assert.equal(await page.locator('.product-links a').count(), 1);
+  assert.equal(await page.locator('.product-links a').getAttribute('href'), 'app.html');
+  assert.equal(await page.locator('a[href*="dictionary.html"]').count(), 0);
+  await page.goto(`${origin}/app.html`);
+  const dictionary = await context.newPage();
+  await dictionary.goto(`${origin}/extension/dictionary.html`);
   dictionary.setDefaultTimeout(10000);
   await dictionary.locator('#coverage').getByText(/完全一致/).waitFor();
   const query = dictionary.getByRole('searchbox');
