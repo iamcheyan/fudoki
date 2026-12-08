@@ -35,6 +35,9 @@
     if (backdrop) backdrop.hidden = false;
     reader?.setAttribute('role', 'dialog');
     reader?.setAttribute('aria-modal', 'true');
+    reader?.setAttribute('aria-labelledby', 'topbarDocTitle');
+    document.getElementById('docbar').inert = true;
+    document.querySelector('.product-bar').inert = true;
     const editButton = document.getElementById('extensionArticleEditToggle');
     if (editButton) editButton.hidden = false;
     documentManager.switchToDocument(id);
@@ -49,6 +52,9 @@
     const reader = document.querySelector('.main');
     reader?.removeAttribute('role');
     reader?.removeAttribute('aria-modal');
+    reader?.removeAttribute('aria-labelledby');
+    document.getElementById('docbar').inert = false;
+    document.querySelector('.product-bar').inert = false;
     const backdrop = document.getElementById('libraryReaderBackdrop');
     if (backdrop) backdrop.hidden = true;
     const editButton = document.getElementById('extensionArticleEditToggle');

@@ -868,3 +868,48 @@ body[data-extension-article-reader="true"] .line-container {
   body[data-extension-article-reader="true"] .tts-bar { margin-inline: 12px; }
   body[data-extension-article-reader="true"] .content-scroll-area { padding: 16px 18px 40px; }
 }
+
+/* Extension article library */
+[data-extension-article-library] .product-bar .bar-tabs { display: none; }
+[data-extension-article-library] .docbar-list { column-width: 235px; column-gap: 16px; }
+[data-extension-article-library] .docbar-list .doc-item {
+  border-radius: 14px;
+  margin-bottom: 16px;
+  transition: box-shadow .15s ease, border-color .15s ease;
+}
+[data-extension-article-library] .docbar-list .doc-item:is(:hover, :focus-within) {
+  box-shadow: 0 4px 16px #0002;
+  border-color: var(--fd-border-strong);
+}
+[data-extension-article-library] .docbar-list .doc-item-title { font-size: 16px; }
+[data-extension-article-library] .docbar-list .library-card-preview { line-height: 1.65; }
+[data-extension-article-reader] { overflow: hidden; }
+body[data-extension-article-reader="true"] .main {
+  width: min(780px, calc(100vw - 28px));
+  border-radius: 22px;
+  padding: 0 0 24px;
+  background: var(--fd-panel);
+}
+body[data-extension-article-reader="true"] .library-reader-backdrop:not([hidden]) {
+  backdrop-filter: blur(4px);
+}
+body[data-extension-article-reader="true"] .reader-back {
+  display: inline-flex;
+  margin: 8px 20px 0;
+}
+body[data-extension-article-reader="true"] .topbar {
+  border-bottom: 1px solid var(--fd-border);
+  padding: 12px clamp(16px, 4vw, 34px) 0;
+}
+body[data-extension-article-reader="true"] .topbar-doc-title {
+  font-family: Georgia, "Noto Serif CJK JP", "Yu Mincho", serif;
+  font-size: clamp(23px, 4vw, 35px);
+}
+body[data-extension-article-reader="true"] .tts-bar {
+  margin: 14px clamp(16px, 4vw, 34px) 0;
+}
+@media (max-width: 680px) {
+  [data-extension-article-library] .docbar-list { columns: 2 148px; column-gap: 9px; }
+  [data-extension-article-library] .docbar-list .doc-item { margin-bottom: 9px; }
+  body[data-extension-article-reader="true"] .topbar { grid-template-columns: minmax(0, 1fr); grid-template-areas: "title" "actions" "tools"; }
+}
