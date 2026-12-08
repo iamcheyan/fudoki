@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="ウェブ上で日本語の読みや活用を確認し、辞書検索やオフライン翻訳ができます。">
+  <title>Fudoki · ことばを原文で読む</title>
+  <link rel="icon" href="static/logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="static/landing.css">
+</head>
+<body>
+  <header><div class="wrap bar">
+    <a class="brand" href="ja.html"><img src="static/logo.svg" width="32" height="32" alt="">Fudoki</a>
+    <nav aria-label="ナビゲーション"><a href="#features">機能</a><a href="#downloads">入手</a></nav>
+    <div class="preferences"><div class="languages" role="group" aria-label="言語"><a lang="zh-CN" hreflang="zh-CN" href="./">中文</a><a lang="ja" hreflang="ja" href="ja.html" aria-current="page">日本語</a><a lang="en" hreflang="en" href="en.html">English</a></div><button type="button" id="theme-toggle" aria-label="ダークモード" aria-pressed="false" title="ダークモード">◐</button></div>
+  </div></header>
+  <main class="wrap">
+    <section class="hero" aria-labelledby="title">
+      <div>
+        <h1 id="title">原文を読みながら、<br><em>ことばを知る。</em></h1>
+        <p class="lede">ウェブ上で選択した日本語の読みや活用を確認。英単語の辞書検索や、文章のオフライン翻訳もできます。</p>
+        <a class="button" href="#downloads">拡張機能を入手 ↓</a>
+      </div>
+      <figure class="specimen">
+        <figcaption><span>テキスト選択 · Fudoki</span><span class="demo-state"><i></i>デモ</span></figcaption>
+        <div class="demo-window">
+          <div class="demo-browserbar" aria-hidden="true"><span></span><span></span><span></span><div>閲覧中のページ <b>fudoki</b></div></div>
+          <div class="demo-stage">
+            <section class="demo-scene is-active" data-scene="0" aria-hidden="false" aria-label="分かち書きと活用">
+              <div class="web-copy" lang="ja">週末は <mark>図書館で新しい本を借りました。</mark></div>
+              <div class="demo-card">
+                <div class="demo-card-head"><span class="card-mark">文</span><span>日本語 · 文の解析</span><span class="card-actions"><b aria-label="お気に入り">☆</b><b aria-label="ピン留め">⌖</b></span></div>
+                <div class="token-line" lang="ja"><span class="token noun"><ruby>図書館<rt>としょかん</rt></ruby><small>toshokan</small></span><span class="token particle">で</span><span class="token adjective"><ruby>新しい<rt>あたらしい</rt></ruby><small>atarashii</small></span><span class="token noun"><ruby>本<rt>ほん</rt></ruby><small>hon</small></span><span class="token particle">を</span><span class="token verb"><ruby>借りました<rt>かりました</rt></ruby><small>karimashita</small></span></div>
+                <div class="demo-detail"><strong>借りました <span>動詞 · 丁寧な過去形</span></strong><span>基本形 <b lang="ja">借りる</b>　意味 <b>一時的に使わせてもらう</b></span></div>
+                <div class="demo-card-foot"><span>ふりがな · ローマ字 · 品詞の色分け</span><span class="sound-label">♫ 発音を聞く</span></div>
+              </div>
+            </section>
+            <section class="demo-scene" data-scene="1" aria-hidden="true" aria-label="日本語の辞書項目">
+              <div class="web-copy" lang="ja">駅前に <mark>図書館</mark> があります。</div>
+              <div class="demo-card word-card">
+                <div class="demo-card-head"><span class="card-mark">語</span><span>日本語の単語 · 辞書の詳細</span><span class="card-actions"><b>☆</b><b>⌖</b></span></div>
+                <div class="word-title" lang="ja">図書館 <span>名詞</span></div>
+                <div class="word-meta"><span>読み <b lang="ja">としょかん</b></span><span>ローマ字 <b>toshokan</b></span><span>英訳 <b lang="en">library</b></span></div>
+                <div class="dictionary-row"><span>オフライン日本語辞書</span><b>図書を収蔵する施設</b><span class="sound-label">♫ 発音</span></div>
+                <div class="demo-card-foot"><span>語形 · 読み · 語義</span><span>辞書で見る ↗</span></div>
+              </div>
+            </section>
+            <section class="demo-scene" data-scene="2" aria-hidden="true" aria-label="英単語の検索">
+              <div class="web-copy" lang="en">I borrowed a book from the <mark>library</mark>.</div>
+              <div class="demo-card word-card english-card">
+                <div class="demo-card-head"><span class="card-mark">A</span><span>英語 · 単語検索</span><span class="card-actions"><b>☆</b><b>⌖</b></span></div>
+                <div class="word-title" lang="en">library <span>noun</span></div>
+                <div class="word-meta"><span>日本語の見出し語 <b lang="ja">図書館 · としょかん</b></span><span>オフライン検索</span></div>
+                <div class="dictionary-row"><span>中国語の語義</span><b lang="zh-CN">图书馆</b></div>
+                <div class="demo-card-foot"><span>選択して検索 · 保存して復習</span><span>カードをピン留め</span></div>
+              </div>
+            </section>
+            <section class="demo-scene" data-scene="3" aria-hidden="true" aria-label="英文のオフライン翻訳">
+              <div class="web-copy" lang="en"><mark>A curious cat sleeps by the window.</mark></div>
+              <div class="demo-card translation-card">
+                <div class="demo-card-head"><span class="card-mark">訳</span><span>英文 · 端末内翻訳</span><span class="card-actions"><b>☆</b><b>⌖</b></span></div>
+                <div class="translation-targets"><span class="target-on">中国語　✓</span><span class="target-on">日本語　✓</span><small>日本語訳も表示</small></div>
+                <div class="translation-result" lang="zh-CN">一只好奇的猫在窗边睡觉。</div>
+                <div class="translation-original" lang="ja">好奇心旺盛な猫が窓辺で眠っています。</div>
+                <div class="demo-card-foot"><span>モデル内蔵 · オフライン対応</span><span>訳文をコピー ▣</span></div>
+              </div>
+            </section>
+          </div>
+          <div class="demo-pagination" role="group" aria-label="テキスト選択のデモ">
+            <button type="button" data-demo-to="0" aria-label="分かち書きの例" aria-pressed="true"></button><button type="button" data-demo-to="1" aria-label="日本語辞書の例" aria-pressed="false"></button><button type="button" data-demo-to="2" aria-label="英単語検索の例" aria-pressed="false"></button><button type="button" data-demo-to="3" aria-label="オフライン翻訳の例" aria-pressed="false"></button>
+            <span class="demo-caption" aria-live="off">分かち書きと活用</span>
+          </div>
+        </div>
+      </figure>
+    </section>
+    <section id="features" aria-labelledby="features-title">
+      <h2 id="features-title">知らない単語に出会っても、読み進める</h2>
+      <div class="features">
+        <article><img class="feature-art" src="static/landing-art/tokens.webp" width="480" height="288" loading="lazy" alt=""><h3>日本語の文を分解する</h3><p>品詞の色分けとふりがなで文の構造を確認。ローマ字表示や動詞の基本形・活用も確認できます。</p></article>
+        <article><img class="feature-art" src="static/landing-art/dictionary.webp" width="480" height="288" loading="lazy" alt=""><h3>日本語の単語をその場で引く</h3><p>日本語の単語を選択すると、読み・品詞・語形・意味が開きます。</p></article>
+        <article><img class="feature-art" src="static/landing-art/lookup.webp" width="480" height="288" loading="lazy" alt=""><h3>英単語から辞書を引く</h3><p>内蔵辞書の英語の語義から日本語の項目を検索し、覚えたい語を単語帳に保存できます。</p></article>
+        <article><img class="feature-art" src="static/landing-art/translate.webp" width="480" height="288" loading="lazy" alt=""><h3>選択した文を端末内で翻訳</h3><p>選択した英文は初期設定で中国語に翻訳。日本語訳を追加したり、ほかの翻訳方向を設定できます。</p></article>
+        <article><img class="feature-art" src="static/landing-art/review.webp" width="480" height="288" loading="lazy" alt=""><h3>単語を保存して復習する</h3><p>カードをピン留めして読み進め、辞書の項目を単語帳に保存。メモを添えて、復習日に見返せます。</p></article>
+        <article><img class="feature-art" src="static/landing-art/library.webp" width="480" height="288" loading="lazy" alt=""><h3>記事をライブラリに保存</h3><p>記事をカードで整理し、開いたウィンドウで続きを読んだり編集したりできます。</p></article>
+        <article><img class="feature-art" src="static/landing-art/page.webp" width="480" height="288" loading="lazy" alt=""><h3>必要なときにページを翻訳</h3><p>翻訳サービスと翻訳先を設定し、必要なときにページ翻訳を開始できます。</p></article>
+        <article><img class="feature-art" src="static/landing-art/copy.webp" width="480" height="288" loading="lazy" alt=""><h3>ふりがな付きでコピー</h3><p>選択した日本語をノートに貼り付けると、漢字の後ろに括弧付きの読みが残ります。</p></article>
+      </div>
+    </section>
+    <section id="downloads" aria-labelledby="downloads-title">
+      <h2 id="downloads-title">Fudoki をダウンロード</h2>
+      <p>Chrome・Edge・Firefox・Safari 向けの開発者用パッケージには、オフライン辞書と翻訳モデルが含まれています。</p>
+      <a class="button" href="https://github.com/iamcheyan/fudoki/releases/latest">最新版を見る ↗</a>
+      <a class="instructions" href="https://github.com/iamcheyan/fudoki#readme">インストール手順 ↗</a>
+    </section>
+  </main>
+  <footer><div class="wrap bar"><span>Fudoki</span><a href="https://github.com/iamcheyan/fudoki">GitHub ↗</a></div></footer>
+  <script src="static/landing-demo.js" defer></script>
+</body>
+</html>

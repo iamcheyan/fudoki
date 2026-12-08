@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Read Japanese with kana, look up words and translate offline with Fudoki.">
+  <title>Fudoki · Read in context</title>
+  <link rel="icon" href="static/logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="static/landing.css">
+</head>
+<body>
+  <header><div class="wrap bar">
+    <a class="brand" href="en.html"><img src="static/logo.svg" width="32" height="32" alt="">Fudoki</a>
+    <nav aria-label="Navigation"><a href="#features">Features</a><a href="#downloads">Download</a></nav>
+    <div class="preferences"><div class="languages" role="group" aria-label="Language"><a lang="zh-CN" hreflang="zh-CN" href="./">中文</a><a lang="ja" hreflang="ja" href="ja.html">日本語</a><a lang="en" hreflang="en" href="en.html" aria-current="page">English</a></div><button type="button" id="theme-toggle" aria-label="Dark mode" aria-pressed="false" title="Dark mode">◐</button></div>
+  </div></header>
+  <main class="wrap">
+    <section class="hero" aria-labelledby="title">
+      <div>
+        <h1 id="title">Read in context.<br><em>Explore each word.</em></h1>
+        <p class="lede">Select text to see Japanese readings and word forms, look up English words or translate a passage offline.</p>
+        <a class="button" href="#downloads">Get the extension ↓</a>
+      </div>
+      <figure class="specimen">
+        <figcaption><span>Text selection · Fudoki</span><span class="demo-state"><i></i>Demo</span></figcaption>
+        <div class="demo-window">
+          <div class="demo-browserbar" aria-hidden="true"><span></span><span></span><span></span><div>Reading view <b>fudoki</b></div></div>
+          <div class="demo-stage">
+            <section class="demo-scene is-active" data-scene="0" aria-hidden="false" aria-label="Japanese word forms">
+              <div class="web-copy" lang="ja">週末は <mark>図書館で新しい本を借りました。</mark></div>
+              <div class="demo-card">
+                <div class="demo-card-head"><span class="card-mark">文</span><span>Japanese · Sentence analysis</span><span class="card-actions"><b aria-label="Save">☆</b><b aria-label="Pin">⌖</b></span></div>
+                <div class="token-line" lang="ja"><span class="token noun"><ruby>図書館<rt>としょかん</rt></ruby><small>toshokan</small></span><span class="token particle">で</span><span class="token adjective"><ruby>新しい<rt>あたらしい</rt></ruby><small>atarashii</small></span><span class="token noun"><ruby>本<rt>ほん</rt></ruby><small>hon</small></span><span class="token particle">を</span><span class="token verb"><ruby>借りました<rt>かりました</rt></ruby><small>karimashita</small></span></div>
+                <div class="demo-detail"><strong>借りました <span>Verb · Polite past</span></strong><span>Base form <b lang="ja">借りる</b>　Meaning <b>to borrow</b></span></div>
+                <div class="demo-card-foot"><span>Kana · Romaji · Parts of speech</span><span class="sound-label">♫ Listen</span></div>
+              </div>
+            </section>
+            <section class="demo-scene" data-scene="1" aria-hidden="true" aria-label="Japanese dictionary entry">
+              <div class="web-copy" lang="ja">駅前に <mark>図書館</mark> があります。</div>
+              <div class="demo-card word-card">
+                <div class="demo-card-head"><span class="card-mark">語</span><span>Japanese word · Dictionary entry</span><span class="card-actions"><b>☆</b><b>⌖</b></span></div>
+                <div class="word-title" lang="ja">図書館 <span>Noun</span></div>
+                <div class="word-meta"><span>Reading <b lang="ja">としょかん</b></span><span>Romaji <b>toshokan</b></span><span>Meaning <b>library</b></span></div>
+                <div class="dictionary-row"><span>Offline Japanese dictionary</span><b>library</b><span class="sound-label">♫ Listen</span></div>
+                <div class="demo-card-foot"><span>Form · Reading · Meaning</span><span>Open dictionary ↗</span></div>
+              </div>
+            </section>
+            <section class="demo-scene" data-scene="2" aria-hidden="true" aria-label="English word lookup">
+              <div class="web-copy" lang="en">I borrowed a book from the <mark>library</mark>.</div>
+              <div class="demo-card word-card english-card">
+                <div class="demo-card-head"><span class="card-mark">A</span><span>English · Word lookup</span><span class="card-actions"><b>☆</b><b>⌖</b></span></div>
+                <div class="word-title" lang="en">library <span>noun</span></div>
+                <div class="word-meta"><span>Japanese entry <b lang="ja">図書館 · としょかん</b></span><span>Offline lookup</span></div>
+                <div class="dictionary-row"><span>Chinese gloss</span><b lang="zh-CN">图书馆</b></div>
+                <div class="demo-card-foot"><span>Look up · Save for review</span><span>Pin card to page</span></div>
+              </div>
+            </section>
+            <section class="demo-scene" data-scene="3" aria-hidden="true" aria-label="Offline English translation">
+              <div class="web-copy" lang="en"><mark>A curious cat sleeps by the window.</mark></div>
+              <div class="demo-card translation-card">
+                <div class="demo-card-head"><span class="card-mark">T</span><span>English · On-device translation</span><span class="card-actions"><b>☆</b><b>⌖</b></span></div>
+                <div class="translation-targets"><span class="target-on">Chinese　✓</span><span class="target-on">Japanese　✓</span><small>Japanese enabled</small></div>
+                <div class="translation-result" lang="zh-CN">一只好奇的猫在窗边睡觉。</div>
+                <div class="translation-original" lang="ja">好奇心旺盛な猫が窓辺で眠っています。</div>
+                <div class="demo-card-foot"><span>Bundled model · Works offline</span><span>Copy translation ▣</span></div>
+              </div>
+            </section>
+          </div>
+          <div class="demo-pagination" role="group" aria-label="Selection demos">
+            <button type="button" data-demo-to="0" aria-label="Show word forms" aria-pressed="true"></button><button type="button" data-demo-to="1" aria-label="Show Japanese dictionary" aria-pressed="false"></button><button type="button" data-demo-to="2" aria-label="Show English lookup" aria-pressed="false"></button><button type="button" data-demo-to="3" aria-label="Show offline translation" aria-pressed="false"></button>
+            <span class="demo-caption" aria-live="off">Japanese word forms</span>
+          </div>
+        </div>
+      </figure>
+    </section>
+    <section id="features" aria-labelledby="features-title">
+      <h2 id="features-title">Keep reading when a word is new</h2>
+      <div class="features">
+        <article><img class="feature-art" src="static/landing-art/tokens.webp" width="480" height="288" loading="lazy" alt=""><h3>See how a sentence fits together</h3><p>See word boundaries, kana and color-coded parts of speech. Turn on romaji or inspect verb forms.</p></article>
+        <article><img class="feature-art" src="static/landing-art/dictionary.webp" width="480" height="288" loading="lazy" alt=""><h3>Look up a Japanese word</h3><p>Select a whole Japanese word to see its reading, part of speech and meaning.</p></article>
+        <article><img class="feature-art" src="static/landing-art/lookup.webp" width="480" height="288" loading="lazy" alt=""><h3>Search by an English word</h3><p>Find Japanese entries through English glosses in the offline dictionary and save words for later.</p></article>
+        <article><img class="feature-art" src="static/landing-art/translate.webp" width="480" height="288" loading="lazy" alt=""><h3>Translate a selection offline</h3><p>English selections translate into Chinese by default. Enable Japanese as a second target or choose other directions in settings.</p></article>
+        <article><img class="feature-art" src="static/landing-art/review.webp" width="480" height="288" loading="lazy" alt=""><h3>Save words for review</h3><p>Pin a card while you read. Save entries to your wordbook, add notes and review words when due.</p></article>
+        <article><img class="feature-art" src="static/landing-art/library.webp" width="480" height="288" loading="lazy" alt=""><h3>Keep a reading library</h3><p>Browse articles as cards and open one to read or edit it.</p></article>
+        <article><img class="feature-art" src="static/landing-art/page.webp" width="480" height="288" loading="lazy" alt=""><h3>Translate a page on demand</h3><p>Configure a translation service, choose a target language and start page translation when you need it.</p></article>
+        <article><img class="feature-art" src="static/landing-art/copy.webp" width="480" height="288" loading="lazy" alt=""><h3>Copy text with its readings</h3><p>Paste Japanese into your notes with kana in parentheses after each kanji word.</p></article>
+      </div>
+    </section>
+    <section id="downloads" aria-labelledby="downloads-title">
+      <h2 id="downloads-title">Download Fudoki</h2>
+      <p>Developer packages for Chrome, Edge, Firefox and Safari include the offline dictionary and translation models.</p>
+      <a class="button" href="https://github.com/iamcheyan/fudoki/releases/latest">Latest release ↗</a>
+      <a class="instructions" href="https://github.com/iamcheyan/fudoki#readme">Installation guide ↗</a>
+    </section>
+  </main>
+  <footer><div class="wrap bar"><span>Fudoki</span><a href="https://github.com/iamcheyan/fudoki">GitHub ↗</a></div></footer>
+  <script src="static/landing-demo.js" defer></script>
+</body>
+</html>

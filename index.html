@@ -12,6 +12,7 @@
   <header><div class="wrap bar">
     <a class="brand" href="./"><img src="static/logo.svg" width="32" height="32" alt="">Fudoki</a>
     <nav aria-label="页面导航"><a href="#features">功能</a><a href="#downloads">下载</a></nav>
+    <div class="preferences"><div class="languages" role="group" aria-label="语言"><a lang="zh-CN" hreflang="zh-CN" href="./" aria-current="page">中文</a><a lang="ja" hreflang="ja" href="ja.html">日本語</a><a lang="en" hreflang="en" href="en.html">English</a></div><button type="button" id="theme-toggle" aria-label="深色模式" aria-pressed="false" title="深色模式">◐</button></div>
   </div></header>
   <main class="wrap">
     <section class="hero" aria-labelledby="title">
@@ -39,7 +40,7 @@
               <div class="demo-card word-card">
                 <div class="demo-card-head"><span class="card-mark">語</span><span>选中日语单词 · 直接查看详情</span><span class="card-actions"><b>☆</b><b>⌖</b></span></div>
                 <div class="word-title" lang="ja">図書館 <span>名词</span></div>
-                <div class="word-meta"><span>读音 <b lang="ja">としょかん</b></span><span>罗马音 <b>toshokan</b></span><span>释义 <b>图书馆</b></span></div>
+                <div class="word-meta"><span>读音 <b lang="ja">としょかん</b></span><span>罗马音 <b>toshokan</b></span><span>释义 <b lang="zh-CN">图书馆</b></span></div>
                 <div class="dictionary-row"><span>离线日语词典</span><b>图书馆；藏书楼</b><span class="sound-label">♫ 发音</span></div>
                 <div class="demo-card-foot"><span>词形 · 读音 · 词典释义</span><span>查看词典详情　↗</span></div>
               </div>
@@ -50,7 +51,7 @@
                 <div class="demo-card-head"><span class="card-mark">A</span><span>English · 单词查询</span><span class="card-actions"><b>☆</b><b>⌖</b></span></div>
                 <div class="word-title" lang="en">library <span>noun</span></div>
                 <div class="word-meta"><span>日语词条 <b lang="ja">図書館 · としょかん</b></span><span>离线英语词典</span></div>
-                <div class="dictionary-row"><span>中文释义</span><b>图书馆</b></div>
+                <div class="dictionary-row"><span>中文释义</span><b lang="zh-CN">图书馆</b></div>
                 <div class="demo-card-foot"><span>划词即查 · 收藏复习</span><span>在页面上固定卡片</span></div>
               </div>
             </section>
@@ -58,7 +59,7 @@
               <div class="web-copy" lang="en"><mark>A curious cat sleeps by the window.</mark></div>
               <div class="demo-card translation-card">
                 <div class="demo-card-head"><span class="card-mark">译</span><span>英语句子 · 设备端离线翻译</span><span class="card-actions"><b>☆</b><b>⌖</b></span></div>
-                <div class="translation-targets"><span class="target-on">中文　✓</span><span class="target-on">日本語　✓</span><small>已加选日译</small></div>
+                <div class="translation-targets"><span class="target-on">中文　✓</span><span class="target-on">日语　✓</span><small>已加选日译</small></div>
                 <div class="translation-result" lang="zh-CN">一只好奇的猫在窗边睡觉。</div>
                 <div class="translation-original" lang="ja">好奇心旺盛な猫が窓辺で眠っています。</div>
                 <div class="demo-card-foot"><span>内置模型 · 无需联网翻译</span><span>复制译文　▣</span></div>
@@ -75,14 +76,14 @@
     <section id="features" aria-labelledby="features-title">
       <h2 id="features-title">遇到生词，接着读</h2>
       <div class="features">
-        <article><div class="sample"><span lang="ja"><b>図書館</b> <i>で</i> <b>本</b><i>を</i> <u>借りました</u></span><small>名词 · 助词 · 动词</small></div><h3>读懂日语句子</h3><p>按词性分色显示分词和假名，可选罗马音，并查看基本形与活用。</p></article>
-        <article><div class="sample"><strong lang="ja">図書館</strong><small lang="ja">としょかん · toshokan</small><span>图书馆</span></div><h3>日语词条即时展开</h3><p>选中完整日语单词，直接查看读音、词性、词形和词典释义。</p></article>
-        <article><div class="sample"><strong lang="en">curious</strong><small lang="en">adjective</small><span>好奇的；求知欲强的</span></div><h3>英语单词也可查</h3><p>用内置离线词典查询英文单词，并将生词收入单词本。</p></article>
-        <article><div class="sample"><span lang="en">A curious cat sleeps.</span><strong>一只好奇的猫在睡觉。</strong><small>English → 中文　·　日本語可选</small></div><h3>句子在本机离线翻译</h3><p>默认把选中的英文译成中文，也可勾选日语；其他翻译方向可在设置中启用。</p></article>
-        <article><div class="sample"><strong>☆ 收藏　⌖ 固定</strong><small>单词本 · 复习</small><span>积累自己的生词表</span></div><h3>收藏和复习词汇</h3><p>可以固定划词卡片继续阅读，也可以在词典中把词条加入单词本，写笔记、按期复习。</p></article>
-        <article><div class="sample"><strong>文章卡片</strong><small>搜索 · 排序 · 置顶</small><span>弹窗阅读与编辑</span></div><h3>把网页内容存进文章库</h3><p>用卡片整理文章，打开后在弹窗里继续阅读和管理。</p></article>
-        <article><div class="sample"><strong>整页翻译</strong><small>手动启动 · OpenAI / Ollama</small><span>按段落阅读译文</span></div><h3>按需翻译网页</h3><p>配置翻译服务后手动启动网页翻译，使用你选择的目标语言。</p></article>
-        <article><div class="sample"><strong>図書館（としょかん）</strong><small>复制选区</small><span>保留日语读音</span></div><h3>复制带假名的原文</h3><p>把选中的日文复制到笔记里，汉字后的括号会保留假名。</p></article>
+        <article><img class="feature-art" src="static/landing-art/tokens.webp" width="480" height="288" loading="lazy" alt=""><h3>读懂日语句子</h3><p>按词性分色显示分词和假名，可选罗马音，并查看基本形与活用。</p></article>
+        <article><img class="feature-art" src="static/landing-art/dictionary.webp" width="480" height="288" loading="lazy" alt=""><h3>日语词条即时展开</h3><p>选中完整日语单词，直接查看读音、词性、词形和词典释义。</p></article>
+        <article><img class="feature-art" src="static/landing-art/lookup.webp" width="480" height="288" loading="lazy" alt=""><h3>英语单词也可查</h3><p>用内置离线词典查询英文单词，并将生词收入单词本。</p></article>
+        <article><img class="feature-art" src="static/landing-art/translate.webp" width="480" height="288" loading="lazy" alt=""><h3>句子在本机离线翻译</h3><p>默认把选中的英文译成中文，也可勾选日语；其他翻译方向可在设置中启用。</p></article>
+        <article><img class="feature-art" src="static/landing-art/review.webp" width="480" height="288" loading="lazy" alt=""><h3>收藏和复习词汇</h3><p>可以固定划词卡片继续阅读，也可以在词典中把词条加入单词本，写笔记、按期复习。</p></article>
+        <article><img class="feature-art" src="static/landing-art/library.webp" width="480" height="288" loading="lazy" alt=""><h3>把网页内容存进文章库</h3><p>用卡片整理文章，打开后在弹窗里继续阅读和管理。</p></article>
+        <article><img class="feature-art" src="static/landing-art/page.webp" width="480" height="288" loading="lazy" alt=""><h3>按需翻译网页</h3><p>配置翻译服务后手动启动网页翻译，使用你选择的目标语言。</p></article>
+        <article><img class="feature-art" src="static/landing-art/copy.webp" width="480" height="288" loading="lazy" alt=""><h3>复制带假名的原文</h3><p>把选中的日文复制到笔记里，汉字后的括号会保留假名。</p></article>
       </div>
     </section>
     <section id="downloads" aria-labelledby="downloads-title">
