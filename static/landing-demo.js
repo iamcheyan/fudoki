@@ -5,7 +5,6 @@
   const scenes = [...demo.querySelectorAll('.demo-scene')];
   const controls = [...demo.querySelectorAll('[data-demo-to]')];
   const caption = demo.querySelector('.demo-caption');
-  const labels = ['日语分词与词形', '日语单词词典', '英语单词词典', '英语离线翻译'];
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   let activeIndex = 0;
   let timer;
@@ -21,7 +20,7 @@
     controls.forEach((control, controlIndex) => {
       control.setAttribute('aria-pressed', String(controlIndex === activeIndex));
     });
-    caption.textContent = labels[activeIndex];
+    caption.textContent = scenes[activeIndex].getAttribute('aria-label');
   }
 
   function stop() {
@@ -50,4 +49,24 @@
   document.addEventListener('visibilitychange', start);
   reduceMotion.addEventListener('change', start);
   start();
+})();
+
+(() => {
+  const button = document.querySelector('#theme-toggle');
+  const system = matchMedia('(prefers-color-scheme: dark)');
+  let choice;
+  try { choice = localStorage.getItem('fudoki:theme'); } catch {}
+  function apply() {
+    const dark = choice === 'dark' || (choice !== 'light' && system.matches);
+    document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+    button.setAttribute('aria-pressed', String(dark));
+    button.textContent = dark ? '☾' : '☀';
+  }
+  button.addEventListener('click', () => {
+    choice = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+    try { localStorage.setItem('fudoki:theme', choice); } catch {}
+    apply();
+  });
+  system.addEventListener('change', apply);
+  apply();
 })();
