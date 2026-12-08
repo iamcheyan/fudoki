@@ -74,7 +74,7 @@
       </figure>
     </section>
     <section id="features" aria-labelledby="features-title">
-      <h2 id="features-title">知らない単語に出会っても、読み進める</h2>
+      <h2 id="features-title">選択するとわかること</h2>
       <div class="features">
         <article><img class="feature-art" src="static/landing-art/tokens.webp" width="480" height="288" loading="lazy" alt=""><h3>日本語の文を分解する</h3><p>品詞の色分けとふりがなで文の構造を確認。ローマ字表示や動詞の基本形・活用も確認できます。</p></article>
         <article><img class="feature-art" src="static/landing-art/dictionary.webp" width="480" height="288" loading="lazy" alt=""><h3>日本語の単語をその場で引く</h3><p>日本語の単語を選択すると、読み・品詞・語形・意味が開きます。</p></article>
@@ -86,10 +86,21 @@
         <article><img class="feature-art" src="static/landing-art/copy.webp" width="480" height="288" loading="lazy" alt=""><h3>ふりがな付きでコピー</h3><p>選択した日本語をノートに貼り付けると、漢字の後ろに括弧付きの読みが残ります。</p></article>
       </div>
     </section>
+    <section id="reading" class="reading-notes" aria-labelledby="reading-title">
+      <h2 id="reading-title">ウェブで試す</h2>
+      <article><h3>日本語のニュースを読む</h3><p>「借りました」を選ぶと、基本形の「借りる」を確認できます。ふりがな付きで原文をコピーして、ノートに残せます。</p></article>
+      <article><h3>オフラインで英文を読む</h3><p>library を選ぶと「図書館」が見つかります。文を選べば内蔵モデルで翻訳できます。ページ全体の翻訳には別途サービスの設定が必要です。</p></article>
+    </section>
     <section id="downloads" aria-labelledby="downloads-title">
       <h2 id="downloads-title">Fudoki をダウンロード</h2>
-      <p>Chrome・Edge・Firefox・Safari 向けの開発者用パッケージには、オフライン辞書と翻訳モデルが含まれています。</p>
-      <a class="button" href="https://github.com/iamcheyan/fudoki/releases/latest">最新版を見る ↗</a>
+      <p>開発者向け ZIP · v0.1.39 · 各約 186 MB。辞書と翻訳モデルを同梱。</p>
+      <div class="packages">
+        <a href="https://github.com/iamcheyan/fudoki/releases/download/v0.1.39/fudoki-chrome-0.1.39.zip"><strong>Chrome · ZIP</strong><small>展開して拡張機能の管理画面から読み込む</small><span aria-hidden="true">↓</span></a>
+        <a href="https://github.com/iamcheyan/fudoki/releases/download/v0.1.39/fudoki-edge-0.1.39.zip"><strong>Edge · ZIP</strong><small>展開して拡張機能の管理画面から読み込む</small><span aria-hidden="true">↓</span></a>
+        <a href="https://github.com/iamcheyan/fudoki/releases/download/v0.1.39/fudoki-firefox-0.1.39.zip"><strong>Firefox · ZIP</strong><small>展開して about:debugging から一時的に読み込む</small><span aria-hidden="true">↓</span></a>
+        <a href="https://github.com/iamcheyan/fudoki/releases/download/v0.1.39/fudoki-safari-0.1.39.zip"><strong>Safari · ZIP</strong><small>展開して Xcode で変換・ビルド</small><span aria-hidden="true">↓</span></a>
+      </div>
+      <a class="instructions" href="https://github.com/iamcheyan/fudoki/releases">リリース一覧 ↗</a> ·
       <a class="instructions" href="https://github.com/iamcheyan/fudoki#readme">インストール手順 ↗</a>
     </section>
   </main>

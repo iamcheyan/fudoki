@@ -74,7 +74,7 @@
       </figure>
     </section>
     <section id="features" aria-labelledby="features-title">
-      <h2 id="features-title">遇到生词，接着读</h2>
+      <h2 id="features-title">划词时能看到什么</h2>
       <div class="features">
         <article><img class="feature-art" src="static/landing-art/tokens.webp" width="480" height="288" loading="lazy" alt=""><h3>读懂日语句子</h3><p>按词性分色显示分词和假名，可选罗马音，并查看基本形与活用。</p></article>
         <article><img class="feature-art" src="static/landing-art/dictionary.webp" width="480" height="288" loading="lazy" alt=""><h3>日语词条即时展开</h3><p>选中完整日语单词，直接查看读音、词性、词形和词典释义。</p></article>
@@ -86,10 +86,21 @@
         <article><img class="feature-art" src="static/landing-art/copy.webp" width="480" height="288" loading="lazy" alt=""><h3>复制带假名的原文</h3><p>把选中的日文复制到笔记里，汉字后的括号会保留假名。</p></article>
       </div>
     </section>
+    <section id="reading" class="reading-notes" aria-labelledby="reading-title">
+      <h2 id="reading-title">在网页上试一试</h2>
+      <article><h3>读一则日语新闻</h3><p>选中「借りました」，看卡片上的基本形「借りる」。复制带假名的原句，把读音一起留在笔记里。</p></article>
+      <article><h3>离线读一段英文</h3><p>选中 library 可以查到「図書館」。选中整句则可用内置模型翻译；整页翻译需要另行配置服务。</p></article>
+    </section>
     <section id="downloads" aria-labelledby="downloads-title">
       <h2 id="downloads-title">下载 Fudoki</h2>
-      <p>Chrome、Edge、Firefox 和 Safari 开发安装包。每个包都带离线词典和翻译模型。</p>
-      <a class="button" href="https://github.com/iamcheyan/fudoki/releases/latest">查看最新版 ↗</a>
+      <p>开发安装包 · v0.1.39 · 每包约 186 MB，含离线词典与翻译模型。</p>
+      <div class="packages">
+        <a href="https://github.com/iamcheyan/fudoki/releases/download/v0.1.39/fudoki-chrome-0.1.39.zip"><strong>Chrome · ZIP</strong><small>解压后，在扩展管理页加载文件夹</small><span aria-hidden="true">↓</span></a>
+        <a href="https://github.com/iamcheyan/fudoki/releases/download/v0.1.39/fudoki-edge-0.1.39.zip"><strong>Edge · ZIP</strong><small>解压后，在扩展管理页加载文件夹</small><span aria-hidden="true">↓</span></a>
+        <a href="https://github.com/iamcheyan/fudoki/releases/download/v0.1.39/fudoki-firefox-0.1.39.zip"><strong>Firefox · ZIP</strong><small>解压后，在 about:debugging 临时加载</small><span aria-hidden="true">↓</span></a>
+        <a href="https://github.com/iamcheyan/fudoki/releases/download/v0.1.39/fudoki-safari-0.1.39.zip"><strong>Safari · ZIP</strong><small>解压后，用 Xcode 转换并构建</small><span aria-hidden="true">↓</span></a>
+      </div>
+      <a class="instructions" href="https://github.com/iamcheyan/fudoki/releases">所有版本 ↗</a> ·
       <a class="instructions" href="https://github.com/iamcheyan/fudoki#readme">安装说明 ↗</a>
     </section>
   </main>
