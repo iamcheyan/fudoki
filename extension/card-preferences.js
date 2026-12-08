@@ -2,7 +2,7 @@
   const key = 'fudoki:cardDisplay';
   const min = 8, max = 24;
   const directions = ['ja-en', 'ja-zh', 'en-ja', 'en-zh', 'zh-ja', 'zh-en'];
-  const defaults = Object.freeze({ fontSize: 10, opacity: 94, kana: true, kanaScript: 'hiragana', romaji: false, detailed: false, youdaoOnline: true, translationDirections: Object.freeze([]), selectionMode: 'direct' });
+  const defaults = Object.freeze({ fontSize: 10, opacity: 94, kana: true, kanaScript: 'hiragana', romaji: false, detailed: false, youdaoOnline: false, automaticEnglishTargets: Object.freeze(['zh']), translationDirections: Object.freeze([]), selectionMode: 'direct' });
   function normalize(value) {
     const data = value || {};
     return {
@@ -13,6 +13,8 @@
       romaji: typeof data.romaji === 'boolean' ? data.romaji : defaults.romaji,
       detailed: data.detailed === true,
       youdaoOnline: typeof data.youdaoOnline === 'boolean' ? data.youdaoOnline : defaults.youdaoOnline,
+      automaticEnglishTargets: Array.isArray(data.automaticEnglishTargets)
+        ? ['zh', 'ja'].filter(target => data.automaticEnglishTargets.includes(target)) : defaults.automaticEnglishTargets,
       translationDirections: Array.isArray(data.translationDirections)
         ? directions.filter(direction => data.translationDirections.includes(direction)) : defaults.translationDirections,
       selectionMode: ['icon', 'direct', 'off'].includes(data.selectionMode)

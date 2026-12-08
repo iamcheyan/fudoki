@@ -30,7 +30,8 @@ jobs:
             [[ "$GITHUB_REF_NAME" == v* ]] || exit 1
             export EXTENSION_VERSION="${GITHUB_REF_NAME#v}"
           fi
-          npm run package:extension
+          python3 tools/install-bergamot-assets.py
+          npm run package:extension -- --with-models
           node --test tools/test-extension-packages.mjs tools/test-extension-dictionary.mjs tools/test-offline-dictionary.mjs
           version=$(jq -er .version dist/extension-chrome/manifest.json)
           mkdir release

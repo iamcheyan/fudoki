@@ -31,7 +31,13 @@
   </section>
   <section class="utility-panel" aria-labelledby="translation-heading">
     <h2 id="translation-heading">オフライン翻訳</h2>
-    <p>使いたい方向をオンにすると、選択カードから翻訳できます。同梱のフレーズ集に収録された文だけが対象です。選んだテキストは外部に送信されません。</p>
+    <p>選んだテキストは端末内で翻訳します。英語を選択したときに自動で表示する翻訳先を選べます。</p>
+    <fieldset class="automatic-translation">
+      <legend>英語の自動翻訳</legend>
+      <label><input type="checkbox" data-auto-target="zh" disabled> 中国語（簡体字）</label>
+      <label><input type="checkbox" data-auto-target="ja" disabled> 日本語</label>
+    </fieldset>
+    <p>選択カードに手動翻訳ボタンを表示する方向</p>
     <div class="translation-directions">
       <div class="option-row"><button type="button" role="switch" aria-checked="false" data-translation-direction="ja-en" disabled>日本語 → 英語</button></div>
       <div class="option-row"><button type="button" role="switch" aria-checked="false" data-translation-direction="ja-zh" disabled>日本語 → 中国語</button></div>

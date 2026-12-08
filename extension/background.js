@@ -134,6 +134,18 @@
         if (message.type === 'fudoki:open-wordbook') await openWordbook();
         else await api.runtime.openOptionsPage();
         return { ok: true };
+      case 'fudoki:translate-selection': {
+        const { source, target, text } = message;
+        const languages = ['ja', 'en', 'zh'];
+        if (!httpUrl(sender.url) || sender.frameId !== 0 || !sender.tab ||
+            !languages.includes(source) || !languages.includes(target) || source === target ||
+            !allowedText(text) || text.length > 4000) break;
+        const { key, normalize } = globalThis.FudokiCardPreferences;
+        const display = normalize((await api.storage.local.get(key))[key]);
+        if (!display.translationDirections.includes(source + '-' + target) &&
+            !(source === 'en' && display.automaticEnglishTargets.includes(target))) break;
+        return globalThis.FudokiSelectionTranslate(source, target, text);
+      }
       case 'fudoki:youdao': {
         const youdao = globalThis.FudokiYoudao;
         if (!httpUrl(sender.url) || sender.frameId !== 0 || !sender.tab || !youdao.eligible(message.text)) break;
@@ -299,7 +311,7 @@
     return { ok: false, error: 'この操作は利用できません。' };
   }
   api.runtime.onMessage.addListener((message, sender, respond) => {
-    if (typeof message?.type !== 'string' || !message.type.startsWith('fudoki:') || message.type.startsWith('fudoki:page-translation:')) return false;
+    if (typeof message?.type !== 'string' || !message.type.startsWith('fudoki:') || message.type.startsWith('fudoki:page-translation:') || message.type === 'fudoki:selection-worker') return false;
     dispatch(message, sender).then(respond, (error) => {
       console.warn('Fudoki extension action failed:', error);
       respond({ ok: false, error: message.type === 'fudoki:reading' ? '辞書を読み込めませんでした。もう一度お試しください。' : '操作を完了できませんでした。もう一度お試しください。' });

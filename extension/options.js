@@ -5,6 +5,7 @@
   const selectionModes = [...document.querySelectorAll('[data-selection-mode]')];
   const kanaScripts = [...document.querySelectorAll('[data-kana-script]')];
   const directions = [...document.querySelectorAll('[data-translation-direction]')];
+  const automaticTargets = [...document.querySelectorAll('[data-auto-target]')];
   const size = document.querySelector('#size');
   const opacity = document.querySelector('#opacity'), opacityValue = document.querySelector('#opacity-value');
   const smaller = document.querySelector('#smaller'), larger = document.querySelector('#larger');
@@ -20,6 +21,10 @@
     for (const button of buttons) {
       button.disabled = busy;
       button.setAttribute('aria-checked', String(state[button.dataset.option]));
+    }
+    for (const checkbox of automaticTargets) {
+      checkbox.disabled = busy;
+      checkbox.checked = state.automaticEnglishTargets.includes(checkbox.dataset.autoTarget);
     }
     for (const button of directions) {
       button.disabled = busy;
@@ -94,6 +99,9 @@
   });
   for (const button of kanaScripts) button.addEventListener('click', () => {
     if (button.dataset.kanaScript !== state.kanaScript) void save({ kanaScript:button.dataset.kanaScript });
+  });
+  for (const checkbox of automaticTargets) checkbox.addEventListener('change', () => {
+    void save({ automaticEnglishTargets: automaticTargets.filter(input => input.checked).map(input => input.dataset.autoTarget) });
   });
   for (const button of directions) button.addEventListener('click', () => {
     const direction = button.dataset.translationDirection;

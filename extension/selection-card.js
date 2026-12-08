@@ -75,6 +75,7 @@
     .resize-handle:hover{background-color:var(--button)}
     [hidden]{display:none!important}
     .translation:not(:empty){border-top:1px solid var(--rule);margin-top:8px;padding-top:8px;white-space:pre-wrap}
+    .translation>div+div{margin-top:8px}
     .translation-label{color:var(--muted);font-size:.82em;font-weight:650}
     .section-head{display:flex;align-items:center;gap:6px;min-height:26px}
     .section-head .section-label{flex:1 1 auto;min-width:0;margin:0;color:var(--muted);font-size:.78em;font-weight:650}
@@ -571,27 +572,52 @@
     const translated = element('div', '', 'translation');
     translated.lang = 'ja'; translated.setAttribute('role', 'status');
     const translateActions = element('div', '', 'translate-actions'); translateActions.hidden = true;
-    // Use phrasebook detection for translation only; keep dictionary analysis unchanged.
-    const source = text.length <= 12000 ? phrasebook?.detect(text) : null;
+    const source = text.length <= 4000 ? phrasebook?.detect(text) : null;
     const translateButtons = [];
-    let translatedDirection, translatedValue = '';
+    const translationRows = new Map();
+    let manualTarget;
+    function syncTranslations() {
+      const automatic = source === 'en' ? display.automaticEnglishTargets : [];
+      const targets = new Set(automatic);
+      if (manualTarget && display.translationDirections.includes(source + '-' + manualTarget)) targets.add(manualTarget);
+      for (const [target, row] of translationRows) {
+        if (!targets.has(target)) { row.section.remove(); translationRows.delete(target); }
+      }
+      for (const target of targets) {
+        if (translationRows.has(target)) continue;
+        const { label, lang } = translationTargets[target];
+        const heading = element('div', 'オフライン翻訳 · ' + translationTargets[source].label + ' → ' + label, 'translation-label');
+        const value = element('div', '翻訳中…');
+        const section = element('div');
+        section.append(heading, value);
+        const row = { section, value:'' };
+        translationRows.set(target, row);
+        translated.append(section);
+        const phrase = phrasebook.translate(text, { target, sources:[source] });
+        const result = phrase.ok ? Promise.resolve(phrase) : api.runtime.sendMessage({ type:'fudoki:translate-selection', text, source, target });
+        const render = (reply) => {
+          if (host !== card || translationRows.get(target) !== row) return;
+          row.value = reply?.ok ? reply.translation.trim() : '';
+          if (row.value) value.lang = lang;
+          value.textContent = row.value || 'オフライン翻訳を利用できませんでした。';
+          translationHead.hidden = ![...translationRows.values()].some(item => item.value);
+          placeCard?.();
+        };
+        void result.then(render, () => render());
+      }
+      translationHead.hidden = ![...translationRows.values()].some(row => row.value);
+    }
     if (source) for (const target of phrasebook.LANGS) {
       if (source === target) continue;
-      const direction = `${source}-${target}`;
-      const { label, button: caption, lang } = translationTargets[target];
+      const direction = source + '-' + target;
+      const { label, button: caption } = translationTargets[target];
       const button = element('button', caption); button.type = 'button'; button.hidden = true;
-      button.title = `オフラインで${label}に翻訳`;
+      button.title = 'オフラインで' + label + 'に翻訳';
       button.setAttribute('aria-label', button.title); button.lang = 'ja';
       button.addEventListener('click', event => {
         if (!event.isTrusted || host !== card || !display.translationDirections.includes(direction)) return;
-        const result = phrasebook.translate(text, { target, sources:[source] });
-        const heading = element('div', `オフライン翻訳 · ${translationTargets[source].label} → ${label}`, 'translation-label');
-        const value = element('div', result.ok ? result.translation : 'この文はオフラインのフレーズ集に収録されていません。');
-        if (result.ok) value.lang = lang;
-        translatedDirection = direction;
-        translatedValue = result.ok ? result.translation : '';
-        translated.replaceChildren(heading, value);
-        translationHead.hidden = !translatedValue;
+        manualTarget = target;
+        syncTranslations();
         placeCard?.();
       });
       translateButtons.push({ button, direction }); translateActions.append(button);
@@ -712,7 +738,7 @@
       });
     }
     wireCopy(japaneseCopy, '選択テキスト', () => japaneseCopyText(text, tokens));
-    wireCopy(translationCopy, '翻訳', () => translatedValue);
+    wireCopy(translationCopy, '翻訳', () => [...translationRows.values()].map(row => row.value).filter(Boolean).join('\n\n'));
     async function saveDisplayPreference() {
       try { await api.storage.local.set({ [preferences.key]:display }); }
       catch { status.textContent = '表示設定を保存できませんでした。'; placeCard?.(); }
@@ -943,12 +969,7 @@
        article.style.setProperty('--card-opacity', `${display.opacity}%`);
       for (const { button, direction } of translateButtons) button.hidden = !display.translationDirections.includes(direction);
       translateActions.hidden = translateButtons.every(({ button }) => button.hidden);
-      if (translatedDirection && !display.translationDirections.includes(translatedDirection)) {
-        translatedDirection = undefined;
-        translatedValue = '';
-        translationHead.hidden = true;
-        translated.replaceChildren();
-      }
+      syncTranslations();
       clearWord();
       fontSizeSlider.value = String(display.fontSize);
       fontSizeValue.textContent = `${display.fontSize} pt`;
@@ -1000,6 +1021,9 @@
       tokens = result.tokens;
       refreshWords();
       placeCard?.();
+      const [token] = tokens;
+      const word = words.querySelector('button[data-start="0"]');
+      if (tokens.length === 1 && token.pos && token.surface === text && word) showWord(token, word);
     }).catch(() => showAnalysisError('テキストを解析できませんでした。ページを再読み込みしてください。'));
   }
   function schedule(event) {

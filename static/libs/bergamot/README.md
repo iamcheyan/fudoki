@@ -1,6 +1,6 @@
 # Optional local Bergamot translation
 
-Real CPU/WASM inference in a dedicated browser worker. Four Mozilla model packs support all six directed routes among `ja`, `en`, and `zh`; `ja↔zh` pivots through English. No translation API, language detection, or phrase lookup is built into this module. The workspace uses it on phrasebook misses after an explicit model install in Settings, or when built into an extension with `--with-models`. The base PWA pack and page-selection cards do not include model inference.
+Real CPU/WASM inference in a dedicated browser worker. Four Mozilla model packs support all six directed routes among `ja`, `en`, and `zh`; `ja↔zh` pivots through English. No translation API, language detection, or phrase lookup is built into this module. The workspace uses it on phrasebook misses after an explicit model install in Settings, or when built into an extension with `--with-models`. Published extension packages include the models for selection cards. Chromium runs the model worker in an offscreen extension document.
 
 ## Reproduce
 

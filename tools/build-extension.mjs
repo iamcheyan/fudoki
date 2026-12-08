@@ -9,7 +9,7 @@ const dist = join(root, 'dist');
 const zip = process.argv.includes('--zip');
 const withModels = process.argv.includes('--with-models');
 if (withModels) execFileSync('python3', [join(root, 'tools/install-bergamot-assets.py'), '--check'], { stdio: 'inherit' });
-const version = process.env.EXTENSION_VERSION ?? '0.1.29';
+const version = process.env.EXTENSION_VERSION ?? '0.1.39';
 if (!/^(?:0|[1-9]\d*)(?:\.(?:0|[1-9]\d*)){2}$/.test(version) ||
     version.split('.').some((part) => Number(part) > 65535) || version === '0.0.0') {
   throw new Error(`Invalid extension version: ${version}`);
@@ -17,6 +17,7 @@ if (!/^(?:0|[1-9]\d*)(?:\.(?:0|[1-9]\d*)){2}$/.test(version) ||
 // The public root is the marketing page; extensions package the full workspace entry.
 const source = await readFile(join(root, 'app.html'), 'utf8');
 const index = source
+  .replace(/\s*<a [^>]*data-library-tab[^>]*>.*?<\/a>/g, '')
   .replace(/\s*<a [^>]*data-web-only[^>]*>.*?<\/a>/g, '')
   .replace('href="app.html" aria-current="page"', 'href="index.html?view=list" aria-current="page"')
   .replace('</head>', `${withModels ? '<meta name="fudoki-bundled-translation" content="1">' : ''}</head>`)
@@ -70,7 +71,7 @@ for (const browser of ['chrome', 'edge', 'firefox', 'safari']) {
   await writeFile(join(target, 'index.html'), index);
   await writeFile(join(target, 'extension/kuromoji-worker.js'), workerTokenizer);
   await writeFile(join(target, 'extension/dictionary-background.js'), `(() => {\n${dictionaryEngine}\n  globalThis.FudokiPackagedDictionary = createPackagedDictionary;\n})();\n`);
-  const background = ['extension/kuromoji-worker.js', 'static/segmenter.js', 'static/js/dictionary.js', 'static/js/reading-tokens.js', 'static/js/romaji.js', 'extension/dictionary-background.js', 'extension/card-preferences.js', 'extension/youdao-online.js', 'extension/page-translation-background.js', 'extension/background.js'];
+  const background = ['extension/kuromoji-worker.js', 'static/segmenter.js', 'static/js/dictionary.js', 'static/js/reading-tokens.js', 'static/js/romaji.js', 'extension/dictionary-background.js', 'extension/card-preferences.js', 'extension/youdao-online.js', 'extension/selection-translation.js', 'extension/page-translation-background.js', 'extension/background.js'];
   const manifest = {
     manifest_version: 3,
     name: 'Fudoki · 日本語のテキスト解析',
@@ -85,7 +86,7 @@ for (const browser of ['chrome', 'edge', 'firefox', 'safari']) {
       }
     },
     options_ui: { page: 'extension/options.html', open_in_tab: true },
-    permissions: ['activeTab', 'contextMenus', 'scripting', 'storage'],
+    permissions: ['activeTab', 'contextMenus', 'scripting', 'storage', ...(!usesBackgroundScripts && withModels ? ['offscreen'] : [])],
     content_security_policy: {
       extension_pages: `script-src 'self'${withModels ? " 'wasm-unsafe-eval'" : ''}; object-src 'none'; img-src 'self' data: blob:; connect-src 'self' https://api.github.com https://dict.youdao.com https://m.youdao.com https://api.openai.com http://127.0.0.1:11434; form-action 'none'; base-uri 'none'`
     },

@@ -69,3 +69,7 @@ label[for="opacity"] { display: flex; max-width: 420px; justify-content: space-b
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) #status[data-state='error'] { color: #f0948b; }
 }
+
+.automatic-translation { display: flex; gap: 4px 20px; flex-wrap: wrap; margin: 12px 0; border: 1px solid var(--fd-border); border-radius: 8px; }
+.automatic-translation label { display: flex; align-items: center; gap: 6px; min-height: 32px; }
+.automatic-translation input { accent-color: var(--fd-accent); }
