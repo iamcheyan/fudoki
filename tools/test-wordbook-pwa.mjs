@@ -114,6 +114,10 @@ try {
   await book.getByRole('heading', { name:'猫', exact:true }).waitFor();
   await book.getByRole('heading', { name:'泳ぐ', exact:true }).waitFor();
   assert.equal(await book.locator('#wordbook-view').isVisible(), true);
+  assert.equal(await book.evaluate(() => {
+    const ids = [...document.querySelectorAll('[id]')].map(node => node.id);
+    return ids.length === new Set(ids).size;
+  }), true);
   await book.locator('[data-view="review"]').click();
   await book.waitForURL(/#review$/);
   await book.locator('#show-answer').click();
@@ -123,6 +127,41 @@ try {
   await book.locator('#end-review').click();
   await book.waitForURL(/#wordbook$/);
   assert.equal(await book.locator('#due-words').textContent(), '1');
+  assert.equal(await book.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+  // Import and review a foreign sync file while the server is stopped.
+  const delta = { schemaVersion:'1.6.4', exportedAt:Date.now(), since:0, tombstones:[],
+    items:[{ word:'若葉', kana:'わかば', meaning:'嫩叶', sentence:'若葉が光る。', dueAt:1, tags:['春'] }] };
+  const upload = data => book.locator('#import-book').setInputFiles({
+    name:'sync.json', mimeType:'application/json', buffer:Buffer.from(JSON.stringify(data))
+  });
+  const storage = () => book.evaluate(() => localStorage.getItem('fudoki:wordbook'));
+  const before = await storage();
+  await upload({ ...delta, items:[...delta.items, null] });
+  await book.locator('#book-status').getByText(/形式/).waitFor();
+  assert.equal(await storage(), before);
+  await book.evaluate(() => {
+    Storage.prototype.setItem = () => { throw new DOMException('quota', 'QuotaExceededError'); };
+  });
+  await upload(delta);
+  await book.locator('#book-status').getByText(/空き容量/).waitFor();
+  assert.equal(await storage(), before);
+  assert.equal(await book.locator('#book-count').textContent(), '2');
+  await book.reload();
+  await book.locator('#book-count').getByText('2').waitFor();
+  await upload(delta);
+  await book.locator('#book-status').getByText(/^1 語を/).waitFor();
+  await upload(delta);
+  await book.locator('#book-status').getByText(/^0 語を/).waitFor();
+  const exported = book.waitForEvent('download');
+  await book.locator('#export-book').click();
+  const backup = JSON.parse(await readFile(await (await exported).path(), 'utf8'));
+  assert.equal(backup.words.length, 3);
+  assert.equal(backup.words[2].note, '若葉が光る。');
+  await book.reload();
+  await book.locator('#start-review').click();
+  await book.locator('#show-answer').click();
+  await book.locator('#review-answer').getByText('嫩叶').waitFor();
+  await book.locator('#review-answer').getByText('若葉が光る。').waitFor();
   assert.equal(await book.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
   const sync = await context.newPage();
   const syncResponse = await sync.goto(`${origin}/sync.html`);

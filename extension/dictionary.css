@@ -27,6 +27,7 @@ a{color:var(--accent);text-underline-offset:3px}
 .product-bar .fd-select-item .fd-check{visibility:hidden}
 .product-bar .fd-select-item.selected .fd-check{visibility:visible}
 @media(max-width:620px){.product-bar .bar-select .fd-select-btn{min-height:32px}}
+.review{overflow-wrap:anywhere}.word-note{white-space:pre-wrap}
 #review-view{max-width:42rem;margin-inline:auto}
 #review-status:not(:empty){padding:16px 20px;background:var(--surface);border:1px solid var(--line);border-radius:var(--fd-radius-surface);color:var(--muted)}
 .book-filters button{background:transparent;border-color:transparent;font-size:.88rem}

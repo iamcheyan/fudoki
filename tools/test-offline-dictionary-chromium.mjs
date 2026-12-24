@@ -79,6 +79,16 @@ try {
   await page.locator('.pos-guide').getByText(/一段动词通常/).waitFor();
   await page.getByRole('link', { name: 'データの出典とライセンス' }).click();
   await page.getByRole('heading', { name: 'データの出典とライセンス' }).waitFor();
+  await page.goto(new URL('dictionary.html#wordbook', popup.url()).href);
+  const delta = { schemaVersion:'1.6.4', exportedAt:Date.now(), since:0, tombstones:[],
+    items:[{ word:'木漏れ日', kana:'こもれび', meaning:'树叶间洒下的阳光', sentence:'木漏れ日が揺れる。' }] };
+  await page.locator('#import-book').setInputFiles({
+    name:'sync.json', mimeType:'application/json', buffer:Buffer.from(JSON.stringify(delta))
+  });
+  await page.locator('#book-status').getByText(/^1 語を/).waitFor();
+  await page.reload();
+  await page.locator('#wordbook').getByText('树叶间洒下的阳光', { exact:true }).waitFor();
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
   assert.deepEqual(errors, []);
   assert.deepEqual(external, []);
   console.log('Chrome offline PASS: bilingual dictionary, examples, saved vocabulary, notes/tags, spaced review, import/export, persistence, pagination and mobile layout; no HTTP requests or page errors');

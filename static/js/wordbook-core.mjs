@@ -49,3 +49,103 @@ export function validateImport(value) {
   if (new Set(words.map(word => word.id)).size !== words.length) throw new Error('単語帳に同じ ID が重複しています。');
   return { schema: SCHEMA, words };
 }
+
+// Japanese Reading Assistant's options page exports SYNC_EXPORT_DELTA, even
+// for a full export (since = 0). Never apply remote deletions to local words.
+function timestamp(value) {
+  return Number.isSafeInteger(value) && value > 0 && value <= 8.64e15 ? value : 0;
+}
+
+function text(value) {
+  return typeof value === 'string' ? value.trim() : '';
+}
+
+function surface(value) {
+  return text(value).normalize('NFKC').toLowerCase();
+}
+
+function reading(value) {
+  return surface(value).replace(/[ァ-ヶ]/g, char => String.fromCharCode(char.charCodeAt(0) - 96));
+}
+
+function assistantWord(item, now) {
+  const word = text(item.word), kana = text(item.kana) || text(item.reading);
+  const id = 'jra:' + JSON.stringify([surface(word), reading(kana)]);
+  const glosses = [text(item.meaning)];
+  if (Array.isArray(item.senses)) {
+    for (const sense of item.senses.slice(0, 8)) {
+      if (Array.isArray(sense?.terms)) glosses.push(sense.terms.map(text).filter(Boolean).join('、'));
+    }
+  }
+  const meanings = [...new Set(glosses.filter(Boolean))];
+  const sentences = [item.sentence, ...(Array.isArray(item.sentences) ? item.sentences : [])];
+  const note = [...new Set([item.note, item.pitch, ...sentences].map(text).filter(Boolean))].join('\n');
+  const tags = Array.isArray(item.tags) ? item.tags.slice() : [];
+  if (text(item.jlpt)) tags.push(item.jlpt);
+  const dueAt = timestamp(item.dueAt);
+  const lastReviewedAt = timestamp(item.lastReviewAt);
+  const intervalDays = lastReviewedAt && dueAt > lastReviewedAt
+    ? (dueAt - lastReviewedAt) / 86_400_000 : 0;
+  return cleanWord({
+    id, entry: [id, [word], kana ? [kana] : [], [], meanings.length ? [[[], meanings, []]] : [], false],
+    note, tags, addedAt: timestamp(item.createdAt) || now, dueAt: dueAt || now, lastReviewedAt, intervalDays,
+    reviews: item.reviews, lapses: item.lapses
+  });
+}
+
+function assistantWords(data, now) {
+  const invalid = new Error('Japanese Reading Assistant の同期ファイルの形式が正しくありません。');
+  if (data.schemaVersion !== '1.6.4' || !timestamp(data.exportedAt) ||
+      !Number.isSafeInteger(data.since) || data.since < 0 || !Array.isArray(data.items) ||
+      data.items.length > MAX_WORDS || !Array.isArray(data.tombstones)) throw invalid;
+  const deleted = new Map();
+  for (const marker of data.tombstones) {
+    const key = surface(marker?.word);
+    if (!key || !timestamp(marker.deletedAt)) throw invalid;
+    deleted.set(key, Math.max(deleted.get(key) || 0, marker.deletedAt));
+  }
+  const words = [];
+  for (const item of data.items) {
+    const key = surface(item?.word);
+    if (!key || item.word.length > 120) throw invalid;
+    if (item.deletedAt != null || item.type === 'sentence' || item.graduated) continue;
+    const touched = timestamp(item.updatedAt) || timestamp(item.createdAt);
+    if (deleted.has(key) && deleted.get(key) >= touched) continue;
+    words.push(assistantWord(item, now));
+  }
+  return words;
+}
+
+// Compare spellings and readings across different dictionary ID namespaces.
+// Missing readings only match other missing readings, preserving homographs.
+function wordKeys({ entry: [, spellings, readings] }) {
+  const forms = spellings.length ? spellings : readings;
+  const sounds = readings.length ? readings.map(reading) : [''];
+  return forms.flatMap(form => sounds.map(sound => JSON.stringify([surface(form), sound])));
+}
+
+export function mergeWordbookImport(current, data, now = Date.now()) {
+  // Refuse to overwrite a corrupt or newer local library with a partial recovery.
+  if (current !== null && current?.schema !== SCHEMA) throw new Error('保存済みの単語帳を確認してください。');
+  if (current) validateImport({ app: 'Fudoki', wordbookVersion: SCHEMA, words: current.words });
+  const words = current ? current.words.slice() : [];
+  const assistant = data?.schemaVersion === '1.6.4' && !data.app;
+  const incoming = assistant ? assistantWords(data, now) : validateImport(data).words;
+  const ids = new Set(words.map(word => word.id));
+  const keys = new Set();
+  if (assistant) for (const word of words) for (const key of wordKeys(word)) keys.add(key);
+  const before = words.length;
+  for (const word of incoming) {
+    if (ids.has(word.id)) continue;
+    if (assistant) {
+      const candidates = wordKeys(word);
+      if (candidates.some(key => keys.has(key))) continue;
+      for (const key of candidates) keys.add(key);
+    }
+    ids.add(word.id);
+    words.push(word);
+  }
+  if (words.length > MAX_WORDS) throw new Error('単語帳の上限（20,000 語）を超えるため、追加しませんでした。');
+  const added = words.length - before;
+  return { book: { schema: SCHEMA, words }, added, skipped: (assistant ? data.items.length : incoming.length) - added };
+}

@@ -1,4 +1,4 @@
-import { normalizeBook, reviewWord, validateImport } from '../static/js/wordbook-core.mjs';
+import { normalizeBook, reviewWord, mergeWordbookImport } from '../static/js/wordbook-core.mjs';
 import { conjugateEntry } from './verb-grammar.mjs';
 
 const $ = id => document.getElementById(id);
@@ -115,7 +115,7 @@ function result(entry) {
   if (spellings.length > 1) header.append(element('p', `別表記：${spellings.slice(1).join('、')}`, 'muted variants'));
   li.append(header);
   const body = element('div', '', 'definitions');
-  if (chinese.length) body.append(senses('中文释义 · Jitendex 中文版', 'zh-Hans', chinese, true));
+  if (chinese.length) body.append(senses(String(id).startsWith('jra:') ? 'Japanese Reading Assistant' : '中文释义 · Jitendex 中文版', 'zh-Hans', chinese, true));
   if (english.length) body.append(senses('English definitions · JMdict', 'en', english));
   li.append(body);
   const grammar = conjugateEntry(entry);
@@ -339,14 +339,18 @@ $('import-book')?.addEventListener('change', async event => {
   const file = event.target.files?.[0]; if (!file) return;
   try {
     if (file.size > 10_000_000) throw new Error('ファイルが大きすぎます。');
-    const incoming = validateImport(JSON.parse(await file.text()));
-    book = await readBook();
-    const known = new Set(book.words.map(word => word.id));
-    const added = incoming.words.filter(word => !known.has(word.id));
-    book.words.push(...added); await writeBook(); renderBook();
-    bookStatus.textContent = `${added.length} 語を単語帳に追加しました。同じ単語のメモと復習記録は保持しました。`;
-  } catch (error) { bookStatus.textContent = error.message || '単語帳を読み込めませんでした。'; }
-  finally { event.target.value = ''; }
+    const data = JSON.parse(await file.text());
+    const current = JSON.parse(localStorage.getItem(BOOK_KEY) ?? 'null');
+    const merged = mergeWordbookImport(current, data);
+    if (merged.added) localStorage.setItem(BOOK_KEY, JSON.stringify(merged.book));
+    book = merged.book;
+    renderBook();
+    bookStatus.textContent = `${merged.added} 語を単語帳に追加しました。重複・対象外 ${merged.skipped} 件。既存のメモと復習記録は保持しました。`;
+  } catch (error) {
+    bookStatus.textContent = error.name === 'QuotaExceededError'
+      ? '空き容量が足りないため、追加しませんでした。'
+      : error.message || '単語帳を読み込めませんでした。';
+  } finally { event.target.value = ''; }
 });
 let activeReview;
 function renderReview() {
@@ -390,6 +394,7 @@ $('show-answer')?.addEventListener('click', () => {
   const answer = $('review-answer'); answer.replaceChildren();
   if (word.entry[4].length) answer.append(senses('中文释义', 'zh-Hans', word.entry[4], true));
   if (word.entry[3].length) answer.append(senses('English definitions', 'en', word.entry[3]));
+  if (word.note) answer.append(element('p', word.note, 'word-note'));
   $('show-answer').hidden = true; answer.hidden = false; $('review-ratings').hidden = false;
 });
 $('review-ratings')?.addEventListener('click', async event => {
